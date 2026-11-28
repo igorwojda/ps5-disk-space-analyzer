@@ -117,8 +117,11 @@ bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port) {
   return true;
 }
 
+void BrowserLayoutResumed() { g_auto_done = false; }
+
 #else
 
 bool StartBrowserLayout(bool, bool, unsigned short) { return false; }
+void BrowserLayoutResumed() {}
 
 #endif

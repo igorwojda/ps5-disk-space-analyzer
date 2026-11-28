@@ -4,15 +4,19 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
 
 #include <atomic>
+#include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 
 #include "system.h"
 
@@ -219,8 +223,8 @@ static void* Connection(void* arg) {
   return nullptr;
 }
 
-int Serve(unsigned short port, Handler handler) {
-  g_handler = std::move(handler);
+// A listening socket on `port`, or -1.
+static int Listen(unsigned short port) {
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0) return -1;
   int one = 1;
@@ -230,21 +234,115 @@ int Serve(unsigned short port, Handler handler) {
   a.sin_addr.s_addr = htonl(INADDR_ANY);
   a.sin_port = htons(port);
   if (bind(fd, (sockaddr*)&a, sizeof a) != 0 || listen(fd, 32) != 0) {
-    Log("bind/listen on %u failed: %s", port, std::strerror(errno));
+    int e = errno;
     close(fd);
+    errno = e;
+    return -1;
+  }
+  return fd;
+}
+
+static int64_t ClockMs(clockid_t id) {
+  timespec ts{};
+  clock_gettime(id, &ts);
+  return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// Rest mode keeps the payload but leaves its listening socket dead: accept()
+// waits forever and the page says the app is not running. So the loop wakes
+// every kSliceMs, and opens a new socket on the same port when either clock
+// jumped (the console slept; on the PS5 the monotonic clock stops in rest) or
+// the socket kept failing for kBrokenMs.
+static const int kSliceMs = 200;
+static const int64_t kResumeGapMs = 10000, kBrokenMs = 5000, kRetryMs = 5000;
+
+int Serve(unsigned short port, Handler handler, std::function<void()> on_resume) {
+  g_handler = std::move(handler);
+  int fd = Listen(port);
+  if (fd < 0) {
+    Log("bind/listen on %u failed: %s", port, std::strerror(errno));
     return -1;
   }
   g_listen_fd = fd;
   Log("listening on port %u", port);
+  int64_t mono_prev = ClockMs(CLOCK_MONOTONIC), real_prev = ClockMs(CLOCK_REALTIME);
+  int64_t err_since = 0;
+  unsigned fails = 0;
+  // Close the socket; the next pass opens a new one.
+  auto drop = [&](int l) {
+    int cur = l;
+    if (g_listen_fd.compare_exchange_strong(cur, -1)) {
+      shutdown(l, SHUT_RDWR);
+      close(l);
+    }
+    err_since = 0;
+  };
   while (!g_stop) {
+    int64_t mono = ClockMs(CLOCK_MONOTONIC), real = ClockMs(CLOCK_REALTIME);
+    int64_t dm = mono - mono_prev, dr = real - real_prev;
+    mono_prev = mono;
+    real_prev = real;
+    fd = g_listen_fd;
+    if ((dm > kResumeGapMs || dr > dm + kResumeGapMs) && fd >= 0) {
+      Log("resumed (clock gap %lld ms); reopening port %u", (long long)(dr > dm ? dr : dm), port);
+      drop(fd);
+      fd = -1;
+      if (on_resume) on_resume();
+    }
+    if (fd < 0) {
+      fd = Listen(port);
+      if (fd < 0) {
+        if (fails++ % 12 == 0) Log("bind/listen on %u failed: %s; retrying", port, std::strerror(errno));
+        for (int64_t until = ClockMs(CLOCK_MONOTONIC) + kRetryMs; !g_stop && ClockMs(CLOCK_MONOTONIC) < until;)
+          usleep(kSliceMs * 1000);
+        mono_prev = ClockMs(CLOCK_MONOTONIC);
+        real_prev = ClockMs(CLOCK_REALTIME);
+        continue;
+      }
+      g_listen_fd = fd;
+      if (g_stop) {  // Stop() ran meanwhile
+        drop(fd);
+        break;
+      }
+      Log("listening on port %u again", port);
+      fails = 0;
+    }
+
+    pollfd pf{fd, POLLIN, 0};
+    int r = poll(&pf, 1, kSliceMs);
+    if (g_stop) break;
+    if (r == 0) {
+      err_since = 0;
+      continue;
+    }
+    if (r < 0 || (pf.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+      if (r < 0 && errno == EINTR) continue;
+      if (!err_since) err_since = ClockMs(CLOCK_MONOTONIC);
+      else if (ClockMs(CLOCK_MONOTONIC) - err_since >= kBrokenMs) {
+        Log("listener on port %u failing; reopening", port);
+        drop(fd);
+        continue;
+      }
+      usleep(50000);
+      continue;
+    }
     int c = accept(fd, nullptr, nullptr);
     if (c < 0) {
       if (g_stop) break;
-      if (errno == EINTR || errno == ECONNABORTED) continue;
-      Log("accept: %s", std::strerror(errno));
-      usleep(100000);
+      int e = errno;
+      if (e == EINTR || e == ECONNABORTED || e == EAGAIN || e == EWOULDBLOCK) continue;
+      if (e != EMFILE && e != ENFILE && e != ENOBUFS && e != ENOMEM) {  // those: busy, not broken
+        if (!err_since) err_since = ClockMs(CLOCK_MONOTONIC);
+        else if (ClockMs(CLOCK_MONOTONIC) - err_since >= kBrokenMs) {
+          Log("accept on port %u failing: %s; reopening", port, std::strerror(e));
+          drop(fd);
+          continue;
+        }
+      }
+      usleep(50000);
       continue;
     }
+    err_since = 0;
     pthread_t t;
     pthread_attr_t attr;
     pthread_attr_init(&attr);

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "api.h"
+#include "browser_layout.h"
 #include "http.h"
 #include "launcher.h"
 #include "system.h"
@@ -118,7 +119,7 @@ int main(int argc, char* argv[]) {
   std::fflush(stdout);
 #endif
 
-  int rc = Serve(port, ApiHandle);
+  int rc = Serve(port, ApiHandle, BrowserLayoutResumed);
   usleep(300 * 1000);  // let the last response go out
   Log("stopped");
   return rc;

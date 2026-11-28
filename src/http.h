@@ -38,6 +38,7 @@ std::string LanAddress();
 // True for 127.x.x.x and an empty string.
 bool IsLoopback(const std::string& ip);
 
-// Blocks serving requests until Stop() is called.
-int Serve(unsigned short port, Handler handler);
+// Blocks serving requests until Stop() is called. After the console wakes
+// from rest mode it opens the port again and calls on_resume.
+int Serve(unsigned short port, Handler handler, std::function<void()> on_resume = nullptr);
 void Stop();
