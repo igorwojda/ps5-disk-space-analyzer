@@ -410,6 +410,7 @@ const S = {
   node: null, tab: 0, focus: 0, scroll: 0,
   biggest: [], bfocus: 0, bscroll: 0,
   btype: '',          // Biggest Files: the file type shown (FILE_TYPES), '' = all
+  bquery: '',         // ... and with btype 'name', what the file names hold
   sort: 'size',       // every list but the review one: SORTS, from the menu bar (settings.json)
   games: 'idle', allGames: [], gameList: [], gfocus: 0, gscroll: 0,  // Games or Apps tab: its list
   gkind: 2, gsaved: {},  // ... which of the two tabs gameList is for, and the other's place
@@ -649,7 +650,8 @@ async function openNode(id, focusId, at) {
 }
 
 async function loadBiggest() {
-  try { S.biggest = sortItems(await api('/api/biggest' + (S.btype ? '?type=' + S.btype : ''))); } catch (e) { S.biggest = []; }
+  const q = S.btype === 'name' ? '&q=' + encodeURIComponent(S.bquery) : '';
+  try { S.biggest = sortItems(await api('/api/biggest' + (S.btype ? '?type=' + S.btype + q : ''))); } catch (e) { S.biggest = []; }
   S.bfocus = S.bscroll = 0;
   if (!S.rootNode || S.rootNode.id !== S.rootId) {
     try { S.rootNode = await api('/api/node?id=' + S.rootId); } catch (e) { /* chart only */ }
@@ -995,7 +997,7 @@ function menuItems() {
       icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
     { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
   ];
-  if (S.tab === 1) items.push({ pre: 'Show: ', label: () => FILE_TYPES[S.btype], icon: () => ICON.filter, run: chooseFileType });
+  if (S.tab === 1) items.push({ pre: 'Show: ', label: showLabel, icon: () => ICON.filter, run: chooseFileType });
   items.push({ label: () => 'Rescan', opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
   return items;
 }
@@ -1606,13 +1608,15 @@ function openMenu() {
 }
 
 // A choice from a list, the current one focused.
-function choose(title, values, current, onPick) {
+// A choice from a list, the current one focused. `again`: a key that is
+// picked even when it is the current one (it asks for more).
+function choose(title, values, current, onPick, again) {
   const keys = Object.keys(values);
   showDialog({
     title, vertical: true,
     buttons: keys.map((k) => values[k]).concat('Close'),
     focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
-    onChoose: (i) => { if (i < keys.length && keys[i] !== current) onPick(keys[i]); },
+    onChoose: (i) => { if (i < keys.length && (keys[i] !== current || keys[i] === again)) onPick(keys[i]); },
   });
 }
 
@@ -1639,14 +1643,45 @@ function chooseSort() {
 // Biggest Files can show one type of file (web/app.js fileKind(), the
 // payload's FileTypeOf()); saves are the files in save folders, the ones
 // Protect game saves keeps.
-const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves' };
 // Packages: .pkg and downloads. Disk images: .exfat, .ffpkg, .ffpfs, .ffpfsc,
-// .iso, .img. Videos: captures (.webm, .mp4) and other video files.
+// .iso, .img. Videos: captures (.webm, .mp4) and other video files. Custom:
+// files whose name holds what was typed (S.bquery), ignoring case.
+const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves', name: 'Custom…' };
+const quoted = (q) => `“${q}”`;
+const showLabel = () => (S.btype === 'name' ? quoted(S.bquery) : FILE_TYPES[S.btype]);
+// "videos", "files named “.log”": for "Top 12 videos on this storage".
+const showWords = () => (S.btype === 'name' ? 'files named ' + quoted(S.bquery) : FILE_TYPES[S.btype].toLowerCase());
+
 function chooseFileType() {
-  choose('Show', FILE_TYPES, S.btype, async (t) => {
+  const values = Object.assign({}, FILE_TYPES);
+  if (S.btype === 'name') values.name = 'Custom: ' + quoted(S.bquery);
+  choose('Show', values, S.btype, async (t) => {
+    if (t === 'name') { askFileName(); return; }
     S.btype = t;
     await loadBiggest();
     render();
+  }, 'name');
+}
+
+// Show only the files whose name holds some text: an extension, a word.
+function askFileName() {
+  showDialog({
+    title: 'Show files named',
+    lines: ['Part of a file name or an extension, such as .log or backup.'],
+    // lower: shown lowercase, since the console's keyboard starts with a
+    // capital whatever the field asks (names match in any case). The field
+    // is type="url" so that keyboards start in lowercase.
+    input: { value: S.btype === 'name' ? S.bquery : '', placeholder: 'Name or extension', lower: true },
+    buttons: ['Cancel', 'Show'], cancel: 0, focus: -1,
+    onChoose: async (i, d) => {
+      const q = d.input.value.trim().toLowerCase().replace(/^\*+/, '');  // "*.log" means ".log"
+      if (i !== 1) return;
+      if (!q) { if (S.btype === 'name') { S.btype = ''; S.bquery = ''; await loadBiggest(); render(); } return; }
+      S.btype = 'name';
+      S.bquery = q;
+      await loadBiggest();
+      render();
+    },
   });
 }
 
@@ -1815,10 +1850,15 @@ function stopPayload() {
 
 // A list to choose from (vertical, more than one choice) whose last button
 // only closes it shows no such button: the hints bar has Circle for it.
+// input ({value, placeholder}): a text field above the buttons, focus -1;
+// onChoose gets the dialog too, to read input.value.
+let dialogSeq = 0;
 function showDialog(d) {
   d = Object.assign({ lines: [], warning: '', buttons: ['OK'], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
+  d.id = ++dialogSeq;
   d.shown = d.vertical && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
   d.focus = Math.min(d.focus, d.shown - 1);
+  if (d.focus < 0 && !d.input) d.focus = 0;
   S.dialog = d;
   render();
 }
@@ -1826,7 +1866,7 @@ function showDialog(d) {
 // The hints bar while a dialog is open: above its shade, with the dialog's buttons.
 function dialogHints(d) {
   const n = d.about ? 1 : d.shown;
-  const cross = d.focus === d.hold ? 'Hold to confirm' : d.vertical ? 'Choose' : n === 1 ? 'OK' : 'Select';
+  const cross = d.focus < 0 ? 'Type' : d.focus === d.hold ? 'Hold to confirm' : d.vertical ? 'Choose' : n === 1 ? 'OK' : 'Select';
   const circle = d.about || d.shown < d.buttons.length ? 'Close' : 'Back';
   return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', 'Move') : '');
 }
@@ -1835,7 +1875,13 @@ function closeDialog(choice) {
   S.dialog = null;
   stopHold();
   render();
-  if (d && d.onChoose && choice != null) d.onChoose(choice);
+  if (d && d.onChoose && choice != null) d.onChoose(choice, d);
+}
+
+// The dialog's text field, when it has one and the browser's focus is in it.
+function typingField() {
+  const el = S.dialog && S.dialog.input ? document.querySelector('#dialog input') : null;
+  return el && document.activeElement === el ? el : null;
 }
 
 let hold = null;
@@ -1931,6 +1977,15 @@ function dialogInput(a) {
     box.scrollTop += a === 'up' || a === 'pageup' ? -step : step;
     d.noteScroll = box.scrollTop;
     return;
+  }
+  // A text field sits above the buttons: Up goes to it, Down back to the
+  // last button (Show), and Cross on it opens the keyboard.
+  if (d.input) {
+    const el = document.querySelector('#dialog input');
+    if (a === 'up' && d.focus >= 0) { d.focus = -1; render(); return; }
+    if (a === 'down' && d.focus < 0) { d.focus = n - 1; render(); return; }
+    if (d.focus < 0 && (a === 'left' || a === 'right')) return;
+    if (d.focus < 0 && a === 'confirm') { if (el) { d.typing = true; el.focus(); } return; }
   }
   const prev = d.vertical ? a === 'up' : a === 'left';
   const next = d.vertical ? a === 'down' : a === 'right';
@@ -2318,6 +2373,14 @@ let lastFnKey = 0;
 let heldKey = 0, heldAt = 0;
 
 document.addEventListener('keydown', (e) => {
+  // Typing in a dialog's text field: keys type, but for Enter (choose the
+  // last button, Show), Esc and Down (leave the field).
+  const field = typingField();
+  if (field) {
+    if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); field.blur(); closeDialog(S.dialog.shown - 1); }
+    else if (e.key === 'Escape' || e.keyCode === 27 || e.key === 'ArrowDown') { e.preventDefault(); field.blur(); }
+    return;
+  }
   const now = performance.now();
   const a = KEYS[e.key] || KEYCODES[e.keyCode];
   const repeat = e.repeat || (e.keyCode === heldKey && now - heldAt < 600);
@@ -2334,6 +2397,7 @@ document.addEventListener('keydown', (e) => {
   input(a, 'key');
 });
 document.addEventListener('keyup', (e) => {
+  if (typingField()) return;
   if (e.keyCode === heldKey) heldKey = 0;
   const a = KEYS[e.key] || KEYCODES[e.keyCode];
   if (!a) return;
@@ -2425,7 +2489,7 @@ const padPrev = {}, padNext = {};
 let rsAcc = 0, padT = 0;
 
 function pollPad(t) {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const pads = navigator.getGamepads && !typingField() ? navigator.getGamepads() : [];
   const dt = padT ? Math.min(0.1, (t - padT) / 1000) : 0;
   padT = t;
   for (const p of pads) {
@@ -2846,9 +2910,9 @@ function renderBrowse() {
     h += folderPanel(S.node, S.focus, S.scroll);
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">Biggest files</div>
-      <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)}${S.btype ? ' ' + esc(FILE_TYPES[S.btype].toLowerCase()) : ''} on this storage${sortMeta()}</div>`;
+      <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)}${S.btype ? ' ' + esc(showWords()) : ''} on this storage${sortMeta()}</div>`;
     h += listRows(S.biggest, S.bscroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
-    if (!S.biggest.length) h += `<div class="abs empty">${S.btype ? `No ${esc(FILE_TYPES[S.btype].toLowerCase())}` : 'No files'}</div>`;
+    if (!S.biggest.length) h += `<div class="abs empty">${S.btype ? `No ${esc(showWords())}` : 'No files'}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
     buildChart({ id: -2, size: total, rings: S.biggest.map((b) => ({ id: b.id, name: b.name, size: b.size })) }, true);
@@ -3036,6 +3100,15 @@ function renderDialog() {
   const d = S.dialog;
   if (!d) { box.innerHTML = ''; return; }
   if (d.about) { box.innerHTML = aboutHtml(d); return; }
+  // A dialog with a text field is drawn once: drawing it again would close
+  // the console's keyboard. Later renders only move the focus.
+  const field = box.querySelector('input');
+  if (d.input && field && box.dataset.id === String(d.id)) {
+    field.parentNode.classList.toggle('focus', d.focus < 0);
+    box.querySelectorAll('.btn').forEach((b, i) => b.classList.toggle('focus', i === d.focus));
+    return;
+  }
+  box.dataset.id = d.id;
   const one = d.buttons.length === 1;
   // The current choice of a list has a check.
   const btn = (b, i) => {
@@ -3047,9 +3120,33 @@ function renderDialog() {
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
     ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
+    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="url" value="${esc(d.input.value)}"
+      placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
+      spellcheck="false" enterkeyhint="search" maxlength="200"></label>` : ''}
     <div class="btns${d.vertical ? ' v' : ''}${one ? ' one' : ''}">
       ${d.buttons.slice(0, d.shown).map(btn).join('')}
     </div></div>`;
+  const input = box.querySelector('input');
+  if (input) {
+    // The text is never changed while typing: the console's keyboard keeps
+    // its own copy and types a changed letter again.
+    input.oninput = () => { d.input.value = input.value; };
+    // The PS5 turns Cross into a click wherever its pointer rests, often on
+    // the field: with the pointer unused, a press there must not open the
+    // keyboard. Only Cross on the focused field does (d.typing), or a click
+    // of the pointer itself.
+    input.onmousedown = (e) => { if (!S.cursor) e.preventDefault(); };
+    input.onfocus = () => {
+      if (!d.typing && !S.cursor) { input.blur(); return; }
+      if (d.focus >= 0) { d.focus = -1; render(); }
+    };
+    // The keyboard closed: Cross now shows the files.
+    input.onblur = () => {
+      const was = d.typing;
+      d.typing = false;
+      if (was && S.dialog === d && d.focus < 0) { d.focus = d.shown - 1; render(); }
+    };
+  }
   // Each render builds the box again: keep where it was scrolled to.
   const notes = box.querySelector('.notes');
   if (notes) {

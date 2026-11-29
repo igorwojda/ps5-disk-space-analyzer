@@ -301,11 +301,22 @@ std::string FileTypeOf(const std::string& name) {
   return "";
 }
 
-// The biggest files of one type: "pkg", "disk", "video" or "save". Saves are
+// The biggest files of one type: "pkg", "disk", "video", "save", or "name":
+// the files whose name holds `query`, ignoring case (".log", "backup"). Saves are
 // what IsSavePath() says, the same files Protect game saves keeps, so the list
 // agrees with what can be deleted; not files named like save data elsewhere
 // (every PS4 game has a param.sfo). Any other type: all of them.
-std::vector<Node*> BiggestOfType(const std::string& type) {
+std::vector<Node*> BiggestOfType(const std::string& type, const std::string& query) {
+  if (type == "name") {
+    std::string q;
+    for (char c : query) q += (char)std::tolower((unsigned char)c);
+    if (q.empty()) return g.biggest;
+    return BiggestFiles(g.root, 500, [&q](const Node* f, bool) {
+      std::string n;
+      for (char c : f->name) n += (char)std::tolower((unsigned char)c);
+      return n.find(q) != std::string::npos;
+    });
+  }
   if (type == "save") {
     Node* bottles = Console().playden_bottles.empty() ? nullptr : FindNode(g.root, Console().playden_bottles);
     return BiggestFiles(
@@ -1151,8 +1162,10 @@ void ApiHandle(const Request& req, Response& res) {
     }
     Json(res, 200, NodeJson(n));
   } else if (p == "/api/biggest") {
-    auto it = req.query.find("type");
-    Json(res, 200, g.root ? BiggestJson(BiggestOfType(it == req.query.end() ? "" : it->second)) : "[]");
+    auto it = req.query.find("type"), q = req.query.find("q");
+    std::string type = it == req.query.end() ? "" : it->second;
+    std::string query = q == req.query.end() ? "" : q->second.substr(0, 200);
+    Json(res, 200, g.root ? BiggestJson(BiggestOfType(type, query)) : "[]");
   } else if (p == "/api/games") {
     Json(res, 200, GamesJson());
   } else if (p == "/api/delete" && req.method == "POST") {

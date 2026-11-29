@@ -361,6 +361,14 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .btns { display: flex; gap: 30px; margin-top: 34px; justify-content: flex-end; }
 .dlg .btns.v { flex-direction: column; gap: 12px; }
 .dlg .btns.v .btn { flex: none; }
+/* A dialog's text field. */
+.dlg .field { display: block; margin-top: 26px; border-radius: 20px; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset; }
+.dlg .field.focus { box-shadow: 0 0 0 4px #fff; }
+.dlg .field input { width: 100%; height: 76px; padding: 0 28px; border: 0; outline: 0; background: transparent;
+                    color: var(--text); font: inherit; font-size: calc(30px * var(--fs)); }
+.dlg .field input::placeholder { color: var(--dim); }
+.dlg .field.lower input { text-transform: lowercase; }
+.dlg .field.lower input::placeholder { text-transform: none; }
 /* A list's current choice: green like a selected row, with a check. */
 .btn.cur { background: rgba(47, 191, 85, .16); box-shadow: 0 0 0 3px #2fbf55 inset; }
 .btn.cur.focus { background: var(--accent); box-shadow: 0 0 0 3px #2fbf55 inset, 0 0 0 4px #fff; }
