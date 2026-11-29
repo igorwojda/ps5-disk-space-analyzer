@@ -327,13 +327,14 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .group-note { font-size: calc(24px * var(--fs)); color: var(--faint); padding: calc(16px * var(--fs)) 4px 0; }
 .group-note .pill { display: inline-flex; padding: 0 30px; }
 /* Other section: an action, laid out like a storage card. */
-.card.tool { padding-top: calc(40px * var(--fs)); }
+.card.tool { padding-top: calc(40px * var(--fs)); padding-bottom: calc(40px * var(--fs)); }
 .card.tool .ico { width: 70px; height: 70px; margin-top: -35px; left: 46px; color: var(--dim); }
 .card.tool .ico svg { width: 100%; height: 100%; }
 .card.tool.focus .ico { color: #fff; }
 .card.tool .path { font-size: calc(26px * var(--fs)); line-height: 1.3; }
-.card { position: relative; height: calc(196px * var(--fs)); min-height: 150px; border-radius: 22px; background: var(--panel);
-        padding: calc(28px * var(--fs)) 30px 0 160px; box-shadow: 0 0 0 2px var(--panel-line); }
+/* Sized to its text, with the same space below as above. */
+.card { position: relative; min-height: 150px; border-radius: 22px; background: var(--panel);
+        padding: calc(28px * var(--fs)) 30px calc(28px * var(--fs)) 160px; box-shadow: 0 0 0 2px var(--panel-line); }
 .card.focus { background: var(--focus-bg); box-shadow: 0 0 0 4px var(--focus-ring); }
 .card .ico { position: absolute; left: 36px; top: 50%; margin-top: -45px; width: 90px; height: 90px; }
 .card .name { font-size: calc(36px * var(--fs)); font-weight: 700; }
