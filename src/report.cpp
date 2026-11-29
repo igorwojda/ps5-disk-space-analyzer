@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "report.h"
 
+#include "cleanup.h"
+
 #include <unistd.h>
 
 #include <algorithm>
@@ -193,6 +195,38 @@ void EmitGames(std::string& o, const std::vector<GameTotal>& games, const std::v
   o += ']';
 }
 
+// Clean Up: likely leftovers on the drive, safe first, as on the Clean Up tab.
+void EmitCleanup(std::string& o, const ReportDrive& in) {
+  o += '[';
+  if (in.games && in.storage.kind != "system") {
+    std::vector<CleanItem> items = FindCleanup(in.root, *in.games, ReadPlaydenLibrary());
+    for (size_t i = 0; i < items.size(); i++) {
+      const CleanItem& c = items[i];
+      Node* n = c.node;
+      if (i) o += ',';
+      o += "{\"path\":";
+      JStr(o, n->path());
+      o += ",\"size\":";
+      Num(o, n->size);
+      o += ",\"files\":";
+      Num(o, n->files);
+      o += ",\"dir\":";
+      o += n->isDir ? "true" : "false";
+      o += ",\"safe\":";
+      o += c.safe ? "true" : "false";
+      o += ",\"reason\":";
+      JStr(o, c.reason);
+      std::string title = c.title.empty() ? "" : LookupGame(c.title, "").title;
+      if (!title.empty()) {
+        o += ",\"title\":";
+        JStr(o, title);
+      }
+      o += '}';
+    }
+  }
+  o += ']';
+}
+
 }  // namespace
 
 void AskReportNames(Node* n) {
@@ -242,6 +276,8 @@ std::string ReportDriveJson(const ReportDrive& in) {
   Emit(w, in.root);
   d += ",\"grouped\":";
   Num(d, w.grouped);
+  d += ",\"cleanup\":";
+  EmitCleanup(d, in);
   d += '}';
   return std::move(w.out);
 }

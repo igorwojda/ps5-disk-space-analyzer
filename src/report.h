@@ -16,6 +16,8 @@ struct ReportDrive {
   Node* root = nullptr;  // the scanned tree
   Storage storage;       // what was scanned
   time_t scanned = 0;
+  // The games counted so far, for the Clean Up list (none: no list).
+  const std::vector<GameTotal>* games = nullptr;
 };
 
 // One drive's part of a report (JSON). Built as soon as a drive is scanned,

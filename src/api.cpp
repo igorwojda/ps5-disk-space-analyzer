@@ -997,13 +997,13 @@ void PollReportLocked() {
     }
   }
   if (j->named && ReportNamesIn(*j)) {
-    j->drives[j->current] = ReportDriveJson({j->named, j->named_storage, j->named_scanned});
+    j->drives[j->current] = ReportDriveJson({j->named, j->named_storage, j->named_scanned, &g.games});
     delete j->named;
     j->named = nullptr;
   }
   if (!j->from_root.empty() && g.phase == Phase::Ready && ReportNamesIn(*j)) {
     for (size_t i : j->from_root) {
-      if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned});
+      if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned, &g.games});
       else j->todo.push_back(i);  // scanned again or forgotten meanwhile
     }
     j->from_root.clear();

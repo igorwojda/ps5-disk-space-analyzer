@@ -55,9 +55,13 @@ nav input { margin-left: auto; min-width: 240px; flex: 0 1 320px; font: inherit;
 .open > .row .caret { transform: rotate(90deg); }
 .name svg { flex: none; width: 18px; height: 18px; }
 .name .txt { min-width: 0; }
-.name .n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name .n { display: block; overflow-wrap: anywhere; }
 .name .g { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name .t { display: block; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name .t { display: block; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.name .why { display: block; font-size: 13px; color: var(--big); overflow-wrap: anywhere; }
+.name .why.safe { color: #16a34a; }
+.tag { font-size: 12px; font-weight: 600; text-align: right; color: var(--big); }
+.tag.safe { color: #16a34a; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .size { font-weight: 600; }
 .size.big { color: var(--big); }
@@ -76,7 +80,7 @@ footer p { margin: 4px 0; }
   main { padding: 20px 12px 48px; }
   h1 { font-size: 24px; }
   .row { grid-template-columns: minmax(0, 1fr) 90px; gap: 10px; padding: 7px 12px; }
-  .row .pct, .row .cnt { display: none; }
+  .row .pct, .row .cnt, .row .tag { display: none; }
   nav input { margin-left: 0; flex: 1 1 100%; min-width: 0; }
 }
 @media print {
@@ -246,12 +250,15 @@ footer p { margin: 4px 0; }
   const tabs = [['folders', multi ? 'Drives' : 'Folders'], ['files', 'Biggest files']];
   if (games.length) tabs.push(['games', 'Games']);
   if (apps.length) tabs.push(['apps', 'Apps']);
+  // Clean Up: likely leftovers, safe first, from every drive.
+  const cleanup = drives.flatMap((d) => (d.cleanup || []).map((x) => ({ ...x, drive: d.storage.name })));
+  cleanup.sort((a, b) => (b.safe - a.safe) || (b.size - a.size));
+  if (drives.some((d) => d.cleanup)) tabs.push(['cleanup', 'Clean up']);
   h += `<nav>${tabs.map(([k, l], i) => `<button type="button" data-tab="${k}"${i ? '' : ' class="on"'}>${l}</button>`).join('')}
     <input type="search" id="q" placeholder="Search files and folders" aria-label="Search files and folders"></nav>
     <section class="box list" id="view"></section>`;
 
   h += `<footer><p>Made with ${esc(D.app)} ${esc(D.version)} on ${esc(fmtDate(D.created))}.</p>
-    <p>Sizes are the space each item takes on disk (1 GB = 1,000,000,000 bytes). Percentages are of the folder an item is in.</p>
     ${grouped ? `<p>To keep this file small, the smallest ${fmtCount(grouped)} files are added up per folder as &ldquo;smaller files&rdquo;.</p>` : ''}
     </footer>`;
   app.innerHTML = h;
@@ -405,6 +412,28 @@ footer p { margin: 4px 0; }
       (D.gamesReady ? '' : ` The ${word}s were still being counted when this report was made, so this list may be incomplete.`) + '</div>';
     view.innerHTML = s;
   }
+  function showCleanup() {
+    const bytes = (safe) => cleanup.reduce((t, x) => t + (x.safe === safe ? x.size : 0), 0);
+    const nSafe = cleanup.filter((x) => x.safe).length;
+    let s = HEAD('Status', 'Size', 'Files');
+    if (!cleanup.length) {
+      s += '<div class="empty">No leftovers found. Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.</div>';
+    } else {
+      for (const x of cleanup) {
+        const name = x.path.replace(/^.*\//, '');
+        const folder = x.path.replace(/\/[^/]*$/, '') || '/';
+        const where = (x.title ? x.title + ' · ' : '') + (multi ? x.drive + ' · ' : '') + folder;
+        s += `<div class="row"><div class="name"><span class="caret"></span>${x.dir ? ICON_DIR : fileIcon(name, x.path)}
+          <span class="txt"><span class="n">${esc(name)}</span><span class="why${x.safe ? ' safe' : ''}">${esc(x.reason)}</span>
+          <span class="t">${esc(where)}</span></span></div>
+          <div class="tag${x.safe ? ' safe' : ''}">${x.safe ? 'Safe to delete' : 'Check first'}</div>${sizeCell(x.size)}
+          <div class="num cnt">${x.dir ? fmtCount(x.files) : ''}</div></div>`;
+      }
+      s += `<div class="note">${[nSafe ? `${fmtSize(bytes(true))} safe to delete` : '', nSafe < cleanup.length ? `${fmtSize(bytes(false))} to check first` : ''].filter(Boolean).join(' · ')}. ` +
+        'Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.</div>';
+    }
+    view.innerHTML = s;
+  }
   const showGames = () => showTitles(games, 'game');
   const showApps = () => showTitles(apps, 'app');
 
@@ -424,7 +453,7 @@ footer p { margin: 4px 0; }
 
   // ---------------------------------------------------------------- tabs
   let tab = 'folders';
-  const SHOW = { folders: showFolders, files: showFiles, games: showGames, apps: showApps };
+  const SHOW = { folders: showFolders, files: showFiles, games: showGames, apps: showApps, cleanup: showCleanup };
   const q = document.getElementById('q');
   function update() {
     const s = q.value.trim();
