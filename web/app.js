@@ -2914,11 +2914,13 @@ function fileRow(item, i, focused) {
   const all = S.rootNode ? S.rootNode.size : 0, frac = all ? item.size / all : 0;
   const color = focused ? '#fff' : chart.colors.get(item.id) || '#b9cce4';
   const when = fmtAgo(item.mtime) ? `<div class="when">${esc('Changed ' + fmtAgo(item.mtime))}</div>` : '';
+  const tag = game ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
   return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="cov">${cover}</div>
-    <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>${when}
+    <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
-      ${game ? `<div class="info ellipsis">${esc(game)}</div>` : ''}<div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+      <div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+      <div class="meta">${tag}${when}</div>
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div>
   </div>`;
 }
@@ -2939,9 +2941,12 @@ function row(item, i, focused, style, parentSize) {
   } else if (style === 0) {
     const frac = parentSize ? item.size / parentSize : 0;
     const color = focused ? '#fff' : chart.colors.get(item.id) || (item.dir ? '#6fb1ff' : '#b9cce4');
-    // A game folder keeps its name; the game's name goes on a smaller line below.
-    mid = `<div class="name ellipsis">${esc(item.name)}</div>
-      ${item.title ? `<div class="game ellipsis">${esc(item.title)}</div>` : ''}<div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
+    // A game folder keeps its name; the game's name follows it as a tag. So
+    // does a package or disk image holding a game, as app.pkg in its folder.
+    const holds = !item.dir && ['pkg', 'disk'].includes(fileKind(item.name, item.path));
+    const tag = item.title || (holds && item.ptitle);
+    mid = `<div class="nline"><div class="name ellipsis">${esc(item.name)}</div>${tag ? `<div class="gtag ellipsis">${esc(tag)}</div>` : ''}</div>
+      <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
     sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else if (style === 5) {
     // Clean Up: why it is likely a leftover, then where it is.
@@ -2959,7 +2964,7 @@ function row(item, i, focused, style, parentSize) {
     mid = `<div class="name ellipsis">${esc(item.name)}</div><div class="folder ellipsis">${esc(where)}</div>`;
     if (item.dir) sub = fmtCount(item.files) + ' files';
   }
-  const game = style === 4 || style === 5 ? ' tall' : style === 0 && item.title ? ' game-row' : '';
+  const game = style === 4 || style === 5 ? ' tall' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="ico">${iconHtml(item)}</div>
     <div class="mid">${mid}</div>

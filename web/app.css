@@ -90,10 +90,14 @@ svg { display: block; }
 .row .ico { width: 56px; height: 56px; margin-right: 14px; flex: none; display: flex; align-items: center; justify-content: center; }
 .row .ico svg { width: 40px; height: 40px; }
 .row .ico img { display: block; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
-.row .game { font-size: calc(24px * var(--fs)); line-height: 1.05; color: var(--dim); }
-.row.game-row .name { line-height: 1.05; }
-.row.game-row .rbar { margin-top: 4px; }
-.row.focus .game { color: var(--text); }
+/* The game a folder or file belongs to, as a tag (Folders and Biggest Files). */
+.row .gtag { flex: 0 1 auto; min-width: 0; padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .08);
+             font-size: calc(22px * var(--fs)); line-height: 1.3; color: var(--info); }
+.row.focus .gtag { color: var(--text); background: rgba(255, 255, 255, .18); }
+.row .nline { display: flex; align-items: center; gap: 14px; }
+.row .nline .name { flex: 0 1 auto; min-width: 0; }
+/* The tag keeps up to 45% of the line; a long name is cut first. */
+.row .nline .gtag { flex: none; max-width: 45%; }
 /* Games tab: taller rows with two lines of details. */
 .row.tall { height: var(--row-tall); }
 .row.tall .name { line-height: 1.2; }
@@ -123,7 +127,10 @@ svg { display: block; }
 /* Biggest Files: a file card, shorter than a game's. */
 .row.file-card { height: var(--row-file); }
 .row.file-card .cov { width: calc(var(--row-file) - 24px); height: calc(var(--row-file) - 24px); }
-.row.file-card .info { margin-top: 2px; }
+/* Name and its folder together; the game it belongs to and when it changed below. */
+.row.file-card .folder { margin-top: 0; }
+.row.file-card .meta { display: flex; align-items: center; gap: 16px; margin-top: 6px; min-height: calc(30px * var(--fs)); }
+.row.file-card .meta .when { margin-left: auto; }
 .row.file-card .rbar { margin-top: 6px; }
 .row.focus .kind { color: var(--text); }
 .row.tall .rbar { margin-top: 5px; }
