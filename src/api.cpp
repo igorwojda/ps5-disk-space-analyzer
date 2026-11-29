@@ -294,8 +294,9 @@ std::string FileTypeOf(const std::string& name) {
   }
   if (dot == std::string::npos || dot == 0) return "";
   std::string ext = " " + n.substr(dot + 1) + " ";
-  if (std::string(" pkg ffpkg si crc pbm ").find(ext) != std::string::npos) return "pkg";
-  if (std::string(" exfat ffpfs iso img ").find(ext) != std::string::npos) return "disk";
+  if (ext == " pkg ") return "pkg";
+  // .ffpkg is a disk image (UFS, for ShadowMountPlus), not a package.
+  if (std::string(" exfat ffpkg ffpfs ffpfsc iso img ").find(ext) != std::string::npos) return "disk";
   if (std::string(" mp4 mkv webm mov avi m4v ").find(ext) != std::string::npos) return "video";
   return "";
 }

@@ -84,21 +84,29 @@ const ICON = {
 };
 
 // File icons by type: the file page in the type's color with a white mark on
-// it. web/report.html has the same icons; keep the two in step.
+// it. web/report.html has the same icons; keep the two in step, and the
+// payload's FileTypeOf() for the types Biggest Files can show alone.
+// Packages are .pkg (installed games, dumps) and downloads in progress; .ffpkg
+// is a disk image (UFS, for ShadowMountPlus) like .ffpfs and .exfat. Files
+// beside a package (app.si install data, app.crc, app.pbm) and trophy data
+// (.ucp) are data. A save is any file in a save folder, as the payload's
+// IsSavePath() says: the files Protect game saves keeps.
 const FILE_EXT = {};
 for (const [kind, exts] of Object.entries({
-  pkg: 'pkg ffpkg si crc pbm', disk: 'exfat ffpfs iso img', exe: 'elf self sprx prx lnk', pup: 'pup', save: 'sfo ucp',
+  pkg: 'pkg', disk: 'exfat ffpkg ffpfs ffpfsc iso img', exe: 'elf self sprx prx lnk', pup: 'pup',
   image: 'dds png jpg jpeg webp gif bmp', video: 'mp4 mkv webm mov avi m4v', audio: 'at9 mp3 wav flac ogg m4a aac',
-  archive: 'zip rar 7z tar gz xz', db: 'db db-wal db-shm sqlite pdb rif idx localstorage localstorage-wal localstorage-shm', text: 'json xml ini plist txt log lst md cfg conf',
+  archive: 'zip rar 7z tar gz xz', db: 'db db-wal db-shm sqlite pdb rif idx si crc pbm ucp localstorage localstorage-wal localstorage-shm', text: 'json sfo xml ini plist txt log lst md cfg conf',
 })) for (const e of exts.split(' ')) FILE_EXT[e] = kind;
 
-// `where` is any path that holds the file: its own or its folder's.
-function fileKind(name, where = '') {
+const SAVE_DIR = /(^|\/)(savedata[^/]*|np_cloud_save)(\/|$)/i;
+// `where` is any path that holds the file: its own or its folder's. `save`:
+// the payload says it is a save (Playden's saves are not in a savedata folder).
+function fileKind(name, where = '', save = false) {
   if (/\/\.(spotlight-v100|fseventsd)(\/|$)/i.test(where)) return 'junk';   // macOS indexes on USB drives
   let n = String(name).toLowerCase();
   if (n.startsWith('._') || n === '.ds_store') return 'junk';
+  if (save || SAVE_DIR.test(where)) return 'save';
   if (n === 'eboot.bin') return 'exe';
-  if (n.startsWith('sdimg_')) return 'save';
   if (/^download\d*\.dat$/.test(n)) return 'pkg';   // a game being downloaded
   n = n.replace(/\.(backup|bak|old|before-hide|\d+)$/, '');   // a copy or rotated log: go by the name before
   const dot = n.lastIndexOf('.');
@@ -131,7 +139,7 @@ const FILE_ICON = (() => {
   return out;
 })();
 
-const fileIcon = (name, where) => FILE_ICON[fileKind(name, where)];
+const fileIcon = (name, where, save) => FILE_ICON[fileKind(name, where, save)];
 
 function driveIcon(kind) {
   if (kind === 'usb') return '<svg viewBox="0 0 90 90"><rect x="27" y="4" width="36" height="24" rx="4" fill="#8d9bb0"/><rect x="18" y="25" width="54" height="61" rx="11" fill="#e6eefa"/></svg>';
@@ -1632,6 +1640,8 @@ function chooseSort() {
 // payload's FileTypeOf()); saves are the files in save folders, the ones
 // Protect game saves keeps.
 const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves' };
+// Packages: .pkg and downloads. Disk images: .exfat, .ffpkg, .ffpfs, .ffpfsc,
+// .iso, .img. Videos: captures (.webm, .mp4) and other video files.
 function chooseFileType() {
   choose('Show', FILE_TYPES, S.btype, async (t) => {
     S.btype = t;
@@ -2726,7 +2736,7 @@ function checkbox(item, i) {
 
 function iconHtml(item) {
   if (item.icon) return `<img src="/api/icon?id=${encodeURIComponent(item.gid || item.name)}" alt="">`;
-  return item.dir ? ICON.folder : fileIcon(item.name, item.path);
+  return item.dir ? ICON.folder : fileIcon(item.name, item.path, item.save);
 }
 
 // Kinds of data in a game row, in a grid of two columns of three lines filled
