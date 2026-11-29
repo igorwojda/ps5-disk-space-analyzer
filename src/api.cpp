@@ -1008,15 +1008,20 @@ void ApiHandle(const Request& req, Response& res) {
     return;
   }
 
-  std::lock_guard<std::mutex> lock(g.mu);
-  PollLocked();
-
+  // Home asks every few seconds to see drives come and go: answer without
+  // waiting on the lock (g_extra is set once, before the server starts).
   if (p == "/api/storages") {
     std::string o = "[";
     auto list = ListStorages(g_extra);
     for (size_t i = 0; i < list.size(); i++) o += (i ? "," : "") + StorageJson(list[i]);
     Json(res, 200, o + "]");
-  } else if (p == "/api/status") {
+    return;
+  }
+
+  std::lock_guard<std::mutex> lock(g.mu);
+  PollLocked();
+
+  if (p == "/api/status") {
     std::ostringstream o;
     o << "{\"phase\":\"" << PhaseName(g.phase) << "\"";
     if (g.root || g.phase == Phase::Scanning) o << ",\"storage\":" << StorageJson(g.storage);

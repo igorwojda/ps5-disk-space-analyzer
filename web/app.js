@@ -466,6 +466,39 @@ async function loadStorages() {
   S.hfocus = Math.min(S.hfocus, Math.max(0, S.storages.length - 1));
 }
 
+// A USB drive or M.2 SSD plugged in or pulled out while home is on screen:
+// ask again every few seconds and redraw the cards when the list changed. The
+// focus stays on the same drive; a dialog open meanwhile holds the old list.
+const STORAGE_POLL_MS = 2000;
+let storagePolling = false;
+async function pollStorages() {
+  if (storagePolling || S.screen !== 'home' || S.dialog || document.hidden) return;
+  storagePolling = true;
+  let list;
+  try { list = await api('/api/storages'); } catch (e) { list = null; }
+  storagePolling = false;
+  if (!list || S.screen !== 'home' || S.dialog) return;
+  list.sort((a, b) => storageRank(a) - storageRank(b));
+  const old = S.storages;
+  // Free space moves by a few bytes all the time: redraw only when a card would read differently.
+  const shown = (l) => l.map((s) => [s.name, s.path, s.kind, fmtSize(s.free), fmtSize(s.total)].join('|')).join('\n');
+  if (shown(list) === shown(old)) return;
+  const had = new Set(old.map((s) => s.path)), has = new Set(list.map((s) => s.path));
+  const added = list.filter((s) => !had.has(s.path)), gone = old.filter((s) => !has.has(s.path));
+  const focused = S.hfocus >= 0 ? old[S.hfocus] : null;
+  S.storages = list;
+  if (focused) {
+    const i = list.findIndex((s) => s.path === focused.path);
+    S.hfocus = i >= 0 ? i : Math.min(S.hfocus, list.length - 1);
+    if (S.hfocus < 0) { S.hfocus = -2; S.hbtn = 0; }  // no drive left: the Other section
+  }
+  const names = (l) => l.map((s) => s.name).join(', ');
+  if (added.length) toast(`Connected: ${names(added)}`);
+  else if (gone.length) toast(`Removed: ${names(gone)}`);
+  render();
+}
+setInterval(pollStorages, STORAGE_POLL_MS);
+
 // `at` ({name, index, scroll}): the row to come back to after a change. The
 // item by name when it is still there, else the row it was in.
 function rowAt(children, at) {
