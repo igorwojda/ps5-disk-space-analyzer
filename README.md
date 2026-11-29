@@ -11,37 +11,20 @@ up space, so you can choose what to remove.
 
 ## What you can do
 
-- 🔍 **Scan any drive:** internal storage, M.2 expansion or a USB drive.
-- 📊 **See where the space goes:** folders sorted by size, next to a colour chart
-  that shows the biggest items at a glance.
+- 🔍 **Scan any drive:** to see where the space goes.
 - 🎮 **Check each game's real size:** the game, its updates, add-ons, saves,
   screenshots, clips and downloads, all added up in one place, with the game's
   cover and name.
 - 📁 **Find the biggest files** on the drive in one list.
-- 🗑️ **Keep the console's records in sync:** deleting a game uninstalls it
-  through the system, just like deleting it from the home screen. The console's
-  game database (`app.db`) is updated too, so no broken tile is left in your
-  library. The game's update and add-ons are removed with it; saves are kept.
-  Deleting only a game's update or add-ons uninstalls them through the system
-  too, and the game stays.
-- 🛡️ **Game saves are protected:** save folders can't be selected, moved or
-  deleted, and deleting a folder keeps any saves inside it. To delete saves,
-  turn off **Protect game saves** in Settings.
-- 🪟 **Playden support:** games installed with
-  [Playden](https://github.com/leolobato/playden-ps5) appear by name in the
-  Games tab. Deleting one also removes its PS5 title and tells Playden to drop
-  it from its library, so Playden never shows it as missing. Saves are kept.
+- 🗑️ **Delete games, updates (patches) and add-ons cleanly:** they are
+  uninstalled through the system, just like from the home screen, and the
+  console's game database (`app.db`) is updated, so no broken tile is left. Games installed with
+  [Playden](https://github.com/leolobato/playden-ps5) show by name and are
+  dropped from Playden's library too.
 - 📄 **Export a report:** pick one drive or all of them and save one HTML file
   with every folder and file and the space each takes, to keep or share. It
   opens in any browser.
-- 🖥️ **Full screen on the PS5:** turn on Full screen in Settings and the
-  app switches the console's browser to full screen whenever it opens. Turn
-  it off to get the browser's normal window back.
-- ⬆️ **Updates in one click:** each time you open the app or come back to it,
-  it checks GitHub for a new version and shows an **Update** card above the
-  storages. The app downloads the newest version, hands it to the ELF loader
-  (port 9021) and reopens running it.
-- 📱 **Use your phone or PC:** the same app opens in any browser on your home
+- 📱 **Remote Management:** the same app opens in any browser on your home
   network.
 
 ![Folders, sorted by size](docs/screenshots/folders.png)
