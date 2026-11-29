@@ -286,7 +286,8 @@ class Finder {
 
   void Walk(Node* n, const std::string& path) {
     if (n->isMount || out_.size() >= 500) return;
-    if (n->parent && IsLocked(path)) return;  // saves, system locations
+    // Saves never, even when the settings allow deleting them.
+    if (n->parent && (IsLocked(path) || IsSavePath(path))) return;
     std::string parent = path.substr(0, path.find_last_of('/'));
     if (EndsWith(parent, "/homebrew")) {
       std::string id = EmbeddedGameId(n->name);
@@ -320,7 +321,7 @@ class Finder {
       for (const GamePart& part : gt.parts) {
         if (part.category != "Game") continue;
         Node* n = Find(root, part.path);
-        if (!n || IsLocked(part.path)) continue;
+        if (!n || IsLocked(part.path) || IsSavePath(part.path)) continue;
         Add(n, false, "PS4 version: the PS5 version of " + GameName(it->second) + " is installed too. Saves stay.",
             gt.id);
       }
