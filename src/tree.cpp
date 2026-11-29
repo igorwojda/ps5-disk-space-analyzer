@@ -287,6 +287,22 @@ void* Deleter::ThreadMain(void* p) {
           keep = true;
         }
       }
+    } else if (!plan.addon_title.empty()) {
+      self->touched_.insert(self->touched_.end(), plan.system_removes.begin(), plan.system_removes.end());
+      bool all = true;
+      for (const std::string& label : plan.addon_labels) {
+        if (!AddonListed(plan.addon_title, label)) continue;  // another item of this delete took it
+        self->SetCurrent("Uninstalling add-on " + label + " of " + plan.addon_title + " through the console");
+        std::string why = UninstallAddon(plan.addon_title, label);
+        if (!why.empty()) {
+          // Left to the console, like an update it still lists.
+          self->notes_.push_back(why);
+          self->errors_++;
+          all = false;
+        }
+      }
+      if (all) self->freed_ += plan.system_bytes;
+      keep = !all;
     }
     if (!keep) {
       for (const std::string& a : plan.also) self->RemovePath(a);

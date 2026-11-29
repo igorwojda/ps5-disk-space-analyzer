@@ -1065,7 +1065,7 @@ void ApiHandle(const Request& req, Response& res) {
       return;
     }
     // Games are uninstalled first, so their other folders go with them; then
-    // updates whose game stays; then plain files.
+    // updates and add-ons whose game stays; then plain files.
     std::vector<std::pair<PathTarget, DeletePlan>> planned;
     for (const PathTarget& t : top) {
       DeletePlan plan = PlanDelete(t.path, g.playden);
@@ -1076,7 +1076,9 @@ void ApiHandle(const Request& req, Response& res) {
       plan.system_bytes = SystemBytes(plan);
       planned.push_back({t, plan});
     }
-    auto rank = [](const DeletePlan& p) { return !p.uninstall.empty() ? 0 : !p.uninstall_update.empty() ? 1 : 2; };
+    auto rank = [](const DeletePlan& p) {
+      return !p.uninstall.empty() ? 0 : !p.uninstall_update.empty() || !p.addon_title.empty() ? 1 : 2;
+    };
     std::stable_sort(planned.begin(), planned.end(),
                      [&](const auto& a, const auto& b) { return rank(a.second) < rank(b.second); });
     std::vector<DeletePlan> plans;
@@ -1114,16 +1116,37 @@ void ApiHandle(const Request& req, Response& res) {
         if (other.second.uninstall_update == id) own += other.first.size;
       g.delete_bytes += std::max(own, plan.system_bytes);
     }
+    // Add-ons the same way, each add-on counted once.
+    std::vector<std::string> addons;  // "<title>/<label>"
+    for (auto& tp : planned) {
+      DeletePlan& plan = tp.second;
+      if (plan.addon_title.empty()) continue;
+      if (std::find(uninstalled.begin(), uninstalled.end(), plan.addon_title) != uninstalled.end()) {
+        plan.addon_title.clear();
+        plan.addon_labels.clear();
+        plan.system_removes.clear();
+        plan.system_bytes = 0;
+        continue;
+      }
+      bool fresh = false;
+      for (const std::string& label : plan.addon_labels) {
+        std::string key = plan.addon_title + "/" + label;
+        if (std::find(addons.begin(), addons.end(), key) == addons.end()) addons.push_back(key), fresh = true;
+      }
+      if (fresh) g.delete_bytes += std::max(tp.first.size, plan.system_bytes);
+    }
     for (const auto& tp : planned) {
       top.push_back(tp.first);
       plans.push_back(tp.second);
       std::string with = RemovedWithTitle(tp.first.path);
-      bool covered = !tp.second.uninstall_update.empty() ||
+      bool covered = !tp.second.uninstall_update.empty() || !tp.second.addon_title.empty() ||
                      (!with.empty() && std::find(uninstalled.begin(), uninstalled.end(), with) != uninstalled.end());
       if (!covered) g.delete_bytes += tp.first.size;
       std::string how = !tp.second.uninstall.empty()          ? " (uninstall " + tp.second.uninstall + ")"
                         : !tp.second.uninstall_update.empty() ? " (uninstall update " + tp.second.uninstall_update + ")"
                                                               : "";
+      for (const std::string& label : tp.second.addon_labels)
+        how += " (uninstall add-on " + tp.second.addon_title + " " + label + ")";
       Log("delete: %s%s", tp.first.path.c_str(), how.c_str());
     }
     g.deleter = std::make_unique<Deleter>();
@@ -1151,7 +1174,7 @@ void ApiHandle(const Request& req, Response& res) {
     for (const PathTarget& t : SelectedLocked(req, true)) {
       DeletePlan plan = PlanDelete(t.path, g.playden);
       if (!plan.refuse.empty() || !plan.uninstall.empty() || !plan.uninstall_update.empty() ||
-          !plan.playden_forget.empty()) {
+          !plan.addon_title.empty() || !plan.playden_forget.empty()) {
         Error(res, 400, "Installed games can't be moved: the console (or Playden) would lose track of them");
         return;
       }

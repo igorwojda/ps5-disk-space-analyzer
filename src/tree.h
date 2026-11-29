@@ -90,8 +90,8 @@ struct PathTarget {
 };
 
 // Deletes a list of paths on its own thread. Never touches the tree. A path
-// whose plan names a title (or a title's update) has it uninstalled through
-// the system first, and is left alone when that fails.
+// whose plan names a title (or a title's update or add-ons) has it uninstalled
+// through the system first, and is left alone when that fails.
 class Deleter {
  public:
   using Target = PathTarget;

@@ -5,7 +5,9 @@
 // installer (ShadowMountPlus's authid), then sceAppInstUtilAppUnInstall. The
 // console finishes on its own time; the title is gone once no app folder of it
 // is left, as Playden checks. An update alone goes the same way through
-// sceAppInstUtilAppUnInstallPat, and is gone once no patch folder of it is left. Playden's file formats are from playden-ps5
+// sceAppInstUtilAppUnInstallPat, and is gone once no patch folder of it is left;
+// an add-on through sceAppInstUtilAppUnInstallAddcont(title ID, label), as
+// flatz's ps4_remote_pkg_installer calls it, gone once its folder is. Playden's file formats are from playden-ps5
 // (src/runtime/package_installer.cpp, src/installs/install_service.h).
 #include "uninstall.h"
 
@@ -30,6 +32,7 @@ extern "C" {
 int sceAppInstUtilInitialize(void);
 int sceAppInstUtilAppUnInstall(const char*);
 int sceAppInstUtilAppUnInstallPat(const char*);
+int sceAppInstUtilAppUnInstallAddcont(const char* title_id, const char* label);
 }
 #endif
 
@@ -110,6 +113,42 @@ std::string UninstallableUpdate(const ConsoleLayout& l, const std::string& path)
   return !id.empty() && TitleListed(id) ? id : "";
 }
 
+// An add-on's label, as its folder is named: letters and digits.
+bool IsAddonLabel(const std::string& s) {
+  if (s.empty() || s.size() > 32) return false;
+  for (char c : s)
+    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) return false;
+  return true;
+}
+
+// The add-ons the system uninstalls for `path`: an add-on's folder or
+// anything in it, or a game's folder of add-ons (all of them), when the game
+// is installed. Add-ons left behind by a game that is gone are only deleted.
+std::vector<std::string> UninstallableAddons(const ConsoleLayout& l, const std::string& path, std::string* id) {
+  std::vector<std::string> labels;
+  *id = TitleOfKind(l, path, "/addcont/");
+  if (id->empty() || !TitleListed(*id)) return labels;
+  for (const std::string& b : l.title_bases) {
+    std::string dir = b + "/addcont/" + *id;
+    if (path == dir) {
+      if (DIR* d = opendir(dir.c_str())) {
+        while (struct dirent* e = readdir(d))
+          if (IsAddonLabel(e->d_name) && IsRealDir(dir + "/" + e->d_name)) labels.push_back(e->d_name);
+        closedir(d);
+      }
+      std::sort(labels.begin(), labels.end());
+      return labels;
+    }
+    if (HasPrefix(path, dir)) {
+      size_t at = dir.size() + 1;
+      std::string label = path.substr(at, path.find('/', at) - at);
+      if (IsAddonLabel(label)) labels.push_back(label);
+      return labels;
+    }
+  }
+  return labels;
+}
+
 bool IsPlaydenGames(const ConsoleLayout& l, const std::string& parent) {
   return std::find(l.playden_games.begin(), l.playden_games.end(), parent) != l.playden_games.end();
 }
@@ -130,7 +169,15 @@ std::vector<std::string> UpdateFolders(const ConsoleLayout& l, const std::string
   return out;
 }
 
-// True while a folder of this kind ("/app/", "/patch/") of the title is on any drive.
+// Every copy of one add-on.
+std::vector<std::string> AddonFolders(const ConsoleLayout& l, const std::string& id, const std::string& label) {
+  std::vector<std::string> out;
+  for (const std::string& b : l.title_bases) out.push_back(b + "/addcont/" + id + "/" + label);
+  return out;
+}
+
+// True while a folder of this kind ("/app/", "/patch/", "/addcont/") of the
+// title (or "<title>/<label>") is on any drive.
 bool Listed(const std::string& id, const char* kind) {
   for (const std::string& b : Console().title_bases) {
     struct stat st;
@@ -145,14 +192,15 @@ bool Listed(const std::string& id, const char* kind) {
 #if defined(__PROSPERO__)
 // Runs one of AppInstUtil's uninstalls as the installer, as Playden's title
 // remover does: the console refuses anyone else.
-int AsInstaller(int (*uninstall)(const char*), const std::string& id) {
+template <typename Call>
+int AsInstaller(Call uninstall) {
   int err = sceAppInstUtilInitialize();
   if (err) Log("uninstall: sceAppInstUtilInitialize 0x%08X (continuing)", err);
   const uint64_t kAuthidInstaller = 0x4800000000000006ull;
   pid_t me = getpid();
   uint64_t old = kernel_get_ucred_authid(me);
   kernel_set_ucred_authid(me, kAuthidInstaller);
-  err = uninstall(id.c_str());
+  err = uninstall();
   kernel_set_ucred_authid(me, old);
   return err;
 }
@@ -301,6 +349,16 @@ DeletePlan PlanDelete(const std::string& raw, const PlaydenTitles& titles) {
     plan.system_removes = UpdateFolders(l, update);
     return plan;
   }
+  // A game's add-on, or all of them: each uninstalled, the game stays.
+  std::string addon_title;
+  std::vector<std::string> labels = UninstallableAddons(l, path, &addon_title);
+  if (!labels.empty()) {
+    plan.addon_title = addon_title;
+    plan.addon_labels = labels;
+    for (const std::string& label : labels)
+      for (const std::string& p : AddonFolders(l, addon_title, label)) plan.system_removes.push_back(p);
+    return plan;
+  }
   // The folder a Playden title is installed from.
   if (parent == l.homebrew && IsPlaydenTitle(name)) {
     plan.uninstall = name;
@@ -335,7 +393,7 @@ bool UpdateListed(const std::string& id) { return Listed(id, "/patch/"); }
 std::string UninstallTitle(const std::string& id) {
   if (!TitleListed(id)) return "";
 #if defined(__PROSPERO__)
-  int err = AsInstaller(sceAppInstUtilAppUnInstall, id);
+  int err = AsInstaller([&] { return sceAppInstUtilAppUnInstall(id.c_str()); });
   Log("uninstall %s: 0x%08X", id.c_str(), err);
   if (err) {
     char msg[128];
@@ -356,7 +414,7 @@ std::string UninstallTitle(const std::string& id) {
 std::string UninstallUpdate(const std::string& id) {
   if (!UpdateListed(id)) return "";
 #if defined(__PROSPERO__)
-  int err = AsInstaller(sceAppInstUtilAppUnInstallPat, id);
+  int err = AsInstaller([&] { return sceAppInstUtilAppUnInstallPat(id.c_str()); });
   Log("uninstall update %s: 0x%08X", id.c_str(), err);
   if (err) {
     char msg[160];
@@ -372,6 +430,31 @@ std::string UninstallUpdate(const std::string& id) {
   for (const std::string& p : UpdateFolders(Console(), id)) RemoveTree(p);
   Log("uninstall update %s (simulated)", id.c_str());
   return UpdateListed(id) ? "Could not remove the update of " + id + "." : "";
+#endif
+}
+
+bool AddonListed(const std::string& id, const std::string& label) { return Listed(id + "/" + label, "/addcont/"); }
+
+std::string UninstallAddon(const std::string& id, const std::string& label) {
+  if (!AddonListed(id, label)) return "";
+#if defined(__PROSPERO__)
+  int err = AsInstaller([&] { return sceAppInstUtilAppUnInstallAddcont(id.c_str(), label.c_str()); });
+  Log("uninstall add-on %s %s: 0x%08X", id.c_str(), label.c_str(), err);
+  if (err) {
+    char msg[192];
+    std::snprintf(msg, sizeof msg,
+                  "The console refused to uninstall add-on %s of %s (0x%08X). Nothing of it was deleted.",
+                  label.c_str(), id.c_str(), (unsigned)err);
+    return msg;
+  }
+  if (WaitGone(id + "/" + label, "/addcont/")) return "";
+  return "The console has not finished uninstalling add-on " + label + " of " + id +
+         " yet. Scan again in a minute to check.";
+#else
+  // A computer has no system to ask: remove what the console would.
+  for (const std::string& p : AddonFolders(Console(), id, label)) RemoveTree(p);
+  Log("uninstall add-on %s %s (simulated)", id.c_str(), label.c_str());
+  return AddonListed(id, label) ? "Could not remove add-on " + label + " of " + id + "." : "";
 #endif
 }
 
@@ -426,6 +509,10 @@ std::string UninstallWarning(const std::string& raw) {
            "Saves stay.";
   if (!UninstallableUpdate(l, path).empty())
     return "Uninstalls the update through the console: the game stays, back to its first version. Saves stay.";
+  std::string addon_title;
+  size_t addons = UninstallableAddons(l, path, &addon_title).size();
+  if (addons == 1) return "Uninstalls the add-on through the console: the game stays. Saves stay.";
+  if (addons > 1) return "Uninstalls the game's add-ons through the console: the game stays. Saves stay.";
   if (IsPlaydenGames(l, parent) && !PlaydenInstallId(name).empty())
     return "Uninstalls this Playden game: its PS5 title goes through the console, and Playden is told to "
            "forget it. Saves stay.";

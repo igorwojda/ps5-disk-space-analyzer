@@ -6,7 +6,8 @@
 // home screen forget it; deleting its files by hand leaves a tile that no
 // longer starts. Its update (/user/patch/<TITLE ID>), or anything in it, is
 // uninstalled through the system too: the game stays, back to its first
-// version. An update whose game is not installed is only deleted.
+// version. Each add-on (/user/addcont/<TITLE ID>/<LABEL>) the same way, one
+// at a time. An update or add-on whose game is not installed is only deleted.
 //
 // Playden (github.com/leolobato/playden-ps5) runs Windows games, each as its
 // own PS5 title FAKE78xxx registered from /data/homebrew/FAKE78xxx, with the
@@ -60,6 +61,10 @@ struct DeletePlan {
   std::string refuse;             // not deleted: why
   std::string uninstall;          // title to uninstall through the system first
   std::string uninstall_update;   // title whose update to uninstall through the system first
+  // Add-ons to uninstall through the system first: the game's title and
+  // each add-on's label (its folder name, the end of its content ID).
+  std::string addon_title;
+  std::vector<std::string> addon_labels;
   std::vector<std::string> also;  // deleted with it once the title is gone
   std::string playden_forget;     // asks Playden to forget this game once the files are gone
   // What the uninstall removes by itself (its update, add-ons, metadata; an
@@ -83,6 +88,12 @@ std::string UninstallTitle(const std::string& id);
 // Uninstalls only a title's update, the same way. "" when it is gone, else why not.
 std::string UninstallUpdate(const std::string& id);
 
+// True while any copy of the add-on's folder is on the console.
+bool AddonListed(const std::string& id, const std::string& label);
+
+// Uninstalls one add-on of a title, the same way. "" when it is gone, else why not.
+std::string UninstallAddon(const std::string& id, const std::string& label);
+
 // Adds "uninstall <game>" to Playden's request file, which Playden reads the
 // next time it starts. True when written, or when Playden is not installed.
 bool AskPlaydenToForget(const std::string& game);
@@ -91,5 +102,5 @@ bool AskPlaydenToForget(const std::string& game);
 // screen folder, or something in one), or "".
 std::string RemovedWithTitle(const std::string& path);
 
-// Non-empty when deleting `path` uninstalls a title or an update, or tells Playden.
+// Non-empty when deleting `path` uninstalls a title, an update or add-ons, or tells Playden.
 std::string UninstallWarning(const std::string& path);
