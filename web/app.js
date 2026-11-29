@@ -5,9 +5,10 @@
 // all of them, the console scans them (reporting screen), and the HTML file
 // with every folder and file is downloaded or saved on a drive. Cut (review screen or menu) keeps the items; Triangle (or the menu)
 // pastes them into the open folder. Move to sends them to another storage.
-// Browse has up to four tabs: Folders, Biggest Files, Games and Apps (each
-// title's folders on every volume, added up). Games and Apps show only when the
-// scanned storage holds a folder of one.
+// Browse has up to five tabs: Folders, Biggest Files, Games and Apps (each
+// title's folders on every volume, added up) and Clean Up (likely leftovers,
+// each with its reason: safe ones first, then ones to check). Games and Apps
+// show only when the scanned storage holds a folder of one.
 // Opened while the payload is not running, the page comes from the browser's
 // application cache (index.html's manifest) and shows the offline screen,
 // which reloads by itself once the payload answers.
@@ -264,6 +265,7 @@ function applySettings() {
   if (meta) meta.content = settings.theme === 'blue' ? '#081d36' : '#000000';
   clampList('focus', 'scroll', S.node ? S.node.children.length : 0);
   clampList('bfocus', 'bscroll', S.biggest.length);
+  clampList('cfocus', 'cscroll', S.clean.length, PVIS);
   clampList('rfocus', 'rscroll', S.marked.size, RVIS);
   clampList('gfocus', 'gscroll', S.gameList.length, GVIS);
   clampList('pfocus', 'pscroll', S.game ? S.game.parts.length : 0, PVIS);
@@ -426,6 +428,7 @@ const S = {
   storage: null, rootId: 0, rootNode: null,
   node: null, tab: 0, focus: 0, scroll: 0,
   biggest: [], bfocus: 0, bscroll: 0,
+  clean: [], cstate: 'idle', cfocus: 0, cscroll: 0,  // Clean Up tab: likely leftovers (/api/cleanup)
   btype: '',          // Biggest Files: the file type shown (FILE_TYPES), '' = all
   bquery: '',         // ... and with btype 'name', what the file names hold
   sort: 'size',       // every list but the review one: SORTS, from the menu bar (settings.json)
@@ -532,8 +535,16 @@ function hasMarkedInside(item) {
   return false;
 }
 
+// Biggest Files (1) and Clean Up (4): flat lists of items found anywhere on the drive.
+function fileTab(t = S.tab) {
+  if (t === 1) return { fk: 'bfocus', sk: 'bscroll', list: S.biggest, vis: VIS };
+  if (t === 4) return { fk: 'cfocus', sk: 'cscroll', list: S.clean, vis: PVIS };  // tall rows: reason and place
+  return null;
+}
+
 function focusedItem() {
-  if (S.tab === 1) return S.biggest[S.bfocus] || null;
+  const ft = fileTab();
+  if (ft) return ft.list[S[ft.fk]] || null;
   if (isGamesTab()) {
     if (S.gnode) return S.gnode.children[S.nfocus] || null;
     return (S.game ? S.game.parts[S.pfocus] : S.gameList[S.gfocus]) || null;
@@ -549,11 +560,12 @@ const tabWord = (games, apps) => (S.gkind === 3 ? apps : games);
 // Games and Apps show only when one of their titles has a folder on the scanned
 // storage. While the titles are still being counted the open tab stays.
 function hasTab(t) {
+  if (t === 4) return !readOnlyScan();  // always: an empty list says what was looked for
   if (!isGamesTab(t)) return true;
   if (t === S.tab && S.games !== 'ready') return true;
   return S.allGames.some((g) => (g.akind === 'game') === (t === 2) && g.parts.some((p) => p.id != null));
 }
-function shownTabs() { return [0, 1, 2, 3].filter(hasTab); }
+function shownTabs() { return [0, 1, 2, 3, 4].filter(hasTab); }
 
 // Switch tabs; between Games and Apps each keeps its own open title and focus.
 function setTab(t) {
@@ -732,6 +744,27 @@ async function loadGames() {
   if (S.screen === 'browse' && (isGamesTab() || shownTabs().join() !== tabsBefore)) render();
 }
 
+// Clean Up: asked again while the games are counted (a PS4 copy of a PS5 game
+// is found from them). Safe items first, then the ones to check, each group in
+// the list order.
+let cleanTimer = 0;
+async function loadCleanup() {
+  clearTimeout(cleanTimer);
+  let r;
+  try { r = await api('/api/cleanup'); } catch (e) { cleanTimer = setTimeout(loadCleanup, 2000); return; }
+  const tabsBefore = shownTabs().join();
+  const f = S.clean[S.cfocus];
+  S.cstate = r.state;
+  S.clean = sortItems(r.items.filter((x) => x.safe)).concat(sortItems(r.items.filter((x) => !x.safe)));
+  const i = f ? S.clean.findIndex((x) => x.path === f.path) : -1;
+  if (i >= 0) S.cfocus = i;
+  clampList('cfocus', 'cscroll', S.clean.length, PVIS);
+  if (r.state === 'counting') cleanTimer = setTimeout(loadCleanup, 1500);
+  if (!hasTab(S.tab)) { S.tab = 0; S.mfocus = -1; S.hover = null; }
+  if (S.screen === 'browse' && (S.tab === 4 || shownTabs().join() !== tabsBefore)) render();
+}
+const cleanBytes = (safe) => S.clean.reduce((t, x) => t + (x.safe === safe ? x.size : 0), 0);
+
 async function startScan(storage) {
   try { await api('/api/scan?path=' + encodeURIComponent(storage.path), 'POST'); } catch (e) {
     if (!(await driveGone(storage))) toast('Could not start the scan: ' + e.message);
@@ -817,7 +850,11 @@ async function enterBrowse(st, place) {
   S.gkind = back && back.tab === 3 ? 3 : 2;
   S.gameList = tabList(S.gkind);
   gamesPlace = back && back.gid ? back : null;
+  S.clean = [];
+  S.cstate = 'counting';
+  S.cfocus = S.cscroll = 0;
   loadGames();
+  loadCleanup();
   await loadBiggest();
   if (back) {
     S.tab = back.tab || 0;
@@ -971,7 +1008,8 @@ function cancelScan() {
 
 // The list on screen in the browse tab, with its focus and scroll keys.
 function browseList() {
-  if (S.tab === 1) return { fk: 'bfocus', sk: 'bscroll', list: S.biggest };
+  const ft = fileTab();
+  if (ft) return ft;
   if (isGamesTab()) {
     if (S.gnode) return { fk: 'nfocus', sk: 'nscroll', list: S.gnode.children };
     if (S.game) return { fk: 'pfocus', sk: 'pscroll', list: S.game.parts };
@@ -981,8 +1019,10 @@ function browseList() {
 }
 
 // Items Select All can take: not protected locations or other volumes.
+// On Clean Up only the safe ones: the ones to check are picked one by one.
 function selectable() {
-  return browseList().list.filter((x) => (x.kind === 'game' ? gameMarkState(x) !== 'locked' : !isLocked(x)));
+  return browseList().list.filter((x) => (x.kind === 'game' ? gameMarkState(x) !== 'locked' : !isLocked(x)) &&
+                                         (S.tab !== 4 || x.safe));
 }
 function allSelected(list) {
   return list.length > 0 && list.every((x) => (x.kind === 'game' ? gameMarkState(x) === 'all' : isMarked(x)));
@@ -992,7 +1032,7 @@ function allSelected(list) {
 function selectAll() {
   if (S.clip) { toast(`${S.clipMode === 'move' ? 'Move' : 'Paste'} the waiting items first, or cancel in the Options menu`); return; }
   const list = selectable();
-  if (!list.length) { toast('Nothing here can be selected'); return; }
+  if (!list.length) { toast(S.tab === 4 ? 'No safe items: check the others one by one' : 'Nothing here can be selected'); return; }
   // A game row stands for its folders.
   const items = list.flatMap((x) => (x.kind === 'game' ? x.parts.filter((p) => !isLocked(p)) : [x]));
   if (allSelected(list)) {
@@ -1000,7 +1040,9 @@ function selectAll() {
     toast(items.some(isMarked) ? 'Some items stay selected: a parent folder is selected' : 'Selection cleared');
   } else {
     for (const x of items) if (!isMarked(x)) addMark(x);
-    toast(`${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'} selected`);
+    toast(S.tab === 4 && list.length < S.clean.length
+      ? `${fmtCount(list.length)} safe ${list.length === 1 ? 'item' : 'items'} selected: check the others one by one`
+      : `${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'} selected`);
   }
   render();
 }
@@ -1010,7 +1052,7 @@ function selectAll() {
 // the `opt` buttons as icons only, then drops the `pre` of the labels.
 function menuItems() {
   const items = [
-    { label: () => (allSelected(selectable()) ? 'Unselect All' : 'Select All'), opt: true,
+    { label: () => (allSelected(selectable()) ? 'Unselect All' : S.tab === 4 ? 'Select All Safe' : 'Select All'), opt: true,
       icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
     { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
   ];
@@ -1267,7 +1309,7 @@ function cutSelection() {
   S.clipMode = 'cut';
   S.marked.clear();
   S.screen = 'browse';
-  if (S.tab === 1) S.tab = 0;
+  if (fileTab()) S.tab = 0;
   render();
   toast(`Cut ${fmtCount(list.length)}: open a folder on any storage, then press Triangle to paste`);
 }
@@ -1422,6 +1464,7 @@ async function keepPlace(list) {
   const k = {
     path: S.node ? S.node.path : '', row: row('focus', 'scroll', S.node && S.node.children[S.focus]),
     brow: { name: b ? b.path : '', index: S.bfocus, scroll: S.bscroll },
+    crow: { name: S.clean[S.cfocus] ? S.clean[S.cfocus].path : '', index: S.cfocus, scroll: S.cscroll },
     gpath: S.gnode ? S.gnode.path : '', grow: row('nfocus', 'nscroll', S.gnode && S.gnode.children[S.nfocus]),
     up: {},  // folder path: the row there of the selected item an open folder is in
   };
@@ -1454,7 +1497,9 @@ async function reloadAfterChange(st) {
   S.resultSeq = st.result.seq;
   S.screen = 'browse';
   S.rootNode = null;
+  if (k) { S.cfocus = k.crow.index; S.cscroll = k.crow.scroll; }  // the next row, once the done ones are gone
   loadGames();
+  loadCleanup();
   await loadBiggest();
   if (k) {
     S.bfocus = rowAt(S.biggest.map((x) => ({ name: x.path })), k.brow);
@@ -2127,18 +2172,19 @@ function browseInput(a) {
     if (S[b.fk] <= 0) { S.mfocus = 0; render(); return; }
   }
   if (isGamesTab()) { gamesInput(a); return; }
-  if (S.tab === 1) {
-    const n = S.biggest.length;
-    const f = S.biggest[S.bfocus];
-    if (a === 'up') S.bfocus--;
-    else if (a === 'down') S.bfocus++;
-    else if (a === 'pageup') S.bfocus -= VIS;
-    else if (a === 'pagedown') S.bfocus += VIS;
+  const ft = fileTab();
+  if (ft) {
+    const n = ft.list.length;
+    const f = ft.list[S[ft.fk]];
+    if (a === 'up') S[ft.fk]--;
+    else if (a === 'down') S[ft.fk]++;
+    else if (a === 'pageup') S[ft.fk] -= ft.vis;
+    else if (a === 'pagedown') S[ft.fk] += ft.vis;
     else if ((a === 'confirm' || a === 'right') && f) { reveal(f.id, f.parentId); return; }
     else if (a === 'mark') { toggleMark(f); return; }
     else if (a === 'back') { leaveScan(); return; }
     else if (a === 'left') return;
-    clampList('bfocus', 'bscroll', n);
+    clampList(ft.fk, ft.sk, n, ft.vis);
     render();
     return;
   }
@@ -2251,7 +2297,7 @@ function act(el) {
     case 'tab': setTab(i); S.hover = null; render(); break;
     case 'crumb': S.tab = 0; openNode(i); break;
     case 'check': {
-      const item = S.screen === 'review' ? markedList()[i] : S.tab === 1 ? S.biggest[i]
+      const item = S.screen === 'review' ? markedList()[i] : fileTab() ? fileTab().list[i]
         : isGamesTab() ? (S.gnode ? S.gnode.children[i] : S.game ? S.game.parts[i] : S.gameList[i]) : S.node.children[i];
       toggleMark(item);
       if (S.screen === 'review' && !S.marked.size) { S.screen = 'browse'; render(); }
@@ -2259,7 +2305,7 @@ function act(el) {
     }
     case 'row':
       if (S.screen === 'review') { S.rfocus = i; S.rbtn = -1; revealPath(markedList()[i]); break; }
-      if (S.tab === 1) { S.bfocus = i; reveal(S.biggest[i].id, S.biggest[i].parentId); break; }
+      if (fileTab()) { const ft = fileTab(); S[ft.fk] = i; reveal(ft.list[i].id, ft.list[i].parentId); break; }
       if (isGamesTab()) {
         if (S.gnode) {
           const c = S.gnode.children[i];
@@ -2275,9 +2321,9 @@ function act(el) {
     case 'seg': {
       const s = chart.segs[i];
       if (!s) break;
-      if (S.tab === 1) {
-        const j = S.biggest.findIndex((c) => c.id === s.id);
-        if (j >= 0) { S.bfocus = j; reveal(S.biggest[j].id, S.biggest[j].parentId); }
+      if (fileTab()) {
+        const ft = fileTab(), j = ft.list.findIndex((c) => c.id === s.id);
+        if (j >= 0) { S[ft.fk] = j; reveal(ft.list[j].id, ft.list[j].parentId); }
         break;
       }
       if (isGamesTab()) {
@@ -2328,7 +2374,7 @@ function hover(el) {
   if (k === 'mbtn' && S.mfocus !== i) { S.mfocus = i; changed = true; }
   if (k === 'row' || k === 'check') {
     if (S.screen === 'review') { if (S.rfocus !== i || S.rbtn >= 0) { S.rfocus = i; S.rbtn = -1; changed = true; } }
-    else if (S.tab === 1) { if (S.bfocus !== i) { S.bfocus = i; changed = true; } }
+    else if (fileTab()) { const fk = fileTab().fk; if (S[fk] !== i) { S[fk] = i; changed = true; } }
     else if (isGamesTab()) {
       const fk = S.gnode ? 'nfocus' : S.game ? 'pfocus' : 'gfocus';
       if (S[fk] !== i) { S[fk] = i; changed = true; }
@@ -2348,9 +2394,9 @@ function hover(el) {
       if (s && S.tab === 0 && S.node) {
         const j = S.node.children.findIndex((c) => c.id === s.chain[0]);
         if (j >= 0) { S.focus = j; clampList('focus', 'scroll', S.node.children.length); }
-      } else if (s && S.tab === 1) {
-        const j = S.biggest.findIndex((c) => c.id === s.id);
-        if (j >= 0) { S.bfocus = j; clampList('bfocus', 'bscroll', S.biggest.length); }
+      } else if (s && fileTab()) {
+        const ft = fileTab(), j = ft.list.findIndex((c) => c.id === s.id);
+        if (j >= 0) { S[ft.fk] = j; clampList(ft.fk, ft.sk, ft.list.length, ft.vis); }
       } else if (s && isGamesTab() && S.gnode) {
         const j = S.gnode.children.findIndex((c) => c.id === s.chain[0]);
         if (j >= 0) { S.nfocus = j; clampList('nfocus', 'nscroll', S.gnode.children.length); }
@@ -2675,7 +2721,7 @@ function header(title, sub, tabs) {
     <div class="abs hdr-title ellipsis">${esc(title)}</div>
     <div class="abs hdr-sub ellipsis">${esc(sub)}</div>`;
   if (tabs) {
-    const names = ['Folders', 'Biggest Files', 'Games', 'Apps'];
+    const names = ['Folders', 'Biggest Files', 'Games', 'Apps', 'Clean Up'];
     h += `<div class="abs tabs">${GLYPH.l1}<div class="track">
       ${shownTabs().map((t) => `<div class="tab${S.tab === t ? ' on' : ''}" data-act="tab" data-i="${t}">${names[t]}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
@@ -2872,6 +2918,13 @@ function row(item, i, focused, style, parentSize) {
     mid = `<div class="name ellipsis">${esc(item.name)}</div>
       ${item.title ? `<div class="game ellipsis">${esc(item.title)}</div>` : ''}<div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
     sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
+  } else if (style === 5) {
+    // Clean Up: why it is likely a leftover, then where it is.
+    const where = (item.title ? item.title + ' · ' : '') + shortPath(item.folder);
+    mid = `<div class="name ellipsis">${esc(item.name)}</div>
+      <div class="reason ellipsis${item.safe ? ' safe' : ''}">${esc(item.reason)}</div>
+      <div class="folder ellipsis">${esc(where)}</div>`;
+    sub = item.safe ? 'Safe' : 'Check';
   } else {
     const folder = style === 1 ? item.folder : item.path.replace(/\/[^/]*$/, '') || '/';
     const where = (item.title ? item.title + ' · ' : '') + shortPath(folder);
@@ -2879,11 +2932,11 @@ function row(item, i, focused, style, parentSize) {
     if (item.dir) sub = fmtCount(item.files) + ' files';
     else if (style === 1) sub = fmtAgo(item.mtime, true);
   }
-  const game = style === 4 ? ' tall' : style === 0 && item.title ? ' game-row' : '';
+  const game = style === 4 || style === 5 ? ' tall' : style === 0 && item.title ? ' game-row' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="ico">${iconHtml(item)}</div>
     <div class="mid">${mid}</div>
-    <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub">${esc(sub)}</div></div>
+    <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub${style === 5 ? (item.safe ? ' safe' : ' check') : ''}">${esc(sub)}</div></div>
   </div>`;
 }
 
@@ -2923,6 +2976,8 @@ function renderBrowse() {
     h += scrollbar(S.bscroll, S.biggest.length);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
     buildChart({ id: -2, size: total, rings: S.biggest.map((b) => ({ id: b.id, name: b.name, size: b.size })) }, true);
+  } else if (S.tab === 4) {
+    h += renderCleanup();
   } else if (isGamesTab() && S.gnode) {
     h += folderPanel(S.gnode, S.nfocus, S.nscroll);
   } else if (isGamesTab()) {
@@ -2930,14 +2985,14 @@ function renderBrowse() {
   }
 
   // Center disc: what is under focus, relative to the chart root.
-  const croot = S.tab === 0 ? S.node : S.tab === 1 ? S.rootNode : S.gnode || S.game || gamesRoot();
-  if (croot && (!isGamesTab() || S.gameList.length)) {
+  const croot = S.tab === 0 ? S.node : fileTab() ? S.rootNode : S.gnode || S.game || gamesRoot();
+  if (croot && (!isGamesTab() || S.gameList.length) && (S.tab !== 4 || S.clean.length)) {
     const f = focusedItem();
     const info = S.hover || f || croot;
     const name = nodeName(info);
     const g2 = info.sub || info.title;
     const game = g2 ? `<div class="g ellipsis">${esc(g2)}</div>` : '';
-    const of = S.tab === 1 ? ' of storage' : S.tab === 0 || S.gnode ? ' of folder' : S.game ? tabWord(' of game', ' of app') : tabWord(' of all games', ' of all apps');
+    const of = fileTab() ? ' of storage' : S.tab === 0 || S.gnode ? ' of folder' : S.game ? tabWord(' of game', ' of app') : tabWord(' of all games', ' of all apps');
     let p;
     if (info !== croot && croot.size) p = fmtPct(info.size / croot.size) + of;
     else p = fmtCount(croot.files) + ' files';
@@ -2959,7 +3014,7 @@ function renderBrowse() {
   }
   if (ct) h += `<div class="abs ctitle">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>`;
 
-  let hints = hint('cross', S.tab === 1 ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
+  let hints = hint('cross', fileTab() ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
     hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');
   if (S.clip) {
     const n = S.clip.length;
@@ -3027,6 +3082,30 @@ function folderPanel(n, focus, scroll) {
   if (!n.children.length) h += '<div class="abs empty">Empty folder</div>';
   h += scrollbar(scroll, n.children.length);
   buildChart(n);
+  return h;
+}
+
+// Clean Up: likely leftovers, safe first. The chart shows them on the drive.
+function renderCleanup() {
+  const counting = S.cstate !== 'ready';
+  const safe = S.clean.filter((x) => x.safe).length;
+  const meta = S.clean.length
+    ? [safe ? `${fmtSize(cleanBytes(true))} safe to delete` : '', safe < S.clean.length ? `${fmtSize(cleanBytes(false))} to check` : '']
+      .filter(Boolean).join(' &middot; ') + (counting ? ' &middot; still looking&hellip;' : sortMeta())
+    : counting ? 'Looking for leftovers&hellip;' : '';
+  let h = `<div class="abs panel-title">Clean up</div><div class="abs panel-meta">${meta}</div>`;
+  h += listRows(S.clean, S.cscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.cfocus, 5, 0));
+  if (!S.clean.length) {
+    h += `<div class="abs empty">${counting ? 'Looking for leftovers&hellip;' : `No leftovers found on this storage<div class="empty-sub">Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.</div>`}</div>`;
+  }
+  h += scrollbar(S.cscroll, S.clean.length, PVIS);
+  if (S.clean.length) {
+    buildChart({ id: -3, size: S.clean.reduce((t, x) => t + x.size, 0),
+                 rings: S.clean.map((x) => ({ id: x.id, name: x.name, title: x.title, size: x.size })) }, true);
+  } else {
+    chart.el = null;
+    chart.key = '';
+  }
   return h;
 }
 

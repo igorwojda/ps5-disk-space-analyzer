@@ -25,6 +25,11 @@ struct GameInfo {
 // whose own sce_sys/ is the last place searched (homebrew on USB drives).
 GameInfo LookupGame(const std::string& id, const std::string& folder);
 
+// A game's title ID inside a longer name, as game dumps and packages are
+// named ("PPSA02100-app", "Indiana Jones [PPSA26786]", "PPSA24913-app0.pkg"),
+// or "". System apps (NPXS) and trophy sets (NPWR) are not games.
+std::string EmbeddedGameId(const std::string& name);
+
 // Forget cached lookups, so a rescan sees newly installed games.
 void ClearGameCache();
 

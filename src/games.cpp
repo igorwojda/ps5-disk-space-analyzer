@@ -264,8 +264,8 @@ bool IsUpper(char c) { return c >= 'A' && c <= 'Z'; }
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
 bool IsAlnum(char c) { return IsUpper(c) || IsDigit(c) || (c >= 'a' && c <= 'z'); }
 
-// A title ID inside a longer name, as game dumps are named:
-// "PPSA02100-app", "Indiana Jones [PPSA26786]", "PPSA05496 [PS5] LEGO ... .exfat".
+}  // namespace
+
 std::string EmbeddedGameId(const std::string& n) {
   for (size_t i = 0; i + 9 <= n.size(); i++) {
     if (i > 0 && IsAlnum(n[i - 1])) continue;
@@ -275,8 +275,6 @@ std::string EmbeddedGameId(const std::string& n) {
   }
   return "";
 }
-
-}  // namespace
 
 namespace {
 

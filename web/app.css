@@ -133,7 +133,13 @@ svg { display: block; }
 .row .size { font-size: calc(28px * var(--fs)); font-weight: 700; color: var(--size); }
 .row .sub { font-size: calc(24px * var(--fs)); color: var(--dim); }
 .row.focus .size, .row.focus .sub, .row.focus .folder { color: var(--text); }
+/* Clean Up: the reason a row is listed; green when safe, amber when to check. */
+.row .reason { font-size: calc(24px * var(--fs)); color: var(--warn); margin-top: 2px; }
+.row .reason.safe, .row .sub.safe { color: var(--good); }
+.row .sub.check { color: var(--warn); }
+.row.focus .reason, .row.focus .sub.safe, .row.focus .sub.check { color: var(--text); }
 .empty { left: 40px; top: 520px; width: 1000px; text-align: center; font-size: calc(30px * var(--fs)); color: var(--dim); }
+.empty .empty-sub { margin: 16px auto 0; width: 820px; font-size: calc(22px * var(--fs)); line-height: 1.4; }
 .scroll { left: 1018px; top: 214px; width: 6px; height: 714px; border-radius: 3px; background: rgba(255, 255, 255, .07); }
 /* Browse: the menu bar above the list, which starts lower to make room (app.js sets the sizes). */
 .rows.m, .scroll.m { top: var(--list-top); height: var(--list-h); }

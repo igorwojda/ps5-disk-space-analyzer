@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "browser_layout.h"
+#include "cleanup.h"
 #include "games.h"
 #include "platform.h"
 #include "report.h"
@@ -346,6 +347,39 @@ std::string BiggestJson(const std::vector<Node*>& biggest) {
     o << "]}";
   }
   o << "]";
+  return o.str();
+}
+
+// Clean Up tab: likely leftovers on the scanned drive, safe ones first. The
+// games are counted first: a PS4 copy of a PS5 game is found from them.
+std::string CleanupJson() {
+  std::ostringstream o;
+  o << "{\"state\":\"" << (g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
+  std::vector<CleanItem> items =
+      g.root && !ReadOnlyScanLocked() ? FindCleanup(g.root, g.games, ReadPlaydenLibrary()) : std::vector<CleanItem>{};
+  for (size_t i = 0; i < items.size(); i++) {
+    const CleanItem& c = items[i];
+    Node* n = c.node;
+    std::string parent = n->parent ? n->parent->path() : "";
+    o << (i ? "," : "") << "{";
+    ItemFields(o, n, JoinPath(parent, n->name));
+    o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : 0)
+      << ",\"safe\":" << Bool(c.safe) << ",\"reason\":" << Str(c.reason);
+    // A file or a folder not named by title ID: the game it is for, with its icon.
+    if (!c.title.empty() && (!n->isDir || !IsTitleId(n->name))) {
+      GameInfo gi = LookupGame(c.title, "");
+      o << ",\"gid\":" << Str(c.title);
+      if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
+      if (!gi.icon.empty()) o << ",\"icon\":true";
+    }
+    std::vector<uint32_t> chain;
+    for (Node* a = n; a && a != g.root; a = a->parent) chain.push_back(a->id);
+    std::reverse(chain.begin(), chain.end());
+    o << ",\"chain\":[";
+    for (size_t k = 0; k < chain.size(); k++) o << (k ? "," : "") << chain[k];
+    o << "]}";
+  }
+  o << "]}";
   return o.str();
 }
 
@@ -1168,6 +1202,8 @@ void ApiHandle(const Request& req, Response& res) {
     Json(res, 200, g.root ? BiggestJson(BiggestOfType(type, query)) : "[]");
   } else if (p == "/api/games") {
     Json(res, 200, GamesJson());
+  } else if (p == "/api/cleanup") {
+    Json(res, 200, CleanupJson());
   } else if (p == "/api/delete" && req.method == "POST") {
     if (g.phase != Phase::Ready) {
       Error(res, 409, "busy");

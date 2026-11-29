@@ -17,6 +17,10 @@ up space, so you can choose what to remove.
   cover and name.
 - 📁 **Find the biggest files** on the drive in one list, or only packages,
   disk images, videos or saves.
+- 🧹 **Clean up leftovers:** installers of games that are already installed,
+  unfinished transfers, big logs and crash dumps, each with the reason it is
+  listed. Likely leftovers that need a look (a PS4 copy of a PS5 game, updates
+  of games that are gone) are listed apart, to check one by one.
 - 🕒 **Spot what you stopped playing:** sort by size, name or date, and see
   when each game was last saved.
 - 🗑️ **Delete games, updates (patches) and add-ons cleanly:** they are

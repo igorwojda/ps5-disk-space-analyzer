@@ -77,6 +77,7 @@ add_executable(disk-space-analyzer
   src/main.cpp
   src/api.cpp
   src/browser_layout.cpp
+  src/cleanup.cpp
   src/games.cpp
   src/http.cpp
   src/launcher.cpp
