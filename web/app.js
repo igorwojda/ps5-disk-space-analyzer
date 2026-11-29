@@ -12,9 +12,7 @@
 // Opened while the payload is not running, the page comes from the browser's
 // application cache (index.html's manifest) and shows the offline screen,
 // which reloads by itself once the payload answers.
-// When GitHub has a newer release, home shows an Update button (also first in
-// the Options menu): the server downloads it and the new version replaces this
-// one (updating screen), then the page reloads.
+// Self update (Update card on home, updating screen) lives in update.js.
 //
 // Input, all mapped to the same actions:
 //   D-pad / arrow keys      move focus          Cross / Enter      open, confirm
@@ -1831,117 +1829,6 @@ function leaveScan() {
   });
 }
 
-// ================================================================ update
-
-// A newer release on GitHub. The server checks when asked and keeps the answer.
-const updateReady = () => !!S.update && (S.update.state === 'available' || S.update.state === 'failed');
-
-// Asks for a fresh check (the server skips it when the last one is under a
-// minute old) and follows it until it ends. A known update stays shown meanwhile.
-let updateLoading = false;
-async function loadUpdate() {
-  if (updateLoading) return;
-  updateLoading = true;
-  try {
-    let path = '/api/update?check=1';
-    for (let i = 0; i < 20; i++) {
-      let u;
-      try { u = await api(path); } catch (e) { return; }
-      path = '/api/update';
-      if (S.screen === 'updating') return;
-      const was = updateReady() ? S.update.latest : '';
-      if (u.state !== 'checking') S.update = u;
-      if ((updateReady() ? S.update.latest : '') !== was && S.screen === 'home') render();
-      if (!u.checking && u.state !== 'checking') return;
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-  } finally {
-    updateLoading = false;
-  }
-}
-
-// Check again each time the app is brought back (PS button, then the app).
-let updateAsked = 0;
-function updateOnRestore() {
-  if (document.visibilityState === 'hidden' || Date.now() - updateAsked < 5000) return;
-  updateAsked = Date.now();
-  loadUpdate();
-}
-document.addEventListener('visibilitychange', updateOnRestore);
-window.addEventListener('focus', updateOnRestore);
-window.addEventListener('pageshow', (e) => { if (e.persisted) updateOnRestore(); });
-
-function askUpdate() {
-  const u = S.update;
-  showDialog({
-    title: `Update to v${u.latest}?`,
-    lines: ['The new version is downloaded and starts in place of this one.'],
-    notes: u.notes || [], noteScroll: 0,
-    buttons: ['Not now', 'Update'], cancel: 0, focus: 1,
-    onChoose: (i) => { if (i === 1) runUpdate(); },
-  });
-}
-
-async function runUpdate() {
-  try { await api('/api/update/install', 'POST'); } catch (e) {
-    showDialog({ title: 'Could not update', lines: [e.message] });
-    return;
-  }
-  S.update = Object.assign({}, S.update, { state: 'downloading', got: 0, error: '' });
-  S.screen = 'updating';
-  render();
-  pollUpdate();
-}
-
-async function pollUpdate() {
-  for (;;) {
-    await new Promise((r) => setTimeout(r, 400));
-    let u;
-    // No answer: the new version has already stopped this one.
-    try { u = await api('/api/update'); } catch (e) { u = Object.assign({}, S.update, { state: 'restarting' }); }
-    S.update = u;
-    if (u.state === 'failed') {
-      S.screen = 'home';
-      showDialog({ title: 'Update failed', lines: [u.error || 'Unknown error', 'You can try again, or send the new .elf to the ELF loader yourself.'] });
-      return;
-    }
-    // Only the step text changes: a full render would restart the bar's animation.
-    const step = S.screen === 'updating' && $('#main .update-step');
-    if (step) step.textContent = updateStep(u); else render();
-    if (u.state === 'restarting') { waitForRestart(u.current); return; }
-  }
-}
-
-// Reload once the new version answers in place of the old one.
-async function waitForRestart(old) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < 60000) {
-    await new Promise((r) => setTimeout(r, 1000));
-    try {
-      const info = await api('/api/info');
-      if (info.version !== old) { location.reload(); return; }
-    } catch (e) { /* restarting */ }
-  }
-  S.screen = 'home';
-  showDialog({ title: 'The new version did not start',
-               lines: ['Send disk-space-analyzer.elf to the ELF loader (port 9021) to start it by hand.'] });
-}
-
-function updateStep(u) {
-  const step = u.state === 'downloading' ? `Downloading ${fmtSize(u.got || 0)} of ${fmtSize(u.size || 0)}`
-    : u.state === 'installing' ? 'Starting the new version' : 'Restarting';
-  return `${step}\u2026`;
-}
-
-// One indeterminate bar for the whole update: download, install and restart.
-function renderUpdating() {
-  const u = S.update || {};
-  const h = `<div class="abs big-label">Updating to v${esc(u.latest || '')}&hellip;</div>
-    <div class="abs mid-label update-step">${esc(updateStep(u))}</div>
-    <div class="abs progress"><i class="indef"></i></div>`;
-  return [h, '<div class="muted">The app reopens by itself in a few seconds.</div>'];
-}
-
 function stopPayload() {
   showDialog({
     title: 'Stop Disk Space Analyzer?',
@@ -2906,7 +2793,7 @@ function renderHome() {
     h += `<div class="card update${S.hfocus === -1 ? ' focus' : ''}" data-act="update">
       <div class="ico">${ICON.update}</div>
       <div class="name ellipsis">Update to v${esc(S.update.latest)}</div>
-      <div class="path ellipsis">${S.update.state === 'failed' ? 'The last try failed. Try again' : `You have v${esc(S.update.current)}`} &middot; downloaded from GitHub</div>
+      <div class="path ellipsis">${S.update.state === 'failed' ? 'The last try failed. Try again' : `You have v${esc(S.update.current)}`} &middot; from Payload Manager</div>
     </div>`;
   }
   const card = (s, i) => {
@@ -3579,8 +3466,7 @@ async function start() {
   applySettings();
   fit();
   applyFullscreen(true);
-  updateAsked = Date.now();
-  loadUpdate();
+  checkUpdateNow();
   const st = await status;
   const rep = await report;
   if (rep && (rep.state === 'scanning' || rep.state === 'games')) {

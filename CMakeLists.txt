@@ -16,6 +16,7 @@ set(WEB_ASSETS
   "/index.html|text/html|web/index.html"
   "/app.css|text/css|web/app.css"
   "/app.js|application/javascript|web/app.js"
+  "/update.js|application/javascript|web/update.js"
   "/report.html|text/html|web/report.html"
   "/icon0.png|image/png|assets/icon.png"
   "/manifest.webmanifest|application/manifest+json|web/manifest.webmanifest"
@@ -89,7 +90,11 @@ add_executable(disk-space-analyzer
   src/system.cpp
   src/tree.cpp
   src/uninstall.cpp
-  src/update.cpp
+  src/update/json.cpp
+  src/update/payload_manager.cpp
+  src/update/release_notes.cpp
+  src/update/update.cpp
+  src/update/version.cpp
   ${GEN}/web_assets_table.cpp
   ${ASSET_SOURCES}
 )

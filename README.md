@@ -52,8 +52,10 @@ You need a jailbroken PS5 with an ELF loader.
 The app runs until you restart the console. After a restart, send the file
 again (or add it to your autoload). The Media tile stays installed.
 
-**Update** replaces the running copy only: if you autoload the app, put the new
-`.elf` in your autoload folder too, or it starts the old version after a restart.
+**Updates** come through [Payload Manager](https://github.com/itsPLK/ps5-payload-manager):
+install the app from its catalog, and the app offers **Update** when a newer
+version is listed. Payload Manager stores and starts the new version, so autoload
+starts it too. A copy sent to the ELF loader by hand is not updated.
 
 To use it from your phone or PC, turn on **Remote Management** in Settings on
 the PS5 (it is off by default). Then open the address shown at the bottom of the

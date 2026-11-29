@@ -376,8 +376,6 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .progress { left: 510px; top: 714px; width: 900px; height: 14px; border-radius: 7px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .progress > i { display: block; height: 100%; background: var(--danger); min-width: 14px; transition: width .2s; }
 .progress > i.move { background: var(--accent); }
-.progress > i.indef { width: 30%; background: var(--accent); transition: none; animation: indef 1.4s ease-in-out infinite; }
-@keyframes indef { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 
 /* ---------------------------------------------------------------- review */
 .summary { left: 1100px; top: 130px; width: 780px; height: 808px; border-radius: 22px; background: var(--panel); box-shadow: 0 0 0 2px var(--panel-line); }

@@ -32,7 +32,7 @@
 #include "system.h"
 #include "tree.h"
 #include "uninstall.h"
-#include "update.h"
+#include "update/update.h"
 #include "web_assets.h"
 
 namespace {
@@ -951,7 +951,7 @@ void AppCache(Response& res) {
     char tag[17];
     std::snprintf(tag, sizeof tag, "%016llx", (unsigned long long)h);
     return std::string("CACHE MANIFEST\n# " APP_VERSION " ") + tag +
-           "\nCACHE:\n/app.css\n/app.js\n/icon0.png\n/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n"
+           "\nCACHE:\n/app.css\n/app.js\n/update.js\n/icon0.png\n/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n"
            "NETWORK:\n*\n";
   }();
   res.type = "text/cache-manifest";
@@ -1177,8 +1177,7 @@ void ApiHandle(const Request& req, Response& res) {
     auto c = req.query.find("check");
     UpdateStatus u = GetUpdateStatus(c != req.query.end() && c->second == "1");
     Json(res, 200, "{\"state\":" + Str(u.state) + ",\"checking\":" + (u.checking ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
-                       Str(u.latest) + ",\"got\":" + Num(u.got) + ",\"size\":" + Num(u.size) +
-                       ",\"error\":" + Str(u.error) + ",\"notes\":" + NotesJson(u.notes) + "}");
+                       Str(u.latest) + ",\"error\":" + Str(u.error) + ",\"notes\":" + NotesJson(u.notes) + "}");
     return;
   }
 
