@@ -1892,7 +1892,6 @@ function homeInput(a) {
   } else if (a === 'confirm' && S.storages[S.hfocus]) { startScan(S.storages[S.hfocus]); return; }
   else if (a === 'menu') { openHomeMenu(); return; }
   else if (a === 'review') { openSettings(); return; }
-  else if (a === 'tabnext') { openAbout(); return; }
   else if (a === 'mark') { openExport(S.storages[S.hfocus] ? S.storages[S.hfocus].path : ''); return; }
   if (S.hfocus !== prev && S.hfocus <= -2) S.hbtn = 0;
   render();
