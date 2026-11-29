@@ -228,6 +228,7 @@ void Deleter::Start(const std::vector<Target>& targets, const std::vector<Delete
   }
   plans_ = plans;
   plans_.resize(paths_.size());
+  keep_saves_ = !SavesDeletable();
   started_ = StartThread(&thread_, ThreadMain, this);
   if (!started_) ThreadMain(this);
 }
@@ -321,14 +322,21 @@ void* Deleter::ThreadMain(void* p) {
   return nullptr;
 }
 
-void Deleter::Remove(const std::string& path, uint64_t dev) {
+// True when something in `path` was kept on purpose: game saves.
+bool Deleter::Remove(const std::string& path, uint64_t dev) {
   struct stat st;
-  if (lstat(path.c_str(), &st) != 0) return;
+  if (lstat(path.c_str(), &st) != 0) return false;
+  if (keep_saves_ && IsSavePath(path)) {
+    Log("delete: kept saves %s", path.c_str());
+    saves_kept_++;
+    return true;
+  }
   SetCurrent(path);
+  bool kept = false;
   if (S_ISDIR(st.st_mode)) {
     if ((uint64_t)st.st_dev != dev) {  // never cross into another volume
       errors_++;
-      return;
+      return false;
     }
     if (DIR* d = opendir(path.c_str())) {
       std::vector<std::string> names;
@@ -338,8 +346,9 @@ void Deleter::Remove(const std::string& path, uint64_t dev) {
         names.push_back(nm);
       }
       closedir(d);
-      for (auto& nm : names) Remove(Join(path, nm.c_str()), dev);
+      for (auto& nm : names) kept = Remove(Join(path, nm.c_str()), dev) || kept;
     }
+    if (kept) return true;  // what is left in it stays on purpose
     if (rmdir(path.c_str()) == 0) freed_ += DiskBytes(st);
     else errors_++;
   } else if (unlink(path.c_str()) == 0) {
@@ -349,6 +358,7 @@ void Deleter::Remove(const std::string& path, uint64_t dev) {
   } else {
     errors_++;
   }
+  return false;
 }
 
 // ---------------------------------------------------------------- Mover

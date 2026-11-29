@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "api.h"
 
+#include <dirent.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -53,6 +55,7 @@ struct State {
   std::string result_op = "delete";
   uint64_t result_freed = 0, result_errors = 0, result_removed = 0, result_total = 0;
   std::vector<std::string> result_notes;  // what went wrong, in words
+  uint64_t result_saves_kept = 0;         // save folders a delete left in place
   std::string error;  // last scan error
   time_t scanned = 0;  // when the scan finished
   // Which scan the node ids belong to: a new scan numbers its nodes from 0
@@ -95,7 +98,7 @@ void SetRemote(bool on) {
 // is kept as. fullscreenAsked: the app's own note, not shown in Settings.
 // Remote Management has its own route: only the PS5 may change it.
 bool SettingValue(const std::string& key, const std::string& v, std::string& json) {
-  if (key == "fullscreen" || key == "fullscreenAsked") {
+  if (key == "fullscreen" || key == "fullscreenAsked" || key == "deleteSaves") {
     json = v;
     return v == "true" || v == "false";
   }
@@ -194,6 +197,8 @@ void ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
     << ",\"size\":" << n->size << ",\"files\":" << n->files << ",\"dir\":" << Bool(n->isDir)
     << ",\"mount\":" << Bool(n->isMount) << ",\"error\":" << Bool(n->error)
     << ",\"protected\":" << Bool(ReadOnlyScanLocked() || n->isMount || IsProtected(path));
+  // Saves are locked by the deleteSaves setting, which the page knows too.
+  if (IsSavePath(path)) o << ",\"save\":true";
   std::string w = DeleteWarning(path);
   if (!w.empty()) o << ",\"warn\":" << Str(w);
   UninstallField(o, path);
@@ -360,7 +365,7 @@ bool CutSourceOk(const std::string& path, const std::vector<Storage>& storages, 
   if (path.find("/../") != std::string::npos || path.find("/./") != std::string::npos) return false;
   if (path.size() >= 3 && (path.compare(path.size() - 3, 3, "/..") == 0 || path.compare(path.size() - 2, 2, "/.") == 0))
     return false;
-  if (IsProtected(path)) return false;
+  if (IsLocked(path)) return false;
   bool listed = false;
   for (const Storage& st : storages)
     if (st.kind != "system" && IsInside(path, st.path)) listed = true;
@@ -392,7 +397,7 @@ std::vector<PathTarget> SelectedLocked(const Request& req, bool cut = false) {
     pos = c + 1;
     if (!n || !n->parent || n->isMount) continue;  // never the root
     std::string path = n->path();
-    if (!IsProtected(path)) picks.push_back({path, n, n->size});
+    if (!IsLocked(path)) picks.push_back({path, n, n->size});
   }
   it = req.query.find("paths");
   std::string plist = it == req.query.end() ? "" : it->second;
@@ -409,7 +414,7 @@ std::vector<PathTarget> SelectedLocked(const Request& req, bool cut = false) {
       pos = c + 1;
       // Only folders the game count found, never an arbitrary path.
       auto part = parts.find(path);
-      if (part == parts.end() || IsProtected(path)) continue;
+      if (part == parts.end() || IsLocked(path)) continue;
       Node* n = finder.Find(path);
       picks.push_back({path, n, n ? n->size : part->second->size});
     }
@@ -476,7 +481,7 @@ bool MoveDestinationOk(const std::string& dest) {
     if (st.path == dest) return st.kind != "system";
   if (ReadOnlyScanLocked()) return false;
   Node* n = FindNode(g.root, dest);
-  return n && n->isDir && !n->isMount && !IsProtected(dest);
+  return n && n->isDir && !n->isMount && !IsLocked(dest);
 }
 
 std::string GamesJson() {
@@ -497,6 +502,7 @@ std::string GamesJson() {
       o << (k ? "," : "") << "{\"cat\":" << Str(part.category) << ",\"path\":" << Str(part.path)
         << ",\"volume\":" << Str(part.volume) << ",\"size\":" << part.size << ",\"files\":" << part.files
         << ",\"error\":" << Bool(part.error) << ",\"protected\":" << Bool(IsProtected(part.path));
+      if (IsSavePath(part.path)) o << ",\"save\":true";
       // In the scanned tree: the Folders tab can show it.
       if (n && n->parent) o << ",\"node\":" << n->id << ",\"parent\":" << n->parent->id;
       std::string w = DeleteWarning(part.path);
@@ -519,6 +525,40 @@ uint64_t SystemBytes(const DeletePlan& plan) {
     else if (const GamePart* part = FindGamePart(p)) bytes += part->size;
   }
   return bytes;
+}
+
+// Whether a folder holds game saves somewhere inside: from the scanned tree
+// when it is in it, else from the disk (an item cut in an earlier scan).
+bool NodeHasSaves(const Node* n, const std::string& path) {
+  for (const Node* c : n->children) {
+    if (!c->isDir) continue;
+    std::string cp = path + "/" + c->name;
+    if (IsSavePath(cp) || NodeHasSaves(c, cp)) return true;
+  }
+  return false;
+}
+bool DiskHasSaves(const std::string& path, uint64_t dev) {
+  struct stat st;
+  if (lstat(path.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || (uint64_t)st.st_dev != dev) return false;
+  DIR* d = opendir(path.c_str());
+  if (!d) return true;  // could not be checked: taken to hold some
+  std::vector<std::string> names;
+  while (struct dirent* e = readdir(d)) {
+    const char* nm = e->d_name;
+    if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
+    names.push_back(nm);
+  }
+  closedir(d);
+  for (const std::string& nm : names) {
+    std::string cp = path + "/" + nm;
+    if (IsSavePath(cp) || DiskHasSaves(cp, dev)) return true;
+  }
+  return false;
+}
+bool HasSavesInside(const PathTarget& t) {
+  if (t.node) return NodeHasSaves(t.node, t.path);
+  struct stat st;
+  return lstat(t.path.c_str(), &st) == 0 && DiskHasSaves(t.path, (uint64_t)st.st_dev);
 }
 
 // ---------------------------------------------------------------- transitions (locked)
@@ -613,6 +653,7 @@ void FinishDeleteLocked() {
   g.result_total = results.size();
   g.result_removed = 0;
   g.result_notes = g.deleter->Notes();
+  g.result_saves_kept = g.deleter->SavesKept();
   std::vector<std::string> touched = g.deleter->Touched();
   g.deleter.reset();
   for (auto& res : results) {
@@ -655,6 +696,7 @@ void FinishMoveLocked() {
   g.result_total = results.size();
   g.result_removed = 0;
   g.result_notes.clear();
+  g.result_saves_kept = 0;
   Node* dest_scan = g.mover->TakeDestScan();
   g.mover.reset();
   for (auto& res : results) {
@@ -848,6 +890,8 @@ void ApiInit(const std::string& web_dir, const std::vector<std::string>& extra, 
   if (unlink("/data/disk-space-analyzer/remote-off") == 0) SetSetting("remote", false);
 #endif
   g_remote = SettingBool("remote", true);
+  SetSavesDeletable(SettingBool("deleteSaves", false));
+  Log("game saves %s", SavesDeletable() ? "may be deleted" : "are protected");
   Log("remote management %s", g_remote ? "on" : "off");
 }
 
@@ -908,6 +952,7 @@ void ApiHandle(const Request& req, Response& res) {
         return;
       }
       SetSettingJson(k->second, json);
+      if (k->second == "deleteSaves") SetSavesDeletable(json == "true");
     }
     Json(res, 200, SettingsJson());
     return;
@@ -989,7 +1034,7 @@ void ApiHandle(const Request& req, Response& res) {
         << ",\"dest\":" << Str(g.move_dest) << ",\"current\":" << Str(g.mover->CurrentPath());
     o << ",\"result\":{\"op\":" << Str(g.result_op) << ",\"seq\":" << g.result_seq << ",\"freed\":" << g.result_freed
       << ",\"errors\":" << g.result_errors << ",\"removed\":" << g.result_removed
-      << ",\"total\":" << g.result_total << ",\"notes\":[";
+      << ",\"total\":" << g.result_total << ",\"savesKept\":" << g.result_saves_kept << ",\"notes\":[";
     for (size_t i = 0; i < g.result_notes.size(); i++) o << (i ? "," : "") << Str(g.result_notes[i]);
     o << "]}}";
     Json(res, 200, o.str());
@@ -1180,6 +1225,11 @@ void ApiHandle(const Request& req, Response& res) {
       }
       if (dest == t.path || IsInside(dest, t.path)) {
         Error(res, 400, "A folder cannot be moved into itself");
+        return;
+      }
+      if (!SavesDeletable() && HasSavesInside(t)) {
+        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn on Delete game "
+                        "saves in Settings");
         return;
       }
       size_t slash = t.path.find_last_of('/');

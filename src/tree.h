@@ -91,7 +91,9 @@ struct PathTarget {
 
 // Deletes a list of paths on its own thread. Never touches the tree. A path
 // whose plan names a title (or a title's update or add-ons) has it uninstalled
-// through the system first, and is left alone when that fails.
+// through the system first, and is left alone when that fails. Unless saves
+// may be deleted (SavesDeletable() as it starts), every save folder is kept,
+// even inside a selected folder.
 class Deleter {
  public:
   using Target = PathTarget;
@@ -114,10 +116,11 @@ class Deleter {
   // gone now (what the uninstalls removed).
   const std::vector<std::string>& Notes() const { return notes_; }
   const std::vector<std::string>& Touched() const { return touched_; }
+  uint64_t SavesKept() const { return saves_kept_.load(); }  // save folders left in place
 
  private:
   static void* ThreadMain(void* self);
-  void Remove(const std::string& path, uint64_t dev);
+  bool Remove(const std::string& path, uint64_t dev);
   void RemovePath(const std::string& path);
   void SetCurrent(const std::string& text);
 
@@ -134,6 +137,8 @@ class Deleter {
   std::atomic<int> index_{0};
   std::atomic<uint64_t> freed_{0};
   std::atomic<uint64_t> errors_{0};
+  std::atomic<uint64_t> saves_kept_{0};
+  bool keep_saves_ = true;
 };
 
 // Moves a list of paths into a folder on its own thread. Never touches the tree.

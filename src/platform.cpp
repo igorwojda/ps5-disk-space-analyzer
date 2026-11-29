@@ -7,6 +7,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <atomic>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 
@@ -252,6 +254,35 @@ bool IsProtected(const std::string& p) {
   return false;
 }
 
+namespace {
+std::atomic<bool> g_saves_deletable{false};
+}
+
+bool SavesDeletable() { return g_saves_deletable.load(); }
+void SetSavesDeletable(bool on) { g_saves_deletable = on; }
+
+bool IsSaveName(const std::string& n) {
+  std::string low;
+  for (char c : n) low += (char)std::tolower((unsigned char)c);
+  return low.compare(0, 8, "savedata") == 0 || low == "np_cloud_save";
+}
+
+bool IsSavePath(const std::string& raw) {
+  // /data is how the console names /user/data.
+  std::string p = HasPrefix(raw, "/data") ? "/user" + raw : raw;
+  size_t pos = 0;
+  while (pos < p.size()) {
+    size_t s = p.find('/', pos);
+    if (s == std::string::npos) s = p.size();
+    if (s > pos && IsSaveName(p.substr(pos, s - pos))) return true;
+    pos = s + 1;
+  }
+  const std::string& bottles = Console().playden_bottles;
+  return !bottles.empty() && p.size() > bottles.size() + 1 && p.compare(0, bottles.size() + 1, bottles + "/") == 0;
+}
+
+bool IsLocked(const std::string& p) { return IsProtected(p) || (!SavesDeletable() && IsSavePath(p)); }
+
 std::string DeleteWarning(const std::string& p) {
   std::string w = UninstallWarning(p);
   if (!w.empty()) return w;
@@ -268,7 +299,8 @@ std::string DeleteWarning(const std::string& p) {
   if (HasPrefix(q, "/user/appmeta"))
     return "The game's home screen info: its tile can lose its name or picture.";
   if (HasPrefix(p, "/user/home"))
-    return "Contains user profile data such as saves.";
+    return SavesDeletable() ? "Contains user profile data such as saves."
+                            : "Contains user profile data. Game saves in it are kept.";
 #else
   (void)p;
 #endif

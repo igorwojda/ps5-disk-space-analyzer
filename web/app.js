@@ -119,6 +119,10 @@ const SETTINGS = [
     show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v] },
   { key: 'remote', label: 'Remote Management', values: [false, true], def: true, route: '/api/remote', local: true,
     show: (v) => (v ? 'On' : 'Off') },
+  // Off: save folders can't be selected, and a delete keeps every save folder,
+  // even inside a selected folder (the payload checks too).
+  { key: 'deleteSaves', label: 'Delete game saves', values: [false, true], def: false,
+    show: (v) => (v ? 'Allowed' : 'Never') },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
 const settings = {};
 let savedSettings = {};       // settings.json, as the payload last sent it
@@ -194,8 +198,28 @@ function stepSetting(i, dir) {
   const d = SETTINGS[i];
   const k = d.values.indexOf(settings[d.key]) + dir;
   if (k < 0 || k >= d.values.length) return;
+  if (d.key === 'deleteSaves' && d.values[k]) { askDeleteSaves(i); return; }
   setSetting(d, d.values[k]);
 }
+
+// Game saves are protected unless this is turned on, after a warning.
+function askDeleteSaves(i) {
+  const back = () => { openSettings(); S.dialog.focus = i; render(); };
+  showDialog({
+    title: 'Allow deleting game saves?',
+    lines: ['Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.',
+            'Uninstalling a game never deletes its saves, whatever this is set to.'],
+    buttons: ['Cancel', 'Allow'], cancel: 0, focus: 0, danger: true,
+    onChoose: async (c) => {
+      if (c === 1) await setSetting(SETTINGS[i], true);
+      back();
+    },
+  });
+}
+
+// What can't be selected: protected locations, and saves unless allowed.
+const isLocked = (item) => !!(item.protected || (item.save && !settings.deleteSaves));
+const SAVES_LOCKED = 'Game saves are protected. To delete them, turn on Delete game saves in Settings';
 
 // Shown at once, taken back if the payload refuses.
 async function setSetting(d, v) {
@@ -206,6 +230,11 @@ async function setSetting(d, v) {
   try {
     if (d.route) settings[d.key] = (await api(`${d.route}?on=${v ? 1 : 0}`, 'POST'))[d.key];
     else await saveSetting(d.key, v);
+    if (d.key === 'deleteSaves' && !v) {
+      let n = 0;
+      for (const [k, m] of S.marked) if (m.save) { S.marked.delete(k); n++; }
+      if (n) toast(`${fmtCount(n)} selected save ${n === 1 ? 'folder was' : 'folders were'} unselected`);
+    }
   } catch (e) {
     settings[d.key] = old;
     applySettings();
@@ -459,7 +488,7 @@ function gameItem(g) {
   const parts = g.parts.map((p) => ({
     id: p.node != null ? p.node : null, parentId: p.parent != null ? p.parent : -1,
     cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, title, volume: p.volume,
-    size: p.size, files: p.files, dir: true, error: p.error, protected: p.protected, warn: p.warn,
+    size: p.size, files: p.files, dir: true, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
     uninstall: p.uninstall, removedWith: p.removedWith,
   }));
   // The install folder first, then the rest biggest first (as sent).
@@ -706,7 +735,7 @@ function browseList() {
 
 // Items Select All can take: not protected locations or other volumes.
 function selectable() {
-  return browseList().list.filter((x) => (x.kind === 'game' ? gameMarkState(x) !== 'locked' : !x.protected));
+  return browseList().list.filter((x) => (x.kind === 'game' ? gameMarkState(x) !== 'locked' : !isLocked(x)));
 }
 function allSelected(list) {
   return list.length > 0 && list.every((x) => (x.kind === 'game' ? gameMarkState(x) === 'all' : isMarked(x)));
@@ -718,7 +747,7 @@ function selectAll() {
   const list = selectable();
   if (!list.length) { toast('Nothing here can be selected'); return; }
   // A game row stands for its folders.
-  const items = list.flatMap((x) => (x.kind === 'game' ? x.parts.filter((p) => !p.protected) : [x]));
+  const items = list.flatMap((x) => (x.kind === 'game' ? x.parts.filter((p) => !isLocked(p)) : [x]));
   if (allSelected(list)) {
     for (const x of items) S.marked.delete(x.path);
     toast(items.some(isMarked) ? 'Some items stay selected: a parent folder is selected' : 'Selection cleared');
@@ -776,19 +805,22 @@ function addMark(item) {
 
 // A game row selects (or unselects) all of its folders at once.
 function gameMarkState(g) {
-  const parts = g.parts.filter((p) => !p.protected);
+  const parts = g.parts.filter((p) => !isLocked(p));
   const n = parts.filter(isMarked).length;
   if (!parts.length) return 'locked';
   return n === parts.length ? 'all' : n || parts.some(hasMarkedInside) ? 'some' : 'none';
 }
 function toggleGame(g) {
   const st = gameMarkState(g);
-  if (st === 'locked') { toast('Protected system location: it cannot be deleted'); return; }
+  if (st === 'locked') {
+    toast(g.parts.some((p) => p.save && !p.protected) ? SAVES_LOCKED : 'Protected system location: it cannot be deleted');
+    return;
+  }
   if (st === 'all') {
     for (const p of g.parts) S.marked.delete(p.path);
     if (g.parts.some(isMarked)) toast('Some folders stay selected: a parent folder is selected');
   } else {
-    for (const p of g.parts) if (!p.protected && !isMarked(p)) addMark(p);
+    for (const p of g.parts) if (!isLocked(p) && !isMarked(p)) addMark(p);
   }
   render();
 }
@@ -802,9 +834,10 @@ function toggleMark(item) {
   if (item.kind === 'game') { toggleGame(item); return; }
   if (S.marked.has(item.path)) {
     S.marked.delete(item.path);
-  } else if (item.protected) {
+  } else if (isLocked(item)) {
     toast(item.mount ? 'Separate volume: scan it from the storage list'
                      : readOnlyScan() ? 'The system partition is read-only: nothing on it can be deleted'
+                     : !item.protected ? SAVES_LOCKED
                      : 'Protected system location: it cannot be deleted');
     return;
   } else if (isMarked(item)) {
@@ -900,6 +933,7 @@ function askDelete() {
     const moot = !m.uninstall && m.removedWith && gone.has(m.removedWith);
     if (m.warn && !moot && !warns.includes(m.warn)) warns.push(m.warn);
   }
+  if (list.some((m) => m.save)) warns.unshift('Game saves are selected: they will be deleted for good.');
   showDialog({
     title: `Delete ${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'}?`,
     lines: [`${fmtSize(markedBytes())} in ${fmtCount(files)} files will be permanently deleted.`, 'This cannot be undone.'],
@@ -946,7 +980,8 @@ async function pollDelete() {
   await reloadAfterChange(st);
   showDialog({
     title: r.errors || (r.notes || []).length ? 'Cleanup finished with problems' : 'Cleanup complete',
-    lines: [`Freed ${fmtSize(r.freed)}.`, `${fmtCount(r.removed)} of ${fmtCount(r.total)} selected items removed.`],
+    lines: [`Freed ${fmtSize(r.freed)}.`, `${fmtCount(r.removed)} of ${fmtCount(r.total)} selected items removed.`].concat(
+      r.savesKept ? [`${fmtCount(r.savesKept)} game save ${r.savesKept === 1 ? 'folder was' : 'folders were'} kept: saves are protected (Settings, Delete game saves).`] : []),
     // The server's own words first (an uninstall the console refused), then the count.
     warning: (r.notes || []).slice(0, 3).concat(
       r.errors && !(r.notes || []).length ? [`${fmtCount(r.errors)} entries could not be deleted (in use or read-only).`] : []).join(' '),
@@ -990,6 +1025,7 @@ function pasteHere() {
   if (!n) { toast('Open a folder in the Folders tab to paste the items there'); return; }
   if (readOnlyScan()) { toast('The system partition is read-only: items cannot be moved here'); return; }
   if (n.protected && n.id !== S.rootId) { toast('Protected system location: items cannot be moved here'); return; }
+  if (isLocked(n)) { toast('Game saves are protected: items cannot be moved into a save folder'); return; }
   if (S.clip.some((m) => n.path === m.path || n.path.startsWith(m.path + '/'))) {
     toast('A folder cannot be moved into itself');
     return;
@@ -2333,7 +2369,7 @@ function checkbox(item, i) {
     const icon = st === 'all' ? ICON.checked : st === 'some' ? ICON.partial : ICON.box;
     return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
   }
-  if (item.protected) return `<div class="chk">${ICON.lock}</div>`;
+  if (isLocked(item)) return `<div class="chk">${ICON.lock}</div>`;
   const icon = isMarked(item) ? ICON.checked : hasMarkedInside(item) ? ICON.partial : ICON.box;
   return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
 }
@@ -2611,6 +2647,7 @@ function renderReview() {
     const moot = !m.uninstall && m.removedWith && gone.has(m.removedWith);
     if (m.warn && !moot && !warns.includes(m.warn)) warns.push(m.warn);
   }
+  if (list.some((m) => m.save)) warns.unshift('Game saves are selected: they will be deleted for good.');
   h += `<div class="abs sum-big">${fmtSize(bytes)}</div>
     <div class="abs sum-label">will be freed</div>
     <div class="abs sum-count">${fmtCount(list.length)} items &middot; ${fmtCount(files)} files</div>`;

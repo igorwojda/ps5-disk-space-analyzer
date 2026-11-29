@@ -28,6 +28,21 @@ std::vector<std::string> SkipList();
 // True when a path must not be selected for deletion.
 bool IsProtected(const std::string& path);
 
+// A game's saves: a save data folder (savedata, savedata_prospero, SAVEDATA
+// in a USB backup, np_cloud_save, ...) or anything in one, or a Playden
+// game's Windows folder, which holds its saves.
+bool IsSaveName(const std::string& folder_name);
+bool IsSavePath(const std::string& path);
+
+// Whether the app may delete or move saves: the "deleteSaves" setting, off by
+// default. Uninstalls through the console never touch saves either way.
+bool SavesDeletable();
+void SetSavesDeletable(bool on);
+
+// IsProtected, or saves while they may not be deleted: never selected,
+// deleted, moved or moved into.
+bool IsLocked(const std::string& path);
+
 // Non-empty when deleting `path` has a side effect worth a warning.
 std::string DeleteWarning(const std::string& path);
 
