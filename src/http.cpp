@@ -201,9 +201,15 @@ static void* Connection(void* arg) {
         if (n <= 0) break;
         req.body.append(chunk, (size_t)n);
       }
-      if (req.method == "POST" && !req.body.empty() && lower.find("x-www-form-urlencoded") != std::string::npos)
-        ParseQuery(req.body, req.query);
-      g_handler(req, res);
+      if (req.body.size() < content_length) {
+        // The connection dropped or timed out mid-body. Acting on a cut-off
+        // body is unsafe: "ids=1,12345" cut to "ids=1,123" names another node.
+        res.status = 400;
+      } else {
+        if (req.method == "POST" && !req.body.empty() && lower.find("x-www-form-urlencoded") != std::string::npos)
+          ParseQuery(req.body, req.query);
+        g_handler(req, res);
+      }
     }
   }
 
