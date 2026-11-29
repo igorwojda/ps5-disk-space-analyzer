@@ -112,17 +112,23 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // has its own, which only the PS5 may use.
 const SETTINGS = [
   { key: 'fullscreen', label: 'Full screen', values: [false, true], def: false, ps5: true,
-    show: (v) => (v ? 'On' : 'Off') },
-  { key: 'textSize', label: 'Text size', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
-    show: (v) => Math.round(v * 100) + '%' },
+    show: (v) => (v ? 'On' : 'Off'),
+    desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
+  { key: 'textSize', label: 'Interface size', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
+    show: (v) => Math.round(v * 100) + '%',
+    desc: 'Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.' },
   { key: 'theme', label: 'Theme', values: ['blue', 'black', 'contrast'], def: 'blue',
-    show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v] },
+    show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v],
+    desc: 'Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.' },
   { key: 'remote', label: 'Remote Management', values: [false, true], def: true, route: '/api/remote', local: true,
-    show: (v) => (v ? 'On' : 'Off') },
+    show: (v) => (v ? 'On' : 'Off'),
+    desc: 'Lets phones and computers on your network open the app at the address shown at the bottom of the screen.' },
   // Off: save folders can't be selected, and a delete keeps every save folder,
   // even inside a selected folder (the payload checks too).
   { key: 'deleteSaves', label: 'Delete game saves', values: [false, true], def: false,
-    show: (v) => (v ? 'Allowed' : 'Never') },
+    show: (v) => (v ? 'Allowed' : 'Never'),
+    desc: (v) => (v ? 'Game save folders can be selected and deleted like any other folder.'
+                    : 'Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.') },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
 const settings = {};
 let savedSettings = {};       // settings.json, as the payload last sent it
@@ -2670,7 +2676,17 @@ function renderDialog() {
   const box = $('#dialog');
   const d = S.dialog;
   if (!d) { box.innerHTML = ''; return; }
-  if (d.settings) { box.innerHTML = settingsHtml(d); return; }
+  if (d.settings) {
+    // Each render builds the box again: keep where it was scrolled to, and the focused row in view.
+    box.innerHTML = settingsHtml(d);
+    const list = box.querySelector('.set-list');
+    list.scrollTop = d.listScroll || 0;
+    const row = list.querySelector('.set-row.focus');
+    if (row) row.scrollIntoView({ block: 'nearest' });
+    d.listScroll = list.scrollTop;
+    list.onscroll = () => { d.listScroll = list.scrollTop; };
+    return;
+  }
   if (d.about) { box.innerHTML = aboutHtml(d); return; }
   const one = d.buttons.length === 1;
   box.innerHTML = `<div class="dlg"><h2>${esc(d.title)}</h2>
@@ -2722,15 +2738,15 @@ function settingsHtml(d) {
     const k = def.values.indexOf(settings[def.key]);
     const arrow = (dir, ch, off) =>
       `<div class="arr${off ? ' off' : ''}" data-act="setv" data-i="${i}" data-d="${dir}">${ch}</div>`;
+    const desc = typeof def.desc === 'function' ? def.desc(settings[def.key]) : def.desc;
     return `<div class="set-row${d.focus === i ? ' focus' : ''}" data-act="set" data-i="${i}">
       <div class="lbl">${esc(def.label)}</div>
       ${arrow(-1, '&lsaquo;', k === 0)}<div class="val">${esc(def.show(settings[def.key]))}</div>${arrow(1, '&rsaquo;', k === def.values.length - 1)}
+      ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
     </div>`;
   }).join('');
   const close = d.focus === SETTINGS.length;
-  return `<div class="dlg"><h2>Settings</h2>${rows}
-    <p class="set-preview">Changes apply right away and are saved on the PS5, for every device${
-      LOCAL ? '. Remote Management lets phones and computers on your network open the app' : ''}.</p>
+  return `<div class="dlg"><h2>Settings</h2><div class="set-list">${rows}</div>
     <div class="btns one"><div class="btn${close ? ' focus' : ''}" data-act="dlg" data-i="0"><span>Close</span></div></div></div>`;
 }
 
