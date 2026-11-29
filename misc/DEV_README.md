@@ -132,6 +132,31 @@ While the connection is open, the loader sends back the payload's
 stdout/stderr, so the start-up log (version, port, "stopping older
 instance") shows up in the terminal.
 
+## Publishing: add the payload to the mirror
+
+Request the payload in
+[itsPLK/ps5-payloads-mirror](https://github.com/itsPLK/ps5-payloads-mirror).
+It is the catalog Payload Manager (pldmgr) installs from, so every Payload
+Manager user can find, install and autoload it.
+
+Adding it is a one-time request. After that, the mirror's update bot
+(`update_mirror.yml` workflow) picks up each new stable GitHub release of this
+repo by itself; nothing needs to be sent to the mirror per release.
+
+1. Check the
+   [rules](https://github.com/itsPLK/ps5-payloads-mirror/blob/main/CONTRIBUTING.md):
+   open source, built from source, stable (non-pre-release) GitHub releases
+   with one clearly identifiable `.elf` per release, actively maintained.
+2. [Open an issue](https://github.com/itsPLK/ps5-payloads-mirror/issues/new)
+   with the releases page link, which release file is the payload, a one-line
+   description, a category (e.g. `Files & Saves`), requirements or conflicts,
+   and optionally an icon URL.
+
+This app is already listed (`ps5-disk-space-analyzer`, category
+`Files & Saves`). If a request is declined, the payload can still be offered
+through a
+[custom repository](https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md).
+
 ## Full screen browser
 
 The PS5 browser opens pages in a window with its own bar. It has no setting
