@@ -133,6 +133,18 @@ svg { display: block; }
 .row.file-card .meta .when { margin-left: auto; }
 .row.file-card .rbar { margin-top: 6px; }
 .row.focus .kind { color: var(--text); }
+/* Clean Up: a card with the whole reason (up to two lines), then the game, the folder and Safe / Check. */
+.row.clean-card { height: var(--row-clean); }
+.row.clean-card .cov { width: calc(var(--row-clean) - 34px); height: calc(var(--row-clean) - 34px); }
+.row.clean-card .reason { margin-top: 2px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical;
+                          -webkit-line-clamp: 2; overflow: hidden; }
+.row.clean-card .meta { display: flex; align-items: center; gap: 14px; margin-top: 6px; min-height: calc(30px * var(--fs)); }
+.row.clean-card .meta .gtag { flex: none; max-width: 45%; }
+.row.clean-card .meta .folder { flex: 1 1 auto; min-width: 0; margin-top: 0; }
+.row .badge { flex: none; margin-left: auto; padding: 2px 12px; border-radius: 999px; font-size: calc(22px * var(--fs));
+              line-height: 1.3; font-weight: 700; color: var(--warn); border: 2px solid currentColor; }
+.row .badge.safe { color: var(--good); }
+.row.focus .badge { color: var(--text); }
 .row.tall .rbar { margin-top: 5px; }
 .row.focus .info, .row.focus .name .tid { color: var(--text); }
 .panel-title .tid { font-size: calc(22px * var(--fs)); font-weight: 400; color: var(--dim); margin-left: 8px; }

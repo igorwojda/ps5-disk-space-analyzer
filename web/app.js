@@ -39,6 +39,7 @@ let RVIS = 10;             // review screen list rows (no menu bar above it)
 let GVIS = 4;              // Games tab: game rows on screen (cover and a line per kind of data)
 let PVIS = 6;              // Games tab: an open game's folder rows (two lines of details)
 let BVIS = 5;              // Biggest Files: file cards (cover, game and place)
+let CVIS = 4;              // Clean Up: cards (name, two lines of reason, game and place)
 const HOLD_MS = 1200;      // hold Cross this long to delete
 const TAU = Math.PI * 2;
 
@@ -240,10 +241,12 @@ function applySettings() {
   const rowH = Math.round(66 * fs);
   root.style.setProperty('--fs', fs);
   const tallH = Math.round(112 * fs), gameH = Math.round(170 * fs), fileH = Math.round(140 * fs);
+  const cleanH = Math.round(150 * fs);
   root.style.setProperty('--row', rowH + 'px');
   root.style.setProperty('--row-tall', tallH + 'px');
   root.style.setProperty('--row-game', gameH + 'px');
   root.style.setProperty('--row-file', fileH + 'px');
+  root.style.setProperty('--row-clean', cleanH + 'px');
   // Browse: the path line sits above the panel, which starts lower by its
   // height; the menu bar sits between the panel title and the list.
   const pathH = Math.round(44 * fs);
@@ -259,6 +262,7 @@ function applySettings() {
   PVIS = Math.floor((LIST_H + ROW_GAP) / (tallH + ROW_GAP));
   GVIS = Math.floor((LIST_H + ROW_GAP) / (gameH + ROW_GAP));
   BVIS = Math.floor((LIST_H + ROW_GAP) / (fileH + ROW_GAP));
+  CVIS = Math.floor((LIST_H + ROW_GAP) / (cleanH + ROW_GAP));
   RVIS = Math.floor((ROWS_H + ROW_GAP) / (rowH + ROW_GAP));
   root.dataset.theme = settings.theme;
   try { localStorage.setItem(THEME_KEY, settings.theme); } catch (e) { /* no storage */ }
@@ -268,7 +272,7 @@ function applySettings() {
   if (meta) meta.content = settings.theme === 'blue' ? '#081d36' : '#000000';
   clampList('focus', 'scroll', S.node ? S.node.children.length : 0);
   clampList('bfocus', 'bscroll', S.biggest.length, BVIS);
-  clampList('cfocus', 'cscroll', S.clean.length, PVIS);
+  clampList('cfocus', 'cscroll', S.clean.length, CVIS);
   clampList('rfocus', 'rscroll', S.marked.size, RVIS);
   clampList('gfocus', 'gscroll', S.gameList.length, GVIS);
   clampList('pfocus', 'pscroll', S.game ? S.game.parts.length : 0, PVIS);
@@ -541,7 +545,7 @@ function hasMarkedInside(item) {
 // Biggest Files (1) and Clean Up (4): flat lists of items found anywhere on the drive.
 function fileTab(t = S.tab) {
   if (t === 1) return { fk: 'bfocus', sk: 'bscroll', list: S.biggest, vis: BVIS };  // file cards: game and place
-  if (t === 4) return { fk: 'cfocus', sk: 'cscroll', list: S.clean, vis: PVIS };  // tall rows: reason and place
+  if (t === 4) return { fk: 'cfocus', sk: 'cscroll', list: S.clean, vis: CVIS };  // cards: reason, game and place
   return null;
 }
 
@@ -777,7 +781,7 @@ async function loadCleanup() {
   S.clean = sortItems(r.items.filter((x) => x.safe)).concat(sortItems(r.items.filter((x) => !x.safe)));
   const i = f ? S.clean.findIndex((x) => x.path === f.path) : -1;
   if (i >= 0) S.cfocus = i;
-  clampList('cfocus', 'cscroll', S.clean.length, PVIS);
+  clampList('cfocus', 'cscroll', S.clean.length, CVIS);
   if (r.state === 'counting' || r.namesPending) cleanTimer = setTimeout(loadCleanup, 1500);
   if (!hasTab(S.tab)) { S.tab = 0; S.mfocus = -1; S.hover = null; }
   if (S.screen === 'browse' && (S.tab === 4 || shownTabs().join() !== tabsBefore)) render();
@@ -2957,6 +2961,26 @@ function fileRow(item, i, focused) {
   </div>`;
 }
 
+// Clean Up: a card like Biggest Files': the game's cover (or the item's icon),
+// the name with its size, why it is likely a leftover (up to two lines, so the
+// whole reason shows), then the game it is for, where it is, and Safe / Check.
+function cleanRow(item, i, focused) {
+  const gid = item.icon && item.gid ? item.gid : item.picon ? item.pgid : '';
+  const cover = gid ? `<img src="/api/icon?id=${encodeURIComponent(gid)}" alt="">` : iconHtml(item);
+  const game = item.title || item.ptitle;
+  // No tag when the name already says it (Hogwarts Legacy [PPSA01603].pkg): the folder gets the room.
+  const plain = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const tag = game && !plain(item.name).includes(plain(game)) ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
+  return `<div class="row game-card clean-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
+    ${checkbox(item, i)}<div class="cov">${cover}</div>
+    <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
+        <div class="size">${fmtSize(item.size)}</div></div>
+      <div class="reason${item.safe ? ' safe' : ''}">${esc(item.reason)}</div>
+      <div class="meta">${tag}<div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+        <div class="badge${item.safe ? ' safe' : ''}">${item.safe ? 'Safe' : 'Check'}</div></div></div>
+  </div>`;
+}
+
 function row(item, i, focused, style, parentSize) {
   if (style === 3) return gameRow(item, i, focused, parentSize);
   if (style === 1) return fileRow(item, i, focused);
@@ -2980,14 +3004,6 @@ function row(item, i, focused, style, parentSize) {
     mid = `<div class="nline"><div class="name ellipsis">${esc(item.name)}</div>${tag ? `<div class="gtag ellipsis">${esc(tag)}</div>` : ''}</div>
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
     sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
-  } else if (style === 5) {
-    // Clean Up: why it is likely a leftover, then where it is.
-    const game = item.title || item.ptitle;
-    const where = (game ? game + ' · ' : '') + shortPath(item.folder);
-    mid = `<div class="name ellipsis">${esc(item.name)}</div>
-      <div class="reason ellipsis${item.safe ? ' safe' : ''}">${esc(item.reason)}</div>
-      <div class="folder ellipsis">${esc(where)}</div>`;
-    sub = item.safe ? 'Safe' : 'Check';
   } else {
     const folder = item.path.replace(/\/[^/]*$/, '') || '/';
     // The game it is for, or the one whose folder it sits in.
@@ -2996,11 +3012,11 @@ function row(item, i, focused, style, parentSize) {
     mid = `<div class="name ellipsis">${esc(item.name)}</div><div class="folder ellipsis">${esc(where)}</div>`;
     if (item.dir) sub = fmtCount(item.files) + ' files';
   }
-  const game = style === 4 || style === 5 ? ' tall' : '';
+  const game = style === 4 ? ' tall' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="ico">${iconHtml(item)}</div>
     <div class="mid">${mid}</div>
-    <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub${style === 5 ? (item.safe ? ' safe' : ' check') : ''}">${esc(sub)}</div></div>
+    <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub">${esc(sub)}</div></div>
   </div>`;
 }
 
@@ -3168,11 +3184,11 @@ function renderCleanup() {
       .filter(Boolean).join(' &middot; ') + (counting ? ' &middot; still looking&hellip;' : sortMeta())
     : counting ? 'Looking for leftovers&hellip;' : '';
   let h = `<div class="abs panel-title">Clean up</div><div class="abs panel-meta">${meta}</div>`;
-  h += listRows(S.clean, S.cscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.cfocus, 5, 0));
+  h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus));
   if (!S.clean.length) {
     h += `<div class="abs empty">${counting ? 'Looking for leftovers&hellip;' : `No leftovers found on this storage<div class="empty-sub">Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.</div>`}</div>`;
   }
-  h += scrollbar(S.cscroll, S.clean.length, PVIS);
+  h += scrollbar(S.cscroll, S.clean.length, CVIS);
   if (S.clean.length) {
     buildChart({ id: -3, size: S.clean.reduce((t, x) => t + x.size, 0),
                  rings: S.clean.map((x) => ({ id: x.id, name: x.name, title: x.title, size: x.size })) }, true);
