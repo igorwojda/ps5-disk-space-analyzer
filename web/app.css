@@ -170,9 +170,30 @@ svg { display: block; }
           -webkit-line-clamp: 3; overflow: hidden; }
 .ctitle .tid { font-size: calc(22px * var(--fs)); font-weight: 400; color: var(--dim); margin-left: 12px; white-space: nowrap; }
 
-.crumbs { left: 48px; bottom: 106px; width: 1824px; line-height: 1.2; font-size: calc(30px * var(--fs)); color: var(--dim); }
-.crumbs b { color: var(--text); }
-.crumbs span[data-act] { padding: 2px 0; }
+/* Browse: the path line sits between the header and the panel, so the panel
+   and what is in it start lower by its height (--path-h). */
+html[data-screen="browse"] .panel { top: calc(130px + var(--path-h)); height: calc(808px - var(--path-h)); }
+html[data-screen="browse"] .panel-title { top: calc(148px + var(--path-h)); }
+html[data-screen="browse"] .panel-meta { top: calc(158px + var(--path-h)); }
+html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
+
+/* The path: the current place stays whole; the parents are cut from the left
+   (right-to-left box around a left-to-right path). */
+.pathline { left: 48px; top: calc(96px + 26px * var(--fs)); width: 1824px; display: flex; align-items: baseline;
+            white-space: nowrap; font-size: calc(26px * var(--fs)); color: var(--dim); }
+.pathline > .up { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+.pathline > .up > span { direction: ltr; unicode-bidi: embed; }
+.pathline .sep { font-style: normal; margin: 0 12px; }
+.pathline > b { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+
+/* The list title: the current place, with the size and file count at the end of the row. */
+.ptrow { left: 70px; top: calc(148px + var(--path-h)); width: 940px; display: flex; align-items: baseline; }
+.ptrow .meta { flex: none; margin-left: 24px; font-size: calc(24px * var(--fs)); color: var(--dim); }
+.crumbs { flex: 1; min-width: 0; display: flex; align-items: baseline; white-space: nowrap;
+          font-size: calc(34px * var(--fs)); font-weight: 700; }
+.crumbs > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumbs > .tid { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+                 font-size: calc(22px * var(--fs)); font-weight: 400; color: var(--dim); margin-left: 12px; }
 
 /* ---------------------------------------------------------------- hints */
 #hints {

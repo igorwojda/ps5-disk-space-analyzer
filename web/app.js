@@ -229,8 +229,11 @@ function applySettings() {
   root.style.setProperty('--row', rowH + 'px');
   root.style.setProperty('--row-tall', tallH + 'px');
   root.style.setProperty('--row-game', gameH + 'px');
-  // Browse: the menu bar sits between the panel title and the list.
-  const menuTop = 148 + Math.round(52 * fs), menuH = Math.round(56 * fs);
+  // Browse: the path line sits above the panel, which starts lower by its
+  // height; the menu bar sits between the panel title and the list.
+  const pathH = Math.round(44 * fs);
+  root.style.setProperty('--path-h', pathH + 'px');
+  const menuTop = 148 + pathH + Math.round(52 * fs), menuH = Math.round(56 * fs);
   const listTop = menuTop + menuH + 14;
   LIST_H = ROWS_END - listTop;
   root.style.setProperty('--menu-top', menuTop + 'px');
@@ -2733,33 +2736,6 @@ function renderBrowse() {
   }
   if (ct) h += `<div class="abs ctitle">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>`;
 
-  // Breadcrumb
-  if (isGamesTab()) {
-    const g = S.game, n = S.gnode;
-    let parts = [`<span data-act="gcrumb">${tabWord('Games', 'Apps')}</span>`];
-    if (g) parts.push(n ? `<span data-act="gpcrumb">${esc(g.name)}</span>` : `<b>${esc(g.name)}</b>`);
-    if (n) {
-      // The folder's own crumbs, from the game folder down.
-      const cr = n.crumbs.slice(Math.max(0, n.crumbs.findIndex((c) => c.id === S.gpart.id)));
-      parts = parts.concat(cr.map((c, i) => {
-        const label = esc(i === 0 ? S.gpart.name : c.name);
-        return i === cr.length - 1 ? `<b>${label}</b>` : `<span data-act="gncrumb" data-i="${c.id}">${label}</span>`;
-      }));
-    }
-    if (!g) parts = [`<b>${tabWord('Games', 'Apps')}</b>`];
-    if (parts.length > 6) parts = parts.slice(0, 2).concat(['&hellip;'], parts.slice(-3));
-    h += `<div class="abs crumbs ellipsis">${parts.join(' &nbsp;&rsaquo;&nbsp; ')}</div>`;
-  } else if (S.node) {
-    const cr = S.node.crumbs;
-    let parts = cr.map((c, i) => {
-      const label = i === 0 ? st.name : c.name;
-      const last = i === cr.length - 1;
-      return `<span data-act="crumb" data-i="${c.id}">${last ? '<b>' + esc(label) + '</b>' : esc(label)}</span>`;
-    });
-    if (parts.length > 6) parts = [parts[0], '&hellip;'].concat(parts.slice(-4));
-    h += `<div class="abs crumbs ellipsis">${parts.join(' &nbsp;&rsaquo;&nbsp; ')}</div>`;
-  }
-
   let hints = hint('cross', S.tab === 1 ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
     hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');
   if (S.clip) {
@@ -2786,11 +2762,42 @@ function nodeName(n) {
   return n.name;
 }
 
+// Where a folder sits, as breadcrumb parts from the top down; the last is the folder itself.
+function folderCrumbs(n) {
+  if (!isGamesTab()) {
+    return n.crumbs.map((c, i) => {
+      const label = esc(i === 0 ? (S.storage || {}).name || c.name : c.name);
+      return i === n.crumbs.length - 1 ? label : `<span data-act="crumb" data-i="${c.id}">${label}</span>`;
+    });
+  }
+  // A game's folder: Games > game > the folder's own crumbs from the game folder down.
+  const cr = n.crumbs.slice(Math.max(0, n.crumbs.findIndex((c) => c.id === S.gpart.id)));
+  return [`<span data-act="gcrumb">${tabWord('Games', 'Apps')}</span>`, `<span data-act="gpcrumb">${esc((S.game || {}).name || "")}</span>`]
+    .concat(cr.map((c, i) => {
+      const label = esc(i === 0 ? S.gpart.name : c.name);
+      return i === cr.length - 1 ? label : `<span data-act="gncrumb" data-i="${c.id}">${label}</span>`;
+    }));
+}
+
+// The path, on its own line above the panel across most of the screen, and
+// the list title: the current place with the size and file count. At the top
+// level the title alone says where you are. A path too long for the line is
+// cut from the left, so the nearest parents stay readable.
+function crumbTitle(parts, tid, meta) {
+  const cur = parts[parts.length - 1];
+  let h = '';
+  if (parts.length > 1) {
+    const sep = '<i class="sep">&rsaquo;</i>';
+    h = `<div class="abs pathline"><span class="up"><span>${parts.slice(0, -1).join(sep)}${sep}</span></span><b>${cur}</b></div>`;
+  }
+  const t = tid ? `<span class="tid">${esc(tid)}</span>` : '';
+  return h + `<div class="abs ptrow"><div class="crumbs"><b>${cur.replace(/<[^>]*>/g, '')}</b>${t}</div>
+    <div class="meta">${meta}</div></div>`;
+}
+
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, focus, scroll) {
-  const game = n.title ? ` <span class="tid">${esc(n.title)}</span>` : '';
-  let h = `<div class="abs panel-title ellipsis">${esc(nodeName(n))}${game}</div>
-    <div class="abs panel-meta">${fmtSize(n.size)} &middot; ${fmtCount(n.files)} files</div>`;
+  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${fmtCount(n.files)} files`);
   h += listRows(n.children, scroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === focus, 0, n.size));
   if (!n.children.length) h += '<div class="abs empty">Empty folder</div>';
   h += scrollbar(scroll, n.children.length);
@@ -2809,8 +2816,8 @@ function renderGames() {
   let h;
   const g = S.game;
   if (g) {
-    h = `<div class="abs panel-title ellipsis">${esc(g.name)}${g.sub ? ` <span class="tid">${esc(g.sub)}</span>` : ''}</div>
-      <div class="abs panel-meta">${fmtSize(g.size)} &middot; ${fmtCount(g.files)} files</div>`;
+    h = crumbTitle([`<span data-act="gcrumb">${tabWord('Games', 'Apps')}</span>`, esc(g.name)], g.sub,
+      `${fmtSize(g.size)} &middot; ${fmtCount(g.files)} files`);
     h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.pfocus, 4, g.size)) + scrollbar(S.pscroll, g.parts.length, PVIS);
     buildChart({ id: g.cid, size: g.size, rings: g.parts.map((p) => ({ id: p.cid, name: p.name, title: g.name, size: p.size, dir: true })) });
     return h;
