@@ -38,7 +38,7 @@ let VIS = 10;              // list rows on screen, fewer with bigger text
 let RVIS = 10;             // review screen list rows (no menu bar above it)
 let GVIS = 4;              // Games tab: game rows on screen (cover and a line per kind of data)
 let PVIS = 6;              // Games tab: an open game's folder rows (two lines of details)
-let BVIS = 5;              // Biggest Files: file cards (cover, game and place)
+let BVIS = 5;              // Biggest Files: file cards (icon, game and place)
 let CVIS = 4;              // Clean Up: cards (name, two lines of reason, game and place)
 const HOLD_MS = 1200;      // hold Cross this long to delete
 const TAU = Math.PI * 2;
@@ -3061,28 +3061,27 @@ function gameRow(g, i, focused, total) {
   </div>`;
 }
 
-// Biggest Files: a file as a card like a game's: the game's cover (or the
-// file's icon), the name with when it changed and its size, the game it is
-// for, where it is, and its share of the storage.
+// Biggest Files: a file as a card: the file's icon (never the game's cover),
+// the name with when it changed and its size, the game it is for, where it
+// is, and its share of the storage.
 function fileRow(item, i, focused) {
-  const gid = item.icon && item.gid ? item.gid : item.picon ? item.pgid : '';
-  const cover = gid ? `<img src="/api/icon?id=${encodeURIComponent(gid)}" alt="">` : fileIcon(item.name, item.path, item.save);
+  const cover = fileIcon(item.name, item.path, item.save);
   const game = item.title || item.ptitle;
   const all = S.rootNode ? S.rootNode.size : 0, frac = all ? item.size / all : 0;
   const color = focused ? '#fff' : chart.colors.get(item.id) || '#b9cce4';
   const when = fmtAgo(item.mtime) ? `<div class="when">${esc('Changed ' + fmtAgo(item.mtime))}</div>` : '';
   const tag = game ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
   return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
-    ${checkbox(item, i)}<div class="cov">${cover}</div>
+    ${checkbox(item, i)}<div class="fbody"><div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
       <div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
       <div class="meta">${tag}${when}</div>
-      <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div>
+      <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div></div>
   </div>`;
 }
 
-// Clean Up: a card like Biggest Files': the game's cover (or the item's icon),
+// Clean Up: a card like Biggest Files', with the game's cover (or the item's icon),
 // the name with its size, why it is likely a leftover (up to two lines, so the
 // whole reason shows), then the game it is for, where it is, and Safe / Check.
 function cleanRow(item, i, focused) {

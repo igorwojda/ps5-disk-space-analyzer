@@ -128,7 +128,11 @@ svg { display: block; }
 .row.game-card .rbar { margin-top: 8px; }
 /* Biggest Files: a file card, shorter than a game's. */
 .row.file-card { height: var(--row-file); }
-.row.file-card .cov { width: calc(var(--row-file) - 24px); height: calc(var(--row-file) - 24px); }
+/* The icon sits beside the text, its top level with the file name. */
+.row.file-card .fbody { flex: 1; min-width: 0; display: flex; align-items: flex-start; }
+.row.file-card .cov { width: calc(60px * var(--fs)); height: calc(60px * var(--fs)); margin-right: calc(16px * var(--fs));
+                      background: none; border-radius: 0; }
+.row.file-card .cov svg { width: 100%; height: 100%; }
 /* Name and its folder together; the game it belongs to and when it changed below. */
 .row.file-card .folder { margin-top: 0; }
 .row.file-card .meta { display: flex; align-items: center; gap: 16px; margin-top: 6px; min-height: calc(30px * var(--fs)); }
