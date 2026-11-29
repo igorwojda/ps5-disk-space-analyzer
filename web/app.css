@@ -48,6 +48,8 @@ html, body {
   transform-origin: 0 0; overflow: hidden;
   background: var(--stage-bg);
 }
+/* Hidden until app.js draws the first screen (see reveal()). */
+:root:not([data-ready]) #stage { visibility: hidden; }
 .abs { position: absolute; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 svg { display: block; }

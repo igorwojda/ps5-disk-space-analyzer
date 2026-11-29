@@ -166,6 +166,7 @@ async function moveOldSettings() {
   try { localStorage.removeItem('dsa.settings'); localStorage.removeItem('dsa.fullscreenAsked'); } catch (e) { /* no storage */ }
 }
 
+const THEME_KEY = 'dsa.theme';  // read by index.html before the page is drawn
 const ROWS_H = 714, ROW_GAP = 6, ROWS_END = 928;
 let LIST_H = ROWS_H;       // browse list height, below the menu bar
 function applySettings() {
@@ -190,6 +191,7 @@ function applySettings() {
   GVIS = Math.floor((LIST_H + ROW_GAP) / (gameH + ROW_GAP));
   RVIS = Math.floor((ROWS_H + ROW_GAP) / (rowH + ROW_GAP));
   root.dataset.theme = settings.theme;
+  try { localStorage.setItem(THEME_KEY, settings.theme); } catch (e) { /* no storage */ }
   // From 140% the home buttons would run into the title: they drop their icons.
   root.dataset.compact = fs >= 1.4 ? '1' : '';
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -2327,6 +2329,18 @@ function render() {
   }
   renderDialog();
   syncHistory();
+  if (!revealing) reveal();
+}
+
+// The stage stays hidden (theme background only) until its first screen is
+// drawn and the fonts are in, so nothing is seen half drawn or in a fallback font.
+let revealing = false;
+function reveal() {
+  revealing = true;
+  const show = () => { document.documentElement.dataset.ready = '1'; };
+  const fonts = document.fonts && document.fonts.ready;
+  if (!fonts) { show(); return; }
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 800))]).then(show, show);
 }
 
 function hint(glyph, label, a) {
@@ -2895,21 +2909,20 @@ function fit() {
 }
 window.addEventListener('resize', fit);
 
+// The first screen is drawn once, with everything it shows already loaded:
+// drawing home first and filling it in as answers came made the screen blink.
 async function start() {
   if (!(await reachServer())) return;
-  await loadSettings();
+  const status = api('/api/status').catch(() => null);  // the server just started
+  const report = api('/api/report/status').catch(() => null);  // none
+  await Promise.all([loadSettings(), loadStorages(), loadInfo()]);
   applySettings();
   fit();
-  render();
   applyFullscreen(true);
-  loadInfo();
   updateAsked = Date.now();
   loadUpdate();
-  let st = null;
-  try { st = await api('/api/status'); } catch (e) { /* server just started */ }
-  await loadStorages();
-  let rep = null;
-  try { rep = await api('/api/report/status'); } catch (e) { /* none */ }
+  const st = await status;
+  const rep = await report;
   if (rep && (rep.state === 'scanning' || rep.state === 'games')) {
     S.reportBack = 'home';
     S.screen = 'reporting';
@@ -2973,4 +2986,7 @@ function renderOffline() {
 if (window.applicationCache) window.applicationCache.addEventListener('updateready', () => location.reload());
 
 // After start: resuming a drive closes any dialog open by then.
-start().finally(askFullscreen);
+start().finally(() => {
+  if (!document.documentElement.dataset.ready) render();  // start failed: show home anyway
+  askFullscreen();
+});

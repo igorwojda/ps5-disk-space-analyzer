@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="/icon0.png">
 <meta name="theme-color" content="#081d36">
 <link rel="stylesheet" href="/app.css">
+<!-- The last theme, before anything is drawn: no blue flash for black or contrast. -->
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('dsa.theme') || 'blue'; } catch (e) { /* no storage */ }</script>
 </head>
 <body>
 <!-- Everything is laid out on a 1920x1080 stage that app.js scales to the window. -->
