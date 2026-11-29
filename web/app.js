@@ -3014,8 +3014,10 @@ function checkbox(item, i) {
   return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
 }
 
+// A game's folder shows its cover; a file shows its type's icon, even with a
+// title ID in its name (PPSA24913-app0.pkg).
 function iconHtml(item) {
-  if (item.icon) return `<img src="/api/icon?id=${encodeURIComponent(item.gid || item.name)}" alt="">`;
+  if (item.icon && item.dir) return `<img src="/api/icon?id=${encodeURIComponent(item.gid || item.name)}" alt="">`;
   return item.dir ? ICON.folder : fileIcon(item.name, item.path, item.save);
 }
 
