@@ -13,10 +13,6 @@ What this project does about it:
 - **Stays in full screen:** a wake allows one more automatic full screen
   switch, because the browser opens in a window again after rest (see "Also
   reset whatever ran once per start" below, and the full screen section).
-- **Updates reach your autoload:** rest mode keeps the running (updated) copy,
-  but a reboot starts the copy your loader stored. The updater replaces those
-  copies too, so the new version still runs after a reboot (see the self-update
-  section).
 
 ### Symptom
 
@@ -135,86 +131,6 @@ nc -w 5 <ps5-ip> 9021 < dist/app.elf
 While the connection is open, the loader sends back the payload's
 stdout/stderr, so the start-up log (version, port, "stopping older
 instance") shows up in the terminal.
-
-## Self-update: replace the copies that start at boot
-
-Sending the new ELF to the loader only replaces the running copy. Loaders that
-start payloads at boot keep their own stored copy, so after a restart the old
-version comes back. An updater has to replace those copies too.
-
-### Where copies live
-
-| Loader | Where | Boot list names |
-|---|---|---|
-| Payload Manager (itsPLK) 0.6+ | `/data/pldmgr/payloads/{repo,local}/<slot>/<file>` + `meta.json` | slots (`repo/<id>@<hash>`, `local/<key>`) in `/data/pldmgr/autoload.txt` |
-| Payload Manager before 0.6 | files below `/data/pldmgr/payloads`, no `meta.json` | file names |
-| ps5_autoloader | `/data/ps5_autoloader`, `/mnt/<drive>/ps5_autoloader` | file names in its `autoload.txt` |
-| etaHEN | `/data/etaHEN/payloads` | file names |
-
-### Payload Manager's catalog
-
-Payload Manager installs payloads from its catalog,
-`https://itsplk.github.io/ps5-payloads-mirror/payloads_v2.json`. To check
-whether your app is listed, search that file for its name. An entry gives the
-file name it is stored under (`<name>_v<version>.elf`), its `version` and
-`checksum`, and `source_direct` (your own release file).
-
-The file the catalog serves comes from itsPLK's mirror, but it is the same
-bytes as your GitHub release file (same SHA-256). So matching by checksum also
-finds copies installed from the catalog. The mirror updates on its own
-schedule, often after your release. Don't rely on it having your new version.
-
-The slot key (`repo/<id>@<hash>`) holds no version and stays the same across
-updates, so the autoload entry keeps pointing at the slot. Only the file name
-and `meta.json` carry the version.
-
-### Rules
-
-1. **Only replace your own releases, byte for byte.** Match each file's size,
-   then its SHA-256, against the checksums GitHub lists for your older releases
-   (the releases API gives a `digest` for each asset). This never touches a
-   user's own build, another payload, or a newer copy. Match every older
-   release, not only the running one: a copy can be several versions behind.
-2. **Check the download first.** Compare the downloaded file's SHA-256 with
-   the `digest` GitHub lists for it before writing it anywhere.
-3. **Write atomically.** Write `<file>.update` next to the file, `fsync` it,
-   then `rename` it over the old one, so a failure halfway leaves the old file
-   whole.
-4. **Keep file names where the boot list names files.** That covers
-   autoloader folders, etaHEN, and Payload Manager before 0.6. A renamed file
-   is no longer started.
-5. **For Payload Manager slots, also update `meta.json`.** Payload Manager
-   reads the version, checksum and file name from it, not from the file.
-   Left as it was, it shows the old version and offers an "Update" to what is
-   already installed. (It checks the checksum only when it downloads, not when
-   it starts a payload, so the new bytes still start at boot.)
-   - Set `version` (keep a leading `v` if it had one), `checksum`, and `url` /
-     `source_direct` to the new release's file. Change only fields that
-     already exist, and escape the values so the JSON stays valid.
-   - If the file name carries the old version (catalog installs are named
-     like `<name>_v1.0.0.elf`), rename the file to the new version and update
-     `filename` and `payload_path`. Skip the rename when `autoload.txt` names
-     the file by path, or a file with the new name exists.
-   - If writing `meta.json` fails, rename the file back. A slot whose
-     `meta.json` names a missing file won't start.
-6. **Don't use Payload Manager's HTTP API for this.** `/repository_install`
-   installs from Payload Manager's catalog (itsPLK's mirror), which lags your
-   releases. `/manage:upload` creates a "local" slot with a new key, so the
-   autoload entry stops pointing at it. It also needs Payload Manager running.
-
-Examples: `ReplaceCopiesOnDisk()` in [src/update.cpp](../src/update.cpp) (this
-project) and `helper_copies_api.rs` in
-[ps5upload](https://github.com/phantomptr/ps5upload).
-
-### Testing on a computer
-
-Build an older version (`-DAPP_VERSION=<an older tag>`) and lay out a fake
-console folder: a Payload Manager slot holding an older release file with a
-`meta.json`, an `autoload.txt`, and an autoloader folder. Then run with
-`DSA_CONSOLE_ROOT=<folder>` and `DSA_LOADER=127.0.0.1:<port>`, with
-`nc -l <port> > out.elf` standing in for the loader. Start the update from the
-app, then check the files' checksums, the names, and that `meta.json` still
-parses.
 
 ## Full screen browser
 
