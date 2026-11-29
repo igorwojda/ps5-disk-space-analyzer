@@ -645,7 +645,7 @@ async function loadGames() {
 
 async function startScan(storage) {
   try { await api('/api/scan?path=' + encodeURIComponent(storage.path), 'POST'); } catch (e) {
-    toast('Could not start the scan: ' + e.message);
+    if (!(await driveGone(storage))) toast('Could not start the scan: ' + e.message);
     return false;
   }
   S.storage = storage;
@@ -658,10 +658,21 @@ async function startScan(storage) {
   return true;
 }
 
+// Scan progress. The drive it reads can be pulled out meanwhile (often while
+// the app is in the background): checked every few seconds, and the scan is
+// stopped then. A scan that ends anyway has only what it read before.
+let driveChecked = 0;
 async function pollScan() {
   let st;
   try { st = await api('/api/status'); } catch (e) { setTimeout(pollScan, 1000); return; }
   if (st.phase === 'scanning') {
+    if (st.storage && Date.now() - driveChecked >= STORAGE_POLL_MS) {
+      driveChecked = Date.now();
+      if ((await driveListed(st.storage)) === false) {
+        await api('/api/cancel', 'POST').catch(() => {});
+        scanCancelled = true;
+      }
+    }
     S.scan = st;
     render();
     setTimeout(pollScan, 300);
@@ -670,8 +681,34 @@ async function pollScan() {
   // A cancelled refresh keeps the previous scan: back to it, same folder.
   const place = restorePlace;
   restorePlace = null;
+  const drive = st.storage || S.storage;  // a cancelled first scan leaves none on the server
+  if (drive && (await driveGone(drive))) return;
   if (st.phase === 'ready' && (!scanCancelled || place)) await enterBrowse(st, place);
   else { S.screen = 'home'; await forgetScan(); await loadStorages(); render(); }
+}
+
+// Whether the drive is still listed: false once a USB drive or M.2 SSD is
+// removed, null when the list cannot be read.
+async function driveListed(storage) {
+  try { return (await api('/api/storages')).some((s) => s.path === storage.path); } catch (e) { return null; }
+}
+
+// The drive is gone: its scan shows files that are not there, so drop it and
+// go home. False when it is still there or the list cannot be read (keep what
+// is on screen).
+async function driveGone(storage) {
+  if ((await driveListed(storage)) !== false) return false;
+  S.screen = 'home';
+  S.storage = null;
+  S.dialog = null;
+  S.marked.clear();
+  restorePlace = null;
+  stopHold();
+  await forgetScan();
+  await loadStorages();
+  toast(`Removed: ${storage.name}`);
+  render();
+  return true;
 }
 
 async function enterBrowse(st, place) {
@@ -811,7 +848,12 @@ async function refreshScan(place = currentPlace()) {
   S.dialog = null;
   stopHold();
   restorePlace = place;
-  if (!(await startScan(S.storage))) { restorePlace = null; render(); return false; }
+  if (!(await startScan(S.storage))) {
+    restorePlace = null;
+    if (!S.storage) return true;  // the drive is gone: home now, nothing to open
+    render();
+    return false;
+  }
   if (had) toast('Selection cleared: the drive is being rescanned');
   return true;
 }

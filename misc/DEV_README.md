@@ -252,6 +252,9 @@ the app knowing, so the screen must watch it itself.
   again. Gate on the screen, not on visibility.
 - **Check once on return** (`visibilitychange`, `pageshow`) instead of waiting
   for the next tick, and say what changed (a toast).
+- **Leave a screen whose subject is gone:** a drive removed during a scan, or
+  while its scan is on screen, sends the app Home with a toast, never into
+  Browse of a drive that is not there (`driveGone()`).
 - **Answer cheaply:** the route the screen polls must not wait on a long lock
   (a scan), or every poll stalls behind it.
 
