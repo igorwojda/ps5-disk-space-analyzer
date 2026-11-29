@@ -179,9 +179,11 @@ svg { display: block; }
 .center .p { font-size: calc(20px * var(--fs)); color: var(--center-sub); }
 
 /* Full name of the focused item above the chart. */
-.ctitle { left: 1080px; width: 780px; top: 116px; text-align: center; font-size: calc(30px * var(--fs));
-          font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical;
-          -webkit-line-clamp: 3; overflow: hidden; }
+.ctitle { left: 1080px; width: 780px; top: 116px; text-align: center; }
+.ctitle .ct-n { font-size: calc(30px * var(--fs)); font-weight: 700; line-height: 1.2; display: -webkit-box;
+                -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* The game a file or folder belongs to, under its name. */
+.ctitle .ct-g { font-size: calc(24px * var(--fs)); color: var(--dim); margin-top: 4px; }
 .ctitle .tid { font-size: calc(22px * var(--fs)); font-weight: 400; color: var(--dim); margin-left: 12px; white-space: nowrap; }
 
 /* Browse: the path line sits between the header and the panel, so the panel

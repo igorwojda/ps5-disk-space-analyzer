@@ -3017,7 +3017,7 @@ function renderBrowse() {
     const f = focusedItem();
     const info = S.hover || f || croot;
     const name = nodeName(info);
-    const g2 = info.sub || info.title;
+    const g2 = info.sub || info.title || info.ptitle;
     const game = g2 ? `<div class="g ellipsis">${esc(g2)}</div>` : '';
     const of = fileTab() ? ' of storage' : S.tab === 0 || S.gnode ? ' of folder' : S.game ? tabWord(' of game', ' of app') : tabWord(' of all games', ' of all apps');
     let p;
@@ -3029,7 +3029,9 @@ function renderBrowse() {
 
   // Above the chart: the whole name of what is in focus (or under the
   // pointer), wrapping as needed, since rows and the centre disc cut it.
-  // Game folders show the game's name with the title ID.
+  // Game folders show the game's name with the title ID; anything else of a
+  // game (a file, a dump, a folder inside its folder) its own name with the
+  // game's on a line below.
   let ct = null;
   if (isGamesTab() && !S.gnode) {
     const hg = S.hover && !S.game ? S.gameList.find((x) => x.cid === S.hover.chain[0]) : null;
@@ -3037,9 +3039,14 @@ function renderBrowse() {
     if (g) ct = { name: g.name, sub: g.sub };
   } else {
     const it = S.hover || focusedItem() || (S.tab === 0 ? S.node : S.gnode);
-    if (it) ct = it.title ? { name: it.title, sub: nodeName(it) } : { name: nodeName(it) };
+    const gameFolder = it && it.dir && it.title && /^[A-Z]{4}\d{5}$/.test(it.name);
+    if (gameFolder) ct = { name: it.title, sub: nodeName(it) };
+    else if (it) ct = { name: nodeName(it), game: it.title || it.ptitle };
   }
-  if (ct) h += `<div class="abs ctitle">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>`;
+  if (ct) {
+    h += `<div class="abs ctitle"><div class="ct-n">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>
+      ${ct.game ? `<div class="ct-g ellipsis">${esc(ct.game)}</div>` : ''}</div>`;
+  }
 
   let hints = hint('cross', fileTab() ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
     hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');
