@@ -22,6 +22,8 @@ up space, so you can choose what to remove.
   through the system, just like deleting it from the home screen. The console's
   game database (`app.db`) is updated too, so no broken tile is left in your
   library. The game's update and add-ons are removed with it; saves are kept.
+  Deleting only a game's update uninstalls it through the system too: the game
+  stays, back to its first version.
 - 🪟 **Playden support:** games installed with
   [Playden](https://github.com/leolobato/playden-ps5) appear by name in the
   Games tab. Deleting one also removes its PS5 title and tells Playden to drop

@@ -271,6 +271,22 @@ void* Deleter::ThreadMain(void* p) {
           keep = true;
         }
       }
+    } else if (!plan.uninstall_update.empty()) {
+      self->touched_.insert(self->touched_.end(), plan.system_removes.begin(), plan.system_removes.end());
+      // Already gone (another item of this delete uninstalled it): nothing to ask.
+      if (UpdateListed(plan.uninstall_update)) {
+        self->SetCurrent("Uninstalling the update of " + plan.uninstall_update + " through the console");
+        std::string why = UninstallUpdate(plan.uninstall_update);
+        if (why.empty()) {
+          self->freed_ += plan.system_bytes;
+        } else {
+          // The console still lists the update: deleting its files by hand
+          // would leave it a broken one.
+          self->notes_.push_back(why);
+          self->errors_++;
+          keep = true;
+        }
+      }
     }
     if (!keep) {
       for (const std::string& a : plan.also) self->RemovePath(a);

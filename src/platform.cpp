@@ -263,8 +263,10 @@ std::string DeleteWarning(const std::string& p) {
     if (HasPrefix(q, m)) q = q.substr(std::strlen(m));
   if (HasPrefix(q, "/user/app"))
     return "Deleting part of a game can stop it from starting. Delete the whole game to uninstall it.";
-  if (HasPrefix(q, "/user/patch") || HasPrefix(q, "/user/addcont"))
-    return "Deleting only an update or add-on can stop the game from starting. Delete the game itself to "
+  // An update is uninstalled through the console too (UninstallWarning), unless
+  // its game is gone: then nothing depends on it.
+  if (HasPrefix(q, "/user/addcont"))
+    return "Deleting only an add-on can stop the game from starting. Delete the game itself to "
            "uninstall all of it.";
   if (HasPrefix(q, "/user/appmeta"))
     return "The game's home screen info: its tile can lose its name or picture.";

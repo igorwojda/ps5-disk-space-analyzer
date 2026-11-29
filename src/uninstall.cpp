@@ -4,7 +4,8 @@
 // (playden-ps5 tools/title-remover/main.c): initialize AppInstUtil, act as the
 // installer (ShadowMountPlus's authid), then sceAppInstUtilAppUnInstall. The
 // console finishes on its own time; the title is gone once no app folder of it
-// is left, as Playden checks. Playden's file formats are from playden-ps5
+// is left, as Playden checks. An update alone goes the same way through
+// sceAppInstUtilAppUnInstallPat, and is gone once no patch folder of it is left. Playden's file formats are from playden-ps5
 // (src/runtime/package_installer.cpp, src/installs/install_service.h).
 #include "uninstall.h"
 
@@ -28,6 +29,7 @@
 extern "C" {
 int sceAppInstUtilInitialize(void);
 int sceAppInstUtilAppUnInstall(const char*);
+int sceAppInstUtilAppUnInstallPat(const char*);
 }
 #endif
 
@@ -96,6 +98,18 @@ std::string TitleOfKind(const ConsoleLayout& l, const std::string& path, const c
 // game that no longer starts, so the whole game is uninstalled.
 std::string AppTitleOf(const ConsoleLayout& l, const std::string& path) { return TitleOfKind(l, path, "/app/"); }
 
+// The game whose update `path` is or is inside.
+std::string UpdateTitleOf(const ConsoleLayout& l, const std::string& path) {
+  return TitleOfKind(l, path, "/patch/");
+}
+
+// A game's update the system uninstalls: one whose game is installed. An
+// update left behind by a game that is gone is only deleted.
+std::string UninstallableUpdate(const ConsoleLayout& l, const std::string& path) {
+  std::string id = UpdateTitleOf(l, path);
+  return !id.empty() && TitleListed(id) ? id : "";
+}
+
 bool IsPlaydenGames(const ConsoleLayout& l, const std::string& parent) {
   return std::find(l.playden_games.begin(), l.playden_games.end(), parent) != l.playden_games.end();
 }
@@ -108,6 +122,50 @@ std::vector<std::string> SystemFolders(const ConsoleLayout& l, const std::string
   if (!l.title_bases.empty()) out.push_back(l.title_bases[0] + "/appmeta/external/" + id);
   return out;
 }
+
+// Every copy of a title's update.
+std::vector<std::string> UpdateFolders(const ConsoleLayout& l, const std::string& id) {
+  std::vector<std::string> out;
+  for (const std::string& b : l.title_bases) out.push_back(b + "/patch/" + id);
+  return out;
+}
+
+// True while a folder of this kind ("/app/", "/patch/") of the title is on any drive.
+bool Listed(const std::string& id, const char* kind) {
+  for (const std::string& b : Console().title_bases) {
+    struct stat st;
+    std::string p = b + kind + id;
+    if (lstat(p.c_str(), &st) == 0) return true;
+    // A folder that could not be checked is never taken for gone.
+    if (errno != ENOENT && errno != ENOTDIR) return true;
+  }
+  return false;
+}
+
+#if defined(__PROSPERO__)
+// Runs one of AppInstUtil's uninstalls as the installer, as Playden's title
+// remover does: the console refuses anyone else.
+int AsInstaller(int (*uninstall)(const char*), const std::string& id) {
+  int err = sceAppInstUtilInitialize();
+  if (err) Log("uninstall: sceAppInstUtilInitialize 0x%08X (continuing)", err);
+  const uint64_t kAuthidInstaller = 0x4800000000000006ull;
+  pid_t me = getpid();
+  uint64_t old = kernel_get_ucred_authid(me);
+  kernel_set_ucred_authid(me, kAuthidInstaller);
+  err = uninstall(id.c_str());
+  kernel_set_ucred_authid(me, old);
+  return err;
+}
+
+// Waits up to a minute for the console to remove what it was asked to.
+bool WaitGone(const std::string& id, const char* kind) {
+  for (int i = 0; i < 60; i++) {
+    if (!Listed(id, kind)) return true;
+    sleep(1);
+  }
+  return false;
+}
+#endif
 
 bool AllDigits(const std::string& s, size_t from, size_t max) {
   size_t n = s.size() - std::min(from, s.size());
@@ -235,6 +293,14 @@ DeletePlan PlanDelete(const std::string& raw, const PlaydenTitles& titles) {
     if (IsPlaydenTitle(app)) plan.also.push_back(l.homebrew + "/" + app);
     return plan;
   }
+  // A game's update, or anything in it: uninstalled, so the game goes back to
+  // its first version and the console knows.
+  std::string update = UninstallableUpdate(l, path);
+  if (!update.empty()) {
+    plan.uninstall_update = update;
+    plan.system_removes = UpdateFolders(l, update);
+    return plan;
+  }
   // The folder a Playden title is installed from.
   if (parent == l.homebrew && IsPlaydenTitle(name)) {
     plan.uninstall = name;
@@ -262,28 +328,14 @@ DeletePlan PlanDelete(const std::string& raw, const PlaydenTitles& titles) {
   return plan;
 }
 
-bool TitleListed(const std::string& id) {
-  for (const std::string& b : Console().title_bases) {
-    struct stat st;
-    std::string p = b + "/app/" + id;
-    if (lstat(p.c_str(), &st) == 0) return true;
-    // A folder that could not be checked is never taken for gone.
-    if (errno != ENOENT && errno != ENOTDIR) return true;
-  }
-  return false;
-}
+bool TitleListed(const std::string& id) { return Listed(id, "/app/"); }
+
+bool UpdateListed(const std::string& id) { return Listed(id, "/patch/"); }
 
 std::string UninstallTitle(const std::string& id) {
   if (!TitleListed(id)) return "";
 #if defined(__PROSPERO__)
-  int err = sceAppInstUtilInitialize();
-  if (err) Log("uninstall: sceAppInstUtilInitialize 0x%08X (continuing)", err);
-  const uint64_t kAuthidInstaller = 0x4800000000000006ull;
-  pid_t me = getpid();
-  uint64_t old = kernel_get_ucred_authid(me);
-  kernel_set_ucred_authid(me, kAuthidInstaller);
-  err = sceAppInstUtilAppUnInstall(id.c_str());
-  kernel_set_ucred_authid(me, old);
+  int err = AsInstaller(sceAppInstUtilAppUnInstall, id);
   Log("uninstall %s: 0x%08X", id.c_str(), err);
   if (err) {
     char msg[128];
@@ -291,16 +343,35 @@ std::string UninstallTitle(const std::string& id) {
                   id.c_str(), (unsigned)err);
     return msg;
   }
-  for (int i = 0; i < 60; i++) {
-    if (!TitleListed(id)) return "";
-    sleep(1);
-  }
+  if (WaitGone(id, "/app/")) return "";
   return "The console has not finished uninstalling " + id + " yet. Scan again in a minute to check.";
 #else
   // A computer has no system to ask: remove what the console would.
   for (const std::string& p : SystemFolders(Console(), id)) RemoveTree(p);
   Log("uninstall %s (simulated)", id.c_str());
   return TitleListed(id) ? "Could not remove " + id + "." : "";
+#endif
+}
+
+std::string UninstallUpdate(const std::string& id) {
+  if (!UpdateListed(id)) return "";
+#if defined(__PROSPERO__)
+  int err = AsInstaller(sceAppInstUtilAppUnInstallPat, id);
+  Log("uninstall update %s: 0x%08X", id.c_str(), err);
+  if (err) {
+    char msg[160];
+    std::snprintf(msg, sizeof msg,
+                  "The console refused to uninstall the update of %s (0x%08X). Nothing of it was deleted.",
+                  id.c_str(), (unsigned)err);
+    return msg;
+  }
+  if (WaitGone(id, "/patch/")) return "";
+  return "The console has not finished uninstalling the update of " + id + " yet. Scan again in a minute to check.";
+#else
+  // A computer has no system to ask: remove what the console would.
+  for (const std::string& p : UpdateFolders(Console(), id)) RemoveTree(p);
+  Log("uninstall update %s (simulated)", id.c_str());
+  return UpdateListed(id) ? "Could not remove the update of " + id + "." : "";
 #endif
 }
 
@@ -353,6 +424,8 @@ std::string UninstallWarning(const std::string& raw) {
   if (!app.empty())
     return "Uninstalls the game through the console, as the home screen does: its update and add-ons go too. "
            "Saves stay.";
+  if (!UninstallableUpdate(l, path).empty())
+    return "Uninstalls the update through the console: the game stays, back to its first version. Saves stay.";
   if (IsPlaydenGames(l, parent) && !PlaydenInstallId(name).empty())
     return "Uninstalls this Playden game: its PS5 title goes through the console, and Playden is told to "
            "forget it. Saves stay.";

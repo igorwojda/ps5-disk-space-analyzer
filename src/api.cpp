@@ -1064,7 +1064,8 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "nothing deletable selected");
       return;
     }
-    // Titles are uninstalled first, so their other folders go with them.
+    // Games are uninstalled first, so their other folders go with them; then
+    // updates whose game stays; then plain files.
     std::vector<std::pair<PathTarget, DeletePlan>> planned;
     for (const PathTarget& t : top) {
       DeletePlan plan = PlanDelete(t.path, g.playden);
@@ -1075,9 +1076,9 @@ void ApiHandle(const Request& req, Response& res) {
       plan.system_bytes = SystemBytes(plan);
       planned.push_back({t, plan});
     }
-    std::stable_sort(planned.begin(), planned.end(), [](const auto& a, const auto& b) {
-      return !a.second.uninstall.empty() && b.second.uninstall.empty();
-    });
+    auto rank = [](const DeletePlan& p) { return !p.uninstall.empty() ? 0 : !p.uninstall_update.empty() ? 1 : 2; };
+    std::stable_sort(planned.begin(), planned.end(),
+                     [&](const auto& a, const auto& b) { return rank(a.second) < rank(b.second); });
     std::vector<DeletePlan> plans;
     top.clear();
     // Each title's uninstall counts once, and what it removes anyway (files in
@@ -1093,14 +1094,37 @@ void ApiHandle(const Request& req, Response& res) {
         if (other.second.uninstall == id && RemovedWithTitle(other.first.path) == id) own += other.first.size;
       g.delete_bytes += std::max(own, tp.second.system_bytes);
     }
+    // An update whose game goes too needs no uninstall of its own: the game's
+    // takes it, and what is left is deleted. Each other update counts once.
+    std::vector<std::string> updates;
+    for (auto& tp : planned) {
+      DeletePlan& plan = tp.second;
+      const std::string id = plan.uninstall_update;
+      if (id.empty()) continue;
+      if (std::find(uninstalled.begin(), uninstalled.end(), id) != uninstalled.end()) {
+        plan.uninstall_update.clear();
+        plan.system_removes.clear();
+        plan.system_bytes = 0;
+        continue;
+      }
+      if (std::find(updates.begin(), updates.end(), id) != updates.end()) continue;
+      updates.push_back(id);
+      uint64_t own = 0;
+      for (const auto& other : planned)
+        if (other.second.uninstall_update == id) own += other.first.size;
+      g.delete_bytes += std::max(own, plan.system_bytes);
+    }
     for (const auto& tp : planned) {
       top.push_back(tp.first);
       plans.push_back(tp.second);
       std::string with = RemovedWithTitle(tp.first.path);
-      bool covered = !with.empty() && std::find(uninstalled.begin(), uninstalled.end(), with) != uninstalled.end();
+      bool covered = !tp.second.uninstall_update.empty() ||
+                     (!with.empty() && std::find(uninstalled.begin(), uninstalled.end(), with) != uninstalled.end());
       if (!covered) g.delete_bytes += tp.first.size;
-      Log("delete: %s%s%s", tp.first.path.c_str(), tp.second.uninstall.empty() ? "" : " (uninstall ",
-          tp.second.uninstall.empty() ? "" : (tp.second.uninstall + ")").c_str());
+      std::string how = !tp.second.uninstall.empty()          ? " (uninstall " + tp.second.uninstall + ")"
+                        : !tp.second.uninstall_update.empty() ? " (uninstall update " + tp.second.uninstall_update + ")"
+                                                              : "";
+      Log("delete: %s%s", tp.first.path.c_str(), how.c_str());
     }
     g.deleter = std::make_unique<Deleter>();
     g.deleter->Start(top, plans);
@@ -1126,7 +1150,8 @@ void ApiHandle(const Request& req, Response& res) {
     std::vector<PathTarget> top;
     for (const PathTarget& t : SelectedLocked(req, true)) {
       DeletePlan plan = PlanDelete(t.path, g.playden);
-      if (!plan.refuse.empty() || !plan.uninstall.empty() || !plan.playden_forget.empty()) {
+      if (!plan.refuse.empty() || !plan.uninstall.empty() || !plan.uninstall_update.empty() ||
+          !plan.playden_forget.empty()) {
         Error(res, 400, "Installed games can't be moved: the console (or Playden) would lose track of them");
         return;
       }
