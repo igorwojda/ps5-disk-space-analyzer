@@ -1629,7 +1629,8 @@ function chooseSort() {
 }
 
 // Biggest Files can show one type of file (web/app.js fileKind(), the
-// payload's FileTypeOf()); saves are the files in save folders.
+// payload's FileTypeOf()); saves are the files in save folders, the ones
+// Protect game saves keeps.
 const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves' };
 function chooseFileType() {
   choose('Show', FILE_TYPES, S.btype, async (t) => {

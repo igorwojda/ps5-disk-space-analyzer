@@ -300,20 +300,15 @@ std::string FileTypeOf(const std::string& name) {
   return "";
 }
 
-// The biggest files of one type: "pkg", "disk", "video" or "save" (anything
-// in a save folder, and save images). Any other type: all of them.
+// The biggest files of one type: "pkg", "disk", "video" or "save". Saves are
+// what IsSavePath() says, the same files Protect game saves keeps, so the list
+// agrees with what can be deleted; not files named like save data elsewhere
+// (every PS4 game has a param.sfo). Any other type: all of them.
 std::vector<Node*> BiggestOfType(const std::string& type) {
   if (type == "save") {
     Node* bottles = Console().playden_bottles.empty() ? nullptr : FindNode(g.root, Console().playden_bottles);
     return BiggestFiles(
-        g.root, 500,
-        [](const Node* f, bool in_save) {
-          if (in_save) return true;
-          std::string n;
-          for (char c : f->name) n += (char)std::tolower((unsigned char)c);
-          return n.compare(0, 6, "sdimg_") == 0 ||
-                 (n.size() > 4 && (n.compare(n.size() - 4, 4, ".sfo") == 0 || n.compare(n.size() - 4, 4, ".ucp") == 0));
-        },
+        g.root, 500, [](const Node*, bool in_save) { return in_save; },
         [bottles](const Node* d) { return d == bottles || (d->parent ? IsSaveName(d->name) : IsSavePath(d->name)); });
   }
   if (type == "pkg" || type == "disk" || type == "video")
