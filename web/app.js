@@ -658,10 +658,24 @@ function rowAt(children, at) {
   return i >= 0 ? i : at.index || 0;
 }
 
+// The server holds no scan any more: it was restarted (a new payload sent)
+// while this page kept showing the old one. Scan the drive again and come back
+// to the same folder, as when returning to the app.
+function scanLost(e) {
+  if (e.status !== 404 || e.message !== 'no scan') return false;
+  if (S.storage && !restorePlace) toast('The app restarted: rescanning this drive');
+  refreshScan();
+  return true;
+}
+
 async function openNode(id, focusId, at) {
   const token = ++loadToken;
   let n;
   try { n = await api('/api/node?id=' + id); } catch (e) {
+    // Left the scan meanwhile (Circle pressed again, drive removed): the answer
+    // is about a scan that is gone, so it says nothing.
+    if (token !== loadToken || S.screen !== 'browse') return;
+    if (scanLost(e)) return;
     if (e.status === 404 && S.node && id !== S.rootId) return openNode(S.rootId);
     toast('Could not open folder: ' + e.message);
     return;
@@ -1003,6 +1017,20 @@ document.addEventListener('visibilitychange', () => {
 // Restored from the browser's page cache: no visibilitychange on some browsers.
 window.addEventListener('pageshow', (e) => { if (e.persisted) onReturn(); });
 
+// The server restarted (a new payload sent) while a scan was on screen: it
+// starts with none, so scan the drive again at once and come back to the same
+// folder, rather than waiting for a press to find out.
+let scanWatching = false;
+async function watchScan() {
+  if (scanWatching || restorePlace || (S.screen !== 'browse' && S.screen !== 'review')) return;
+  scanWatching = true;
+  let st;
+  try { st = await api('/api/status'); } catch (e) { st = null; }  // still starting
+  scanWatching = false;
+  if (st && st.phase === 'idle' && (S.screen === 'browse' || S.screen === 'review')) scanLost({ status: 404, message: 'no scan' });
+}
+setInterval(watchScan, STORAGE_POLL_MS);
+
 function cancelScan() {
   scanCancelled = true;
   api('/api/cancel', 'POST').catch(() => {});
@@ -1190,6 +1218,7 @@ async function openGameNode(id, focusId, at) {
   let n;
   try { n = await api('/api/node?id=' + id); } catch (e) {
     if (token !== loadToken) return;
+    if (scanLost(e)) return;
     if (e.status !== 404) toast('Could not open folder: ' + e.message);
     if (S.gpart && id !== S.gpart.id) openGameNode(S.gpart.id); else closePart();
     return;
@@ -1766,6 +1795,7 @@ function openHomeMenu() {
 // Home holds no scan: drop it on the server too, or reopening the app (or
 // coming back to it) would resume it.
 async function forgetScan() {
+  ++loadToken;  // folders still loading belong to the scan being dropped
   try { localStorage.removeItem(PLACE_KEY); } catch (e) { /* no storage */ }
   try { await api('/api/forget', 'POST'); } catch (e) { /* server gone: nothing to resume either */ }
 }
@@ -2071,7 +2101,9 @@ function input(a, src) {
   const now = performance.now();
   if (a === 'back' && src !== 'history') lastBack = now;
   // The same press can arrive as a key event and as a gamepad button.
-  if (a === last.a && src !== last.src && now - last.t < 90) return;
+  // Circle is slower to arrive twice (key, then pad) and a second one would
+  // skip a folder or leave the scan: give it longer.
+  if (a === last.a && src !== last.src && now - last.t < (a === 'back' ? 250 : 90)) return;
   last = { a, src, t: now };
   if (['up', 'down', 'left', 'right', 'pageup', 'pagedown'].includes(a)) { S.cursor = false; S.hover = null; }
 
