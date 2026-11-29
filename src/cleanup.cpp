@@ -132,14 +132,21 @@ int VersionCmp(const std::string& a, const std::string& b) {
 }
 
 // A game's name for matching its PS4 and PS5 versions: letters and digits only,
-// without a trailing "PS4" / "PS5".
+// without a trailing "PS4" / "PS5". "" (matches nothing) when the title has any
+// non-ASCII character or no letter is left: dropping those characters would shrink
+// a Japanese or Korean title to "", its digits or a stray "XI", and unrelated games
+// would match.
 std::string MatchName(const std::string& title) {
   std::string o;
-  for (char c : title)
+  for (char c : title) {
+    if ((unsigned char)c >= 0x80) return "";
     if (std::isalnum((unsigned char)c)) o += (char)std::tolower((unsigned char)c);
+  }
   for (const char* tail : {"ps4", "ps5"})
     if (EndsWith(o, tail) && o.size() > 3) o.resize(o.size() - 3);
-  return o;
+  for (char c : o)
+    if (std::isalpha((unsigned char)c)) return o;
+  return "";
 }
 
 // download0.dat of these must stay: the YouTube app's is the Y2JB jailbreak,
@@ -309,14 +316,18 @@ class Finder {
     for (const GameTotal& gt : games_) {
       if (gt.id.compare(0, 4, "PPSA") != 0 || !TitleListed(gt.id)) continue;
       GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
-      if (!gi.title.empty() && !gi.online && gi.kind == "game") ps5.emplace(MatchName(gi.title), gt.id);
+      if (gi.title.empty() || gi.online || gi.kind != "game") continue;
+      std::string name = MatchName(gi.title);
+      if (!name.empty()) ps5.emplace(name, gt.id);
     }
     for (const GameTotal& gt : games_) {
       if (gt.id.compare(0, 4, "CUSA") != 0) continue;
       GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
       // Only by the game's own name: an online one may be spelled differently.
       if (gi.title.empty() || gi.online || gi.kind != "game") continue;
-      auto it = ps5.find(MatchName(gi.title));
+      std::string name = MatchName(gi.title);
+      if (name.empty()) continue;
+      auto it = ps5.find(name);
       if (it == ps5.end()) continue;
       for (const GamePart& part : gt.parts) {
         if (part.category != "Game") continue;
