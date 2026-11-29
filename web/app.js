@@ -67,7 +67,6 @@ async function api(path, method = 'GET', body) {
 
 const ICON = {
   folder: '<svg viewBox="0 0 40 40"><rect y="5" width="18" height="9" rx="2.5" fill="#3f7fc4"/><rect y="9" width="40" height="27" rx="3.5" fill="#58a6ff"/></svg>',
-  file: '<svg viewBox="0 0 40 40"><path d="M7 2h18l8 8v28H7z" fill="#d5dfec"/><path d="M25 2v8h8z" fill="#97a8bd"/></svg>',
   lock: '<svg viewBox="0 0 30 30"><path d="M9 13V9a6 6 0 0 1 12 0v4" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><rect x="4" y="13" width="22" height="15" rx="3" fill="rgba(255,255,255,.35)"/></svg>',
   box: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/></svg>',
   checked: '<svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#2fbf55"/><path d="M7 15.5l5.5 5.5L23.5 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -78,6 +77,56 @@ const ICON = {
   rescan: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 2.5v8h-8z" fill="currentColor"/></svg>',
   partial: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="#2fbf55" stroke-width="2.5"/><rect x="8" y="13" width="14" height="4" rx="2" fill="#2fbf55"/></svg>',
 };
+
+// File icons by type: the file page in the type's color with a white mark on
+// it. web/report.html has the same icons; keep the two in step.
+const FILE_EXT = {};
+for (const [kind, exts] of Object.entries({
+  pkg: 'pkg ffpkg si crc pbm', disk: 'exfat ffpfs iso img', exe: 'elf self sprx prx lnk', pup: 'pup', save: 'sfo ucp',
+  image: 'dds png jpg jpeg webp gif bmp', video: 'mp4 mkv webm mov avi m4v', audio: 'at9 mp3 wav flac ogg m4a aac',
+  archive: 'zip rar 7z tar gz xz', db: 'db db-wal db-shm sqlite pdb rif idx localstorage localstorage-wal localstorage-shm', text: 'json xml ini plist txt log lst md cfg conf',
+})) for (const e of exts.split(' ')) FILE_EXT[e] = kind;
+
+// `where` is any path that holds the file: its own or its folder's.
+function fileKind(name, where = '') {
+  if (/\/\.(spotlight-v100|fseventsd)(\/|$)/i.test(where)) return 'junk';   // macOS indexes on USB drives
+  let n = String(name).toLowerCase();
+  if (n.startsWith('._') || n === '.ds_store') return 'junk';
+  if (n === 'eboot.bin') return 'exe';
+  if (n.startsWith('sdimg_')) return 'save';
+  if (/^download\d*\.dat$/.test(n)) return 'pkg';   // a game being downloaded
+  n = n.replace(/\.(backup|bak|old|before-hide|\d+)$/, '');   // a copy or rotated log: go by the name before
+  const dot = n.lastIndexOf('.');
+  return (dot > 0 && FILE_EXT[n.slice(dot + 1)]) || 'file';
+}
+
+const FILE_ICON = (() => {
+  const W = '#fff', GREY = '#d5dfec', GREY_FOLD = '#97a8bd', LINE = '#6b7f98', DASH = '#8fa3bb';
+  const bar = (y, w) => `<rect x="12" y="${y}" width="${w}" height="2.6" rx="1.3" fill="${LINE}"/>`;
+  const kinds = {
+    pkg: ['#4f6bed', '#3149c4', (c) => `<path d="M20 16l8 4v10l-8 4-8-4V20z" fill="${W}"/><path d="M12 20l8 4 8-4M20 24v10" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round"/>`],
+    disk: ['#0f9488', '#0a6a62', (c) => `<circle cx="20" cy="25" r="8" fill="${W}"/><circle cx="20" cy="25" r="2.4" fill="${c}"/>`],
+    exe: ['#ea6a0c', '#b34e06', () => `<path d="M12.5 19.5l5.5 5-5.5 5" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 30h7" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`],
+    pup: ['#0891b2', '#066a83', () => `<path d="M20 15.5v11M14.5 21.5l5.5 5.5 5.5-5.5" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 32h14" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`],
+    save: ['#db2777', '#a11a57', (c) => `<path d="M12 17h13l3 3v13H12z" fill="${W}"/><rect x="15" y="17" width="8" height="5" fill="${c}"/><rect x="15" y="26" width="10" height="7" rx="1" fill="${c}"/>`],
+    image: ['#16a34a', '#0f7a36', () => `<circle cx="16" cy="19.5" r="2.6" fill="${W}"/><path d="M11 33l6.5-8 4 4.5 3-3.5L29 33z" fill="${W}"/>`],
+    video: ['#dc2626', '#a51b1b', () => `<path d="M16 17.5l11 7.5-11 7.5z" fill="${W}" stroke="${W}" stroke-width="1.5" stroke-linejoin="round"/>`],
+    audio: ['#9333ea', '#6d22b3', () => `<rect x="18" y="16" width="2.6" height="14.5" fill="${W}"/><path d="M18 16l9 2.5V23l-9-2.5z" fill="${W}"/><circle cx="16" cy="30.5" r="3.6" fill="${W}"/>`],
+    archive: ['#a16207', '#774704', (c) => `<path d="M18 4h2v2h-2zM20 6h2v2h-2zM18 8h2v2h-2zM20 10h2v2h-2zM18 12h2v2h-2zM20 14h2v2h-2z" fill="${W}"/><rect x="16.5" y="17" width="7" height="10" rx="1.6" fill="${W}"/><rect x="18.5" y="22" width="3" height="3" fill="${c}"/>`],
+    db: ['#64748b', '#475569', (c) => `<path d="M12.5 18.5v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-12" fill="${W}"/><ellipse cx="20" cy="18.5" rx="7.5" ry="3" fill="${W}"/><path d="M12.5 18.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3M12.5 24.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" fill="none" stroke="${c}" stroke-width="1.4"/>`],
+    text: [GREY, GREY_FOLD, () => bar(16, 16) + bar(21, 16) + bar(26, 16) + bar(31, 10)],
+    junk: [null, null, () => `<path d="M7 2h18l8 8v28H7z" fill="none" stroke="${DASH}" stroke-width="1.6" stroke-dasharray="3 2.2"/><path d="M25 2v8h8" fill="none" stroke="${DASH}" stroke-width="1.6"/><circle cx="15" cy="30" r="2.3" fill="${DASH}"/><rect x="19" y="29.2" width="9" height="2.6" rx="1.3" fill="${DASH}"/>`],
+    file: [GREY, GREY_FOLD, () => ''],
+  };
+  const out = {};
+  for (const [k, [c, f, mark]] of Object.entries(kinds)) {
+    const page = c ? `<path d="M7 2h18l8 8v28H7z" fill="${c}"/><path d="M25 2v8h8z" fill="${f}"/>` : '';
+    out[k] = `<svg viewBox="0 0 40 40">${page}${mark(c)}</svg>`;
+  }
+  return out;
+})();
+
+const fileIcon = (name, where) => FILE_ICON[fileKind(name, where)];
 
 function driveIcon(kind) {
   if (kind === 'usb') return '<svg viewBox="0 0 90 90"><rect x="27" y="4" width="36" height="24" rx="4" fill="#8d9bb0"/><rect x="18" y="25" width="54" height="61" rx="11" fill="#e6eefa"/></svg>';
@@ -2489,7 +2538,7 @@ function checkbox(item, i) {
 
 function iconHtml(item) {
   if (item.icon) return `<img src="/api/icon?id=${encodeURIComponent(item.gid || item.name)}" alt="">`;
-  return item.dir ? ICON.folder : ICON.file;
+  return item.dir ? ICON.folder : fileIcon(item.name, item.path);
 }
 
 // Kinds of data in a game row, in a grid of two columns of three lines filled
