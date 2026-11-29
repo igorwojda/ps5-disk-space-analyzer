@@ -36,6 +36,24 @@ h2 { margin: 0 0 12px; font-size: 18px; }
 .usage h3 { margin: 18px 0 10px; font-size: 15px; }
 .usage h2 + h3 { margin-top: 0; }
 .usage h3 span { font-weight: 400; color: var(--dim); font-size: 13px; margin-left: 6px; }
+.tmap { margin-top: 16px; }
+.mpath { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: 13px; margin-bottom: 8px; color: var(--dim); }
+.mpath b { color: var(--text); }
+.mpath button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.mbox { position: relative; border-radius: 10px; overflow: hidden; background: var(--track); }
+.mbox .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--card); overflow: hidden; }
+.mbox .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .25); }
+.mbox .tile.dir { cursor: pointer; }
+.mbox .tile:hover { box-shadow: inset 0 0 0 3px #fff; }
+.mbox .tile .tile:hover { box-shadow: inset 0 0 0 2px #fff; }
+.mbox .tk { position: absolute; left: 3px; right: 3px; bottom: 3px; top: 23px; }
+.mbox .tl { display: flex; gap: 6px; align-items: baseline; padding: 2px 6px; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.mbox .d1 .tl { font-size: 11px; padding: 1px 4px; }
+.mbox .tn { flex: 1; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.mbox .ts { flex: none; opacity: .85; }
+.mbox .tl.tall { display: block; padding: 5px 8px; }
+.mbox .tl.tall .tn, .mbox .tl.tall .ts { display: block; }
+.mbox .tl.tall .ts { font-weight: 600; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 28px 0 12px; }
 nav button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 999px; cursor: pointer;
@@ -173,7 +191,54 @@ footer p { margin: 4px 0; }
   const fileIcon = (name, where) => FILE_ICON[fileKind(name, where)];
   const ICON_MANY = '<svg viewBox="0 0 40 40"><path d="M11 6h14l7 7v23H11z" fill="#a9b8cc"/><path d="M6 2h14l7 7v23H6z" fill="#c9d5e5"/></svg>';
   const ICON_DRIVE = '<svg viewBox="0 0 40 40"><rect y="10" width="40" height="20" rx="4" fill="#58a6ff"/><circle cx="32" cy="20" r="2.5" fill="#d5e6fb"/><rect x="5" y="18.5" width="17" height="3" fill="#d5e6fb"/></svg>';
-  const COLORS = ['#3b82f6', '#f97316', '#10b981', '#a855f7', '#ef4444', '#eab308', '#06b6d4', '#ec4899'];
+  // Chart colours and the map's layout, as in web/app.js (hueAt, segHsl,
+  // inkOn, squarify, buildMap): keep the two in step, so a folder has the
+  // same colour here as in the app. A top-level item's hue comes from where it
+  // starts among its siblings; folders are bright, files pale.
+  const hueAt = (at) => (30 + 300 * at) % 360;
+  const segHsl = (h, depth, bright) => (bright ? [h, 92 - depth * 12, 52 + depth * 7] : [h, 30, 82 - depth * 2]);
+  const hslCss = (c) => `hsl(${c[0].toFixed(0)},${c[1]}%,${c[2]}%)`;
+  function inkOn([h, s, l]) {
+    s /= 100; l /= 100;
+    const f = (n) => { const k = (n + h / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const y = 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+    return y > 0.18 ? '#0b1a2e' : '#fff';
+  }
+  function squarify(areas, x, y, w, h) {
+    const out = [];
+    let i = 0;
+    while (i < areas.length && w > 0 && h > 0) {
+      const side = Math.min(w, h);
+      const worst = (sum, lo, hi) => Math.max(side * side * hi / (sum * sum), sum * sum / (side * side * lo));
+      let j = i + 1, sum = areas[i], cur = worst(sum, areas[i], areas[i]);
+      while (j < areas.length) {
+        const next = worst(sum + areas[j], areas[j], areas[i]);
+        if (next > cur) break;
+        sum += areas[j]; cur = next; j++;
+      }
+      const thick = sum / side;
+      let off = 0;
+      for (let k = i; k < j; k++) {
+        const len = areas[k] / thick;
+        out.push(w >= h ? [x, y + off, thick, len] : [x + off, y, len, thick]);
+        off += len;
+      }
+      if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+      i = j;
+    }
+    return out;
+  }
+  // A folder's top-level colours, by entry, as the app draws them.
+  function topColors(dir) {
+    const m = new Map();
+    let at = 0;
+    for (const c of dir[3]) {
+      if (!isGroup(c) && dir[1]) m.set(c, hslCss(segHsl(hueAt(at / dir[1]), 0, isDir(c))));
+      at += c[1];
+    }
+    return m;
+  }
 
   // Each drive's tree root goes by the drive's name, with its path below.
   const drives = D.drives;
@@ -228,12 +293,13 @@ footer p { margin: 4px 0; }
     </div>`;
 
   // Each drive's biggest top-level folders as parts of the whole drive.
-  function usageHtml(d) {
+  function usageHtml(d, i) {
     const st = d.storage, root = d.tree, used = usedOf(d);
-    const shown = root[3].filter((c) => !isGroup(c)).slice(0, multi ? 5 : COLORS.length);
+    const shown = root[3].filter((c) => !isGroup(c)).slice(0, multi ? 5 : 8);
+    const colors = topColors(root);
     const rest = root[1] - shown.reduce((t, c) => t + c[1], 0);
     const whole = Math.max(st.total || 0, root[1]) || 1;
-    const segs = shown.map((c, i) => ({ name: c[0], title: c[5], size: c[1], color: COLORS[i] }));
+    const segs = shown.map((c) => ({ name: c[0], title: c[5], size: c[1], color: colors.get(c) }));
     if (rest > whole * 0.005) segs.push({ name: 'Everything else', size: rest, color: '#8fa3bb' });
     const other = st.total ? Math.max(0, used - root[1]) : 0;  // used, but outside what the scan could read
     if (other > whole * 0.005) segs.push({ name: 'Used outside the scanned folders', size: other, color: '#64748b' });
@@ -243,7 +309,7 @@ footer p { margin: 4px 0; }
       </div><div class="legend">
       ${segs.map((s) => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.title || s.name)} <b>${fmtSize(s.size)}</b></span>`).join('')}
       ${st.total ? `<span><i class="dot" style="background:var(--free)"></i>Free <b>${fmtSize(st.free)}</b></span>` : ''}
-      </div>`;
+      </div><div class="tmap" data-drive="${i}"></div>`;
   }
   h += `<section class="box usage"><h2>Where the space goes</h2>${drives.map(usageHtml).join('')}</section>`;
 
@@ -263,6 +329,71 @@ footer p { margin: 4px 0; }
     </footer>`;
   app.innerHTML = h;
   document.title = 'Disk space report: ' + title;
+
+  // ---------------------------------------------------------------- map
+  // Each drive as boxes sized by space, the biggest folders split into what
+  // they hold. Click a folder to look inside it; the path above goes back.
+  function mapTiles(dir, w, h, depth, hue, chain, out) {
+    if (!dir[1] || w < 4 || h < 4) return '';
+    const scale = w * h / dir[1];
+    const starts = new Map();
+    let a = 0;
+    for (const c of dir[3]) { starts.set(c, a / dir[1]); a += c[1]; }
+    // Only what the app would draw (its rings: under 1/720 of the folder is
+    // left out); the rest stays as the background, as "smaller files" do.
+    const kids = dir[3].filter((c) => !isGroup(c) && c[1] > 0 && c[1] >= dir[1] / 720).slice(0, 150);
+    const list = kids.map((c) => ({ c, size: c[1] }));
+    const rest = dir[1] - list.reduce((t, x) => t + x.size, 0);
+    if (rest > 0) list.push({ c: null, size: rest });
+    list.sort((x, y) => y.size - x.size);
+    const rects = squarify(list.map((x) => x.size * scale), 0, 0, w, h);
+    const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
+    let html = '';
+    list.forEach((x, k) => {
+      const c = x.c, r = rects[k];
+      if (!c || !r || r[2] < 3 || r[3] < 3) return;
+      const hh = depth === 0 ? hueAt(starts.get(c)) : hue;
+      const hsl = segHsl(hh, depth, isDir(c));
+      const [pw, ph] = [r[2], r[3]];
+      const name = titleOf(c) || c[0];
+      const ch = chain.concat([c]);
+      const i = out.length;
+      out.push(ch);
+      const named = pw >= 56 && ph >= 22;
+      const open = depth === 0 && isDir(c) && c[3].some((e) => !isGroup(e)) && named && pw >= 110 && ph >= 90;
+      const tall = !open && ph >= 46 && pw >= 80;
+      const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(name)}</span><span class="ts">${fmtSize(c[1])}</span></div>` : '';
+      const inner = open ? `<div class="tk">${mapTiles(c, pw - 6, ph - 26, depth + 1, hh, ch, out)}</div>` : '';
+      const tip = `${name}${name !== c[0] ? ` (${c[0]})` : ''}: ${fmtSize(c[1])}`;
+      html += `<div class="tile d${depth}${isDir(c) && c[3].length ? ' dir' : ''}" data-k="${i}" title="${esc(tip)}" style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${hslCss(hsl)};color:${inkOn(hsl)}">${label}${inner}</div>`;
+    });
+    return html;
+  }
+  function drawMap(el, chain) {
+    const dir = chain[chain.length - 1];
+    const w = el.clientWidth || 1000, h = Math.max(240, Math.min(460, Math.round(w * 0.42)));
+    const out = [];
+    const tiles = mapTiles(dir, w, h, 0, 0, chain, out);
+    const path = chain.map((n, i) => (i < chain.length - 1
+      ? `<button type="button" data-up="${i}">${esc(n[0])}</button><span>/</span>`
+      : `<b>${esc(i && titleOf(n) ? titleOf(n) : n[0])}</b> <span>${fmtSize(n[1])}</span>`)).join('');
+    el.innerHTML = `<div class="mpath">${path}</div><div class="mbox" style="height:${h}px">${tiles || '<div class="empty">Nothing to draw</div>'}</div>`;
+    el._chain = chain;
+    el._out = out;
+  }
+  const maps = [...document.querySelectorAll('.tmap')];
+  for (const el of maps) {
+    drawMap(el, [drives[Number(el.dataset.drive)].tree]);
+    el.addEventListener('click', (e) => {
+      const up = e.target.closest('[data-up]');
+      if (up) { drawMap(el, el._chain.slice(0, Number(up.dataset.up) + 1)); return; }
+      const t = e.target.closest('[data-k]');
+      const ch = t && el._out[Number(t.dataset.k)];
+      if (ch && isDir(ch[ch.length - 1]) && ch[ch.length - 1][3].length) drawMap(el, ch);
+    });
+  }
+  let mt = 0;
+  window.addEventListener('resize', () => { clearTimeout(mt); mt = setTimeout(() => maps.forEach((el) => drawMap(el, el._chain)), 150); });
 
   function card(big, label) { return `<div class="box card"><b>${big}</b><span>${label}</span></div>`; }
 

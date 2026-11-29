@@ -128,6 +128,10 @@ bool SettingValue(const std::string& key, const std::string& v, std::string& jso
     json = "\"" + v + "\"";
     return v == "size" || v == "size-asc" || v == "name" || v == "name-desc" || v == "date" || v == "date-desc";
   }
+  if (key == "chart") {  // beside the lists: the map (treemap) or the rings, from the menu bar; Settings does not show it
+    json = "\"" + v + "\"";
+    return v == "map" || v == "rings";
+  }
   if (key == "theme") {
     json = "\"" + v + "\"";
     return v == "blue" || v == "black" || v == "contrast";

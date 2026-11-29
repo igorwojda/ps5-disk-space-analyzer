@@ -25,7 +25,7 @@
 // Every screen lists its buttons in the hints bar at the bottom, in one order:
 // Cross, Circle, Square, Triangle, D-pad, left stick.
 // Browse lists have a menu bar above them (Select All, Sort, Show on Biggest
-// Files, Rescan): Up from the first row moves focus into it, Down goes back
+// Files, Chart: the map or the rings, Rescan): Up from the first row moves focus into it, Down goes back
 // to the list.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
 // The Gamepad API is used when the browser offers it; otherwise the PS5
@@ -83,6 +83,8 @@ const ICON = {
   sort: '<svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6h7M14 12h5M14 18h3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   filter: '<svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor"/></svg>',
   rescan: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 2.5v8h-8z" fill="currentColor"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 3h10v11H3zM15 3h6v6h-6zM15 11h6v10h-6zM3 16h10v5H3z" fill="currentColor"/></svg>',
+  rings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 1.5A10.5 10.5 0 0 1 22.5 12h-3A7.5 7.5 0 0 0 12 4.5zM22.5 12A10.5 10.5 0 0 1 4.6 19.4l2.1-2.1A7.5 7.5 0 0 0 19.5 12z" fill="currentColor"/></svg>',
   partial: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="#2fbf55" stroke-width="2.5"/><rect x="8" y="13" width="14" height="4" rx="2" fill="#2fbf55"/></svg>',
 };
 
@@ -211,6 +213,7 @@ async function loadSettings() {
   for (const d of SETTINGS)  // Remote Management: from /api/info
     if (!d.route) settings[d.key] = d.values.includes(savedSettings[d.key]) ? savedSettings[d.key] : d.def;
   if (SORTS[savedSettings.sort]) S.sort = savedSettings.sort;
+  if (savedSettings.chart === 'map' || savedSettings.chart === 'rings') S.chart = savedSettings.chart;
 }
 
 async function saveSetting(key, v) {
@@ -439,6 +442,7 @@ const S = {
   btype: '',          // Biggest Files: the file type shown (FILE_TYPES), '' = all
   bquery: '',         // ... and with btype 'name', what the file names hold
   sort: 'size',       // every list but the review one: SORTS, from the menu bar (settings.json)
+  chart: 'map',       // beside the lists: 'map' (treemap) or 'rings', from the menu bar (settings.json)
   games: 'idle', allGames: [], gameList: [], gfocus: 0, gscroll: 0,  // Games or Apps tab: its list
   gkind: 2, gsaved: {},  // ... which of the two tabs gameList is for, and the other's place
   game: null, pfocus: 0, pscroll: 0,                  // ... and the open game's folders
@@ -1094,6 +1098,8 @@ function menuItems() {
     { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
   ];
   if (S.tab === 1) items.push({ pre: 'Show: ', label: showLabel, icon: () => ICON.filter, run: chooseFileType });
+  items.push({ pre: 'Chart: ', label: () => (S.chart === 'rings' ? 'Rings' : 'Map'), opt: true,
+                icon: () => (S.chart === 'rings' ? ICON.rings : ICON.map), run: toggleChart });
   items.push({ label: () => 'Rescan', opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
   return items;
 }
@@ -1712,6 +1718,14 @@ function choose(title, values, current, onPick, again) {
     focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
     onChoose: (i) => { if (i < keys.length && (keys[i] !== current || keys[i] === again)) onPick(keys[i]); },
   });
+}
+
+// Beside the lists: the map (boxes sized by space) or the rings. Kept in settings.json.
+function toggleChart() {
+  S.chart = S.chart === 'rings' ? 'map' : 'rings';
+  S.hover = null;
+  saveSetting('chart', S.chart).catch(() => { /* this visit only */ });
+  render();
 }
 
 function chooseSort() {
@@ -2641,30 +2655,54 @@ function arcPath(r0, r1, a0, a1) {
   return `M${pt(r1, a0)}A${r1},${r1} 0 ${large} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0},${r0} 0 ${large} 0 ${pt(r0, a0)}Z`;
 }
 
-// flat: plain files (Biggest Files), coloured like folders.
+// Chart colours, shared by the rings and the map (and web/report.html, which
+// keeps the same formulas): a top-level item's hue comes from where it starts
+// among its siblings (`at`: the share of the root before it), so it keeps its
+// colour between the two charts and in the list's bars. Folders are bright and
+// get lighter with depth; files are pale. flat: plain files (Biggest Files),
+// coloured like folders.
+const hueAt = (at) => (30 + 300 * at) % 360;
+const segHsl = (h, depth, bright) => (bright ? [h, 92 - depth * 12, 52 + depth * 7] : [h, 30, 82 - depth * 2]);
+const hslCss = (c) => `hsl(${c[0].toFixed(0)},${c[1]}%,${c[2]}%)`;
+// Dark or white text, whichever reads better on hsl(h, s%, l%).
+function inkOn([h, s, l]) {
+  s /= 100; l /= 100;
+  const f = (n) => { const k = (n + h / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const y = 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
+  return y > 0.18 ? '#0b1a2e' : '#fff';
+}
+
 function buildChart(root, flat) {
-  const key = root.id + ':' + root.size + ':' + S.resultSeq + ':' + root.rings.length;
+  const map = S.chart !== 'rings';
+  const key = [root.id, root.size, S.resultSeq, root.rings.length, map ? 'map' : 'rings', settings.textSize].join(':');
   if (chart.key === key && chart.el) return;
   chart.key = key;
   chart.rootId = root.id;
+  chart.map = map;
   chart.segs = [];
   chart.colors = new Map();
   chart.hl = null;
+  // Top-level colours for the list rows, wherever the chart draws them.
+  let at = 0;
+  for (const c of root.rings) {
+    if (root.size) chart.colors.set(c.id, hslCss(segHsl(hueAt(at / root.size), 0, c.dir || flat)));
+    at += c.size;
+  }
+  if (map) { buildMap(root, flat); return; }
   const lay = (kids, a0, a1, depth, hue, chain, parentSize) => {
     if (!kids || depth >= RING.length || !parentSize) return;
     let a = a0;
     for (const c of kids) {
       const span = (a1 - a0) * c.size / parentSize;
       if (span < 0.008) break;
-      const h = depth === 0 ? (30 + 300 * a / TAU) % 360 : hue;
-      const color = c.dir || flat ? `hsl(${h.toFixed(0)},${92 - depth * 12}%,${52 + depth * 7}%)`
-                          : `hsl(${h.toFixed(0)},30%,${82 - depth * 2}%)`;
+      const h = depth === 0 ? hueAt(a / TAU) : hue;
+      const color = hslCss(segHsl(h, depth, c.dir || flat));
       let r0 = R0;
       for (let i = 0; i < depth; i++) r0 += RING[i];
       const ch = chain.concat(c.id);
       chart.segs.push({ id: c.id, name: c.name, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
                         a0: a, a1: a + span, r0, r1: r0 + RING[depth], color, chain: ch });
-      if (depth === 0) chart.colors.set(c.id, color);
       if (c.kids) lay(c.kids, a, a + span, depth + 1, h, ch, c.size);
       a += span;
     }
@@ -2681,6 +2719,83 @@ function buildChart(root, flat) {
   chart.segs.forEach((s, i) => { s.el = el.childNodes[i]; });
 }
 
+// Squarified treemap (Bruls, Huizing, van Wijk): `areas`, biggest first and
+// adding up to w * h, as [x, y, w, h] each, in rows along the shorter side so
+// the boxes stay close to square.
+function squarify(areas, x, y, w, h) {
+  const out = [];
+  let i = 0;
+  while (i < areas.length && w > 0 && h > 0) {
+    const side = Math.min(w, h);
+    const worst = (sum, lo, hi) => Math.max(side * side * hi / (sum * sum), sum * sum / (side * side * lo));
+    let j = i + 1, sum = areas[i], cur = worst(sum, areas[i], areas[i]);
+    while (j < areas.length) {
+      const next = worst(sum + areas[j], areas[j], areas[i]);
+      if (next > cur) break;
+      sum += areas[j]; cur = next; j++;
+    }
+    const thick = sum / side;
+    let off = 0;
+    for (let k = i; k < j; k++) {
+      const len = areas[k] / thick;
+      out.push(w >= h ? [x, y + off, thick, len] : [x + off, y, len, thick]);
+      off += len;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    i = j;
+  }
+  return out;
+}
+
+// The map: what the folder holds as boxes sized by space, plain divs (cheap
+// for the console's browser), the biggest folders split into what they hold.
+// Boxes are placed in % of their parent, so the map fills whatever height the
+// title above it leaves; MAP_W x MAP_H is its usual size, which shapes them.
+const MAP_W = 780, MAP_H = 590;
+function buildMap(root, flat) {
+  const fs = settings.textSize;
+  const labelH = Math.round(30 * fs);
+  const tiles = (kids, parentSize, w, h, depth, hue, chain) => {
+    if (!kids || !parentSize || w < 4 || h < 4) return '';
+    const scale = w * h / parentSize;
+    // What is too small to list (or to draw) stays as the parent's background.
+    const list = kids.filter((c) => c.size > 0).map((c, i) => ({ c, i })).sort((a, b) => b.c.size - a.c.size);
+    const rest = parentSize - list.reduce((t, x) => t + x.c.size, 0);
+    if (rest > 0) list.push({ c: null, size: rest });
+    list.sort((a, b) => (b.c ? b.c.size : b.size) - (a.c ? a.c.size : a.size));
+    const rects = squarify(list.map((x) => (x.c ? x.c.size : x.size) * scale), 0, 0, w, h);
+    // Hues by place among the siblings, as in the list order.
+    const starts = new Map();
+    if (depth === 0) { let a = 0; for (const c of kids) { starts.set(c, a / parentSize); a += c.size; } }
+    let html = '';
+    list.forEach((x, k) => {
+      const c = x.c, r = rects[k];
+      if (!c || !r || r[2] < 3 || r[3] < 3) return;
+      const hh = depth === 0 ? hueAt(starts.get(c)) : hue;
+      const hsl = segHsl(hh, depth, c.dir || flat);
+      const ch = chain.concat(c.id), i = chart.segs.length;
+      const seg = { id: c.id, name: c.name, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
+                    color: hslCss(hsl), chain: ch };
+      chart.segs.push(seg);
+      const [pw, ph] = [r[2], r[3]];
+      const named = pw >= 64 * fs && ph >= 26 * fs;
+      // A big enough folder shows what it holds under a one-line label.
+      const open = depth === 0 && seg.hasKids && named && pw >= 120 * fs && ph >= 110 * fs;
+      const tall = !open && ph >= 56 * fs && pw >= 90 * fs;
+      const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(c.title || c.name)}</span><span class="ts">${fmtSize(c.size)}</span></div>` : '';
+      const inner = open ? `<div class="tk" style="top:${labelH}px">${tiles(c.kids, c.size, pw - 8, ph - labelH - 4, depth + 1, hh, ch)}</div>` : '';
+      const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
+      html += `<div class="tile d${depth}" data-act="seg" data-i="${i}" style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${seg.color};color:${inkOn(hsl)}">${label}${inner}</div>`;
+    });
+    return html;
+  };
+  const el = document.createElement('div');
+  el.id = 'tmap';
+  el.innerHTML = tiles(root.rings, root.size, MAP_W, MAP_H, 0, 0, []);
+  chart.el = el;
+  el.querySelectorAll('[data-act="seg"]').forEach((t) => { chart.segs[Number(t.dataset.i)].el = t; });
+}
+
 // Light up the focused item's branch, dim the rest.
 function lightChart(chain) {
   const fid = chain && chain.length ? chain[chain.length - 1] : null;
@@ -2689,15 +2804,17 @@ function lightChart(chain) {
     s.el.classList.toggle('dim', !lit);
   }
   if (chart.hl && chart.hl.id !== fid) {
-    chart.hl.el.setAttribute('d', chart.hl.d);
+    if (!chart.map) chart.hl.el.setAttribute('d', chart.hl.d);
     chart.hl.el.classList.remove('hl');
     chart.hl = null;
   }
   const s = fid == null ? null : chart.segs.find((x) => x.id === fid);
   if (s && chart.hl !== s) {
-    s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
     s.el.classList.add('hl');
-    s.el.parentNode.appendChild(s.el);  // draw on top
+    if (!chart.map) {
+      s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
+      s.el.parentNode.appendChild(s.el);  // draw on top
+    }
     chart.hl = s;
   }
 }
@@ -2731,7 +2848,8 @@ function render() {
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse') fitMenuBar();
   if (S.screen === 'browse' && chart.el) {
-    main.insertBefore(chart.el, main.querySelector('.center'));
+    if (chart.map) { const box = main.querySelector('.mapbox'); if (box) box.appendChild(chart.el); }
+    else main.insertBefore(chart.el, main.querySelector('.center'));
     const f = focusedItem();
     let chain = null;
     if (S.hover) chain = S.hover.chain;
@@ -3067,7 +3185,10 @@ function renderBrowse() {
     h += renderGames();
   }
 
-  // Center disc: what is under focus, relative to the chart root.
+  // Center disc: what is under focus, relative to the chart root. The map has
+  // no centre: the title above it names the item, a line below gives its size.
+  const mapMode = S.chart !== 'rings';
+  let info2 = '';
   const croot = S.tab === 0 ? S.node : fileTab() ? S.rootNode : S.gnode || S.game || gamesRoot();
   if (croot && (!isGamesTab() || S.gameList.length) && (S.tab !== 4 || S.clean.length)) {
     const f = focusedItem();
@@ -3079,7 +3200,8 @@ function renderBrowse() {
     let p;
     if (info !== croot && croot.size) p = fmtPct(info.size / croot.size) + of;
     else p = fmtCount(croot.files) + ' files';
-    h += `<div class="abs center" data-act="center"><div class="n ellipsis">${esc(name)}</div>${game}
+    if (mapMode) info2 = `<b>${fmtSize(info.size)}</b> &middot; ${esc(p)}`;
+    else h += `<div class="abs center" data-act="center"><div class="n ellipsis">${esc(name)}</div>${game}
       <div class="s">${fmtSize(info.size)}</div><div class="p">${p}</div></div>`;
   }
 
@@ -3099,10 +3221,12 @@ function renderBrowse() {
     if (gameFolder) ct = { name: it.title, sub: nodeName(it) };
     else if (it) ct = { name: nodeName(it), game: it.title || it.ptitle };
   }
-  if (ct) {
-    h += `<div class="abs ctitle"><div class="ct-n">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>
-      ${ct.game ? `<div class="ct-g ellipsis">${esc(ct.game)}</div>` : ''}</div>`;
-  }
+  const ctHtml = ct ? `<div class="ct-n">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>
+      ${ct.game ? `<div class="ct-g ellipsis">${esc(ct.game)}</div>` : ''}` : '';
+  if (mapMode) {
+    h += `<div class="abs mapcol"><div class="ctitle">${ctHtml}</div><div class="mapbox"></div>
+      <div class="mapinfo">${info2}</div></div>`;
+  } else if (ct) h += `<div class="abs ctitle">${ctHtml}</div>`;
 
   let hints = hint('cross', fileTab() ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
     hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');

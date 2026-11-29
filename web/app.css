@@ -33,6 +33,8 @@
 :root[data-theme="contrast"] .row.focus, :root[data-theme="contrast"] .btn.focus { box-shadow: 0 0 0 4px #fff; }
 :root[data-theme="contrast"] #hints, :root[data-theme="contrast"] #statusbar { border-top: 2px solid #fff; }
 :root[data-theme="contrast"] #chart path.dim { opacity: .22; }
+:root[data-theme="contrast"] #tmap .tile.dim { opacity: .22; }
+:root[data-theme="contrast"] #tmap .tile.dim .tile.dim { opacity: 1; }
 :root[data-theme="contrast"] .center { box-shadow: 0 0 0 4px #fff inset; }
 :root[data-theme="contrast"] .dlg, :root[data-theme="contrast"] #toast { box-shadow: 0 0 0 3px #fff; }
 :root[data-theme="contrast"] .row .rbar, :root[data-theme="contrast"] .bar { background: #444; }
@@ -196,6 +198,34 @@ svg { display: block; }
 .center .g { font-size: calc(18px * var(--fs)); color: var(--center-sub); max-width: 190px; margin-top: 2px; }
 .center .s { font-size: calc(34px * var(--fs)); font-weight: 700; margin: 4px 0; }
 .center .p { font-size: calc(20px * var(--fs)); color: var(--center-sub); }
+
+/* The map (Settings > Chart): the focused item's name, the boxes, then its
+   size, stacked in one column so a long name pushes the boxes down. */
+.mapcol { left: 1080px; width: 780px; top: calc(132px + var(--path-h)); height: calc(806px - var(--path-h));
+          display: flex; flex-direction: column; }
+/* A fixed height (two lines of name, one of game), so the boxes keep still as the focus moves. */
+.mapcol .ctitle { position: static; width: auto; flex: none; margin-bottom: 14px; height: calc(112px * var(--fs));
+                  display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.mapcol .ctitle .ct-n { -webkit-line-clamp: 2; flex: none; }
+.mapbox { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--chart-bg); }
+.mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
+.mapinfo b { color: var(--text); }
+#tmap { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+#tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--chart-bg); overflow: hidden;
+              transition: opacity .12s; }
+#tmap .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .3); }
+#tmap .tile.dim { opacity: .38; }
+#tmap .tile.dim .tile.dim { opacity: 1; }  /* dimmed once, not again inside */
+#tmap .tile.hl { box-shadow: inset 0 0 0 4px #fff; z-index: 1; }
+#tmap .tk { position: absolute; left: 4px; right: 4px; bottom: 4px; }
+#tmap .tl { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; font-size: calc(20px * var(--fs));
+            line-height: 1.2; white-space: nowrap; }
+#tmap .d1 .tl { font-size: calc(16px * var(--fs)); padding: 2px 6px; }
+#tmap .tn { flex: 1; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+#tmap .ts { flex: none; opacity: .85; }
+#tmap .tl.tall { display: block; padding: 6px 10px; }
+#tmap .tl.tall .tn { display: block; }
+#tmap .tl.tall .ts { display: block; font-size: 1.15em; font-weight: 700; }
 
 /* Full name of the focused item above the chart. */
 .ctitle { left: 1080px; width: 780px; top: 116px; text-align: center; }
