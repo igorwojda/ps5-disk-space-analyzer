@@ -192,7 +192,7 @@ svg { display: block; }
    takes the status bar's place too. */
 :root:not([data-screen="home"]) #statusbar { display: none; }
 :root:not([data-screen="home"]) #hints { bottom: 0; height: 106px; }
-.hint { display: flex; align-items: center; gap: 12px; }
+.hint { display: flex; align-items: center; gap: 12px; flex: none; white-space: nowrap; }
 .glyph { width: 38px; height: 38px; flex: none; }
 .glyph.wide { width: auto; height: 32px; padding: 0 10px; border-radius: 9px; background: #dfe7f2;
               color: #0a1626; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; }
@@ -218,10 +218,10 @@ svg { display: block; }
 .home-btn .gear { width: calc(34px * var(--fs)); height: calc(34px * var(--fs)); color: var(--dim); }
 [data-compact="1"] .home-btn .gear { display: none; }
 /* The storage list: internal drives, then external ones, each under a title.
-   It scrolls above the toolbar; the padding keeps the focus ring inside it. */
+   It scrolls above the hints bar; the padding keeps the focus ring inside it. */
 .cards {
   left: 132px; top: calc(74px + 80px * var(--fs)); width: 1656px; padding: 8px;
-  bottom: calc(42px + 16px); overflow-y: auto; scrollbar-width: none;
+  bottom: calc(42px + 64px + 16px); overflow-y: auto; scrollbar-width: none;
 }
 .cards::-webkit-scrollbar { display: none; }
 .cards .grid { display: grid; grid-template-columns: 800px 800px; gap: 24px 40px; }

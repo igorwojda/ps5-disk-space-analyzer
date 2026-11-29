@@ -21,6 +21,8 @@
 //   Square / Space          select             Triangle / Tab     review & clean, paste
 //   L1 R1 / Q E             switch tab         L2 R2 / PgUp PgDn  page
 //   Options / M             menu
+// Every screen lists its buttons in the hints bar at the bottom, in one order:
+// Cross, Circle, Square, Triangle, D-pad, left stick.
 // Browse lists have a menu bar above them (Select All, Rescan): Up from the
 // first row moves focus into it, Down goes back to the list.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
@@ -2497,7 +2499,8 @@ function renderHome() {
       &middot; scan a storage, open a folder</span></div>`;
   }
   h += '</div>';
-  return [h, ''];
+  const verb = S.hfocus >= 0 ? 'Scan' : S.hfocus === -1 ? 'Update' : 'Open';
+  return [h, hint('cross', verb, 'confirm') + hint('dpad', 'Move')];
 }
 
 // The storage list scrolls when it is taller than the screen (many drives, big
@@ -2758,11 +2761,8 @@ function renderBrowse() {
     h += `<div class="abs crumbs ellipsis">${parts.join(' &nbsp;&rsaquo;&nbsp; ')}</div>`;
   }
 
-  let hints = S.tab !== 1
-    ? hint('cross', 'Open', 'confirm') + hint('circle', 'Back', 'back') + hint('square', 'Select', 'mark') +
-      hint('lstick', 'Cursor')
-    : hint('cross', 'Show in folder', 'confirm') + hint('square', 'Select', 'mark') +
-      hint('lstick', 'Cursor');
+  let hints = hint('cross', S.tab === 1 ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
+    hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');
   if (S.clip) {
     const n = S.clip.length;
     const verb = S.clipMode === 'move' ? 'Move' : 'Paste';
@@ -2868,8 +2868,8 @@ function renderReview() {
     `<div class="abs rbtn ${cls}${S.rbtn === b ? ' focus' : ''}" data-act="rbtn" data-i="${b}">${glyph || ''}<span>${label}</span></div>`;
   h += rb(RBTN.cut, 'cutbtn', 'Cut') + rb(RBTN.move, 'movebtn', 'Move to&hellip;') + rb(RBTN.clear, 'clearbtn', 'Clear') +
        rb(RBTN.del, 'delbtn', 'Delete permanently', GLYPH.triangle);
-  return [h, hint('square', 'Unselect', 'mark') + hint('triangle', 'Delete', 'review') + hint('cross', S.rbtn < 0 ? 'Show' : 'Choose', 'confirm') +
-             hint('circle', 'Back', 'back') + hint('dpad', 'Right: Cut, Move, Clear, Delete')];
+  return [h, hint('cross', S.rbtn < 0 ? 'Show' : 'Choose', 'confirm') + hint('circle', 'Back', 'back') +
+             hint('square', 'Unselect', 'mark') + hint('triangle', 'Delete', 'review') + hint('dpad', 'Move')];
 }
 
 function renderDialog() {
