@@ -26,7 +26,7 @@ up space, so you can choose what to remove.
   too, and the game stays.
 - 🛡️ **Game saves are protected:** save folders can't be selected, moved or
   deleted, and deleting a folder keeps any saves inside it. To delete saves,
-  turn on **Delete game saves** in Settings.
+  turn off **Protect game saves** in Settings.
 - 🪟 **Playden support:** games installed with
   [Playden](https://github.com/leolobato/playden-ps5) appear by name in the
   Games tab. Deleting one also removes its PS5 title and tells Playden to drop

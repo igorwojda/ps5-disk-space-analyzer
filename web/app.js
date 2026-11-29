@@ -110,23 +110,26 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // Kept by the payload in /data/disk-space-analyzer/settings.json, shared by every
 // device: deleting the file brings back the defaults. route: Remote Management
 // has its own, which only the PS5 may use.
+// The Settings screen shows them as cards, two per row, in this order. kind:
+// switch (on/off), choice (one button per value) or stepper (- value +).
 const SETTINGS = [
-  { key: 'fullscreen', label: 'Full screen', values: [false, true], def: false, ps5: true,
-    show: (v) => (v ? 'On' : 'Off'),
-    desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
-  { key: 'textSize', label: 'Interface size', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
+  { key: 'textSize', label: 'Interface size', kind: 'stepper', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
     show: (v) => Math.round(v * 100) + '%',
     desc: 'Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.' },
-  { key: 'theme', label: 'Theme', values: ['blue', 'black', 'contrast'], def: 'blue',
+  { key: 'theme', label: 'Theme', kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
     show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v],
     desc: 'Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.' },
-  { key: 'remote', label: 'Remote Management', values: [false, true], def: true, route: '/api/remote', local: true,
-    show: (v) => (v ? 'On' : 'Off'),
-    desc: 'Lets phones and computers on your network open the app at the address shown at the bottom of the screen.' },
-  // Off: save folders can't be selected, and a delete keeps every save folder,
-  // even inside a selected folder (the payload checks too).
-  { key: 'deleteSaves', label: 'Delete game saves', values: [false, true], def: false,
-    show: (v) => (v ? 'Allowed' : 'Never'),
+  { key: 'fullscreen', label: 'Full screen', kind: 'switch', values: [false, true], def: false, ps5: true,
+    desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
+  { key: 'remote', label: 'Remote Management', kind: 'switch', values: [false, true], def: true, route: '/api/remote', local: true,
+    desc: (v) => (v ? 'Phones and computers on your network can open the app at this address:'
+                    : 'Turn on to let phones and computers on your network open the app.'),
+    addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
+  // Shown as Protect game saves, so its switch is the opposite of the stored
+  // deleteSaves (invert). Protected: save folders can't be selected, and a
+  // delete keeps every save folder, even inside a selected folder (the payload
+  // checks too).
+  { key: 'deleteSaves', label: 'Protect game saves', kind: 'switch', invert: true, values: [false, true], def: false,
     desc: (v) => (v ? 'Game save folders can be selected and deleted like any other folder.'
                     : 'Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.') },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
@@ -204,28 +207,36 @@ function stepSetting(i, dir) {
   const d = SETTINGS[i];
   const k = d.values.indexOf(settings[d.key]) + dir;
   if (k < 0 || k >= d.values.length) return;
-  if (d.key === 'deleteSaves' && d.values[k]) { askDeleteSaves(i); return; }
   setSetting(d, d.values[k]);
 }
 
-// Game saves are protected unless this is turned on, after a warning.
-function askDeleteSaves(i) {
-  const back = () => { openSettings(); S.dialog.focus = i; render(); };
+// Cross on a card's control (part): flip a switch, pick a value, or step.
+function activateSetting(i, part) {
+  const d = SETTINGS[i], v = settings[d.key];
+  if (d.kind === 'switch') {
+    if (d.key === 'deleteSaves' && !v) askUnprotectSaves(i);
+    else setSetting(d, !v);
+  } else if (d.kind === 'choice') {
+    if (d.values[part] !== v) setSetting(d, d.values[part]);
+  } else {
+    stepSetting(i, part ? 1 : -1);
+  }
+}
+
+// Game saves are protected unless protection is turned off, after a warning.
+function askUnprotectSaves(i) {
   showDialog({
-    title: 'Allow deleting game saves?',
+    title: 'Turn off game save protection?',
     lines: ['Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.',
             'Uninstalling a game never deletes its saves, whatever this is set to.'],
-    buttons: ['Cancel', 'Allow'], cancel: 0, focus: 0, danger: true,
-    onChoose: async (c) => {
-      if (c === 1) await setSetting(SETTINGS[i], true);
-      back();
-    },
+    buttons: ['Keep protected', 'Turn off'], cancel: 0, focus: 0, danger: true,
+    onChoose: (c) => { if (c === 1) setSetting(SETTINGS[i], true); },
   });
 }
 
 // What can't be selected: protected locations, and saves unless allowed.
 const isLocked = (item) => !!(item.protected || (item.save && !settings.deleteSaves));
-const SAVES_LOCKED = 'Game saves are protected. To delete them, turn on Delete game saves in Settings';
+const SAVES_LOCKED = 'Game saves are protected. To delete them, turn off Protect game saves in Settings';
 
 // Shown at once, taken back if the payload refuses.
 async function setSetting(d, v) {
@@ -295,8 +306,19 @@ function askFullscreen() {
   });
 }
 
+// A screen of its own, opened from home or browse; Circle goes back there.
 function openSettings() {
-  showDialog({ title: 'Settings', settings: true, buttons: ['Close'], cancel: 0, focus: 0 });
+  if (S.screen !== 'settings') S.settingsBack = S.screen;
+  S.screen = 'settings';
+  S.sfocus = 0;
+  S.spart = enterPart(0, 'v');
+  S.sreveal = true;
+  render();
+}
+
+function closeSettings() {
+  S.screen = S.settingsBack || 'home';
+  render();
 }
 
 let appVersion = '';  // from /api/info, once the server answers
@@ -331,6 +353,8 @@ const S = {
   clipFrom: null,     // ... and the storage they were cut on
   clipMode: 'cut',    // 'cut' (Cut, Paste) or 'move' (Move to, Move here)
   dialog: null,
+  sfocus: 0, spart: 0, sreveal: false,  // settings: focused card, its focused control, scroll it into view
+  settingsBack: 'home',                 // ... and the screen Circle returns to
   cursor: false,      // the pointer (left stick / mouse) is in use
   hover: null,        // chart segment under the pointer
   scan: null,         // progress while scanning / deleting
@@ -987,7 +1011,7 @@ async function pollDelete() {
   showDialog({
     title: r.errors || (r.notes || []).length ? 'Cleanup finished with problems' : 'Cleanup complete',
     lines: [`Freed ${fmtSize(r.freed)}.`, `${fmtCount(r.removed)} of ${fmtCount(r.total)} selected items removed.`].concat(
-      r.savesKept ? [`${fmtCount(r.savesKept)} game save ${r.savesKept === 1 ? 'folder was' : 'folders were'} kept: saves are protected (Settings, Delete game saves).`] : []),
+      r.savesKept ? [`${fmtCount(r.savesKept)} game save ${r.savesKept === 1 ? 'folder was' : 'folders were'} kept: saves are protected (Settings, Protect game saves).`] : []),
     // The server's own words first (an uninstall the console refused), then the count.
     warning: (r.notes || []).slice(0, 3).concat(
       r.errors && !(r.notes || []).length ? [`${fmtCount(r.errors)} entries could not be deleted (in use or read-only).`] : []).join(' '),
@@ -1568,28 +1592,53 @@ function tickHold() {
   setTimeout(() => { if (S.dialog === d) closeDialog(d.hold); }, 150);  // show it full first
 }
 
-// Settings dialog focus: 0..SETTINGS.length-1 are rows, SETTINGS.length is Close.
+// Settings screen: cards two per row. Focus is a card and one of its controls
+// (part): a switch has one, a choice one per value, a stepper two (- and +).
+// Left and Right move through the parts, then on to the card beside.
+const SET_COLS = 2;
+const setParts = (d) => (d.kind === 'choice' ? d.values.length : d.kind === 'stepper' ? 2 : 1);
+
+// The part focused on arriving at a card: the near edge when coming from the
+// side, the chosen value (or a stepper's +) when coming from above or below.
+function enterPart(i, from) {
+  const d = SETTINGS[i];
+  if (from === 'left') return 0;
+  if (from === 'right') return setParts(d) - 1;
+  if (d.kind === 'stepper') return 1;
+  return d.kind === 'choice' ? Math.max(0, d.values.indexOf(settings[d.key])) : 0;
+}
+
 function settingsInput(a) {
-  const d = S.dialog;
   const n = SETTINGS.length;
-  if (a === 'up' || a === 'down') {
-    d.focus = Math.max(0, Math.min(n, d.focus + (a === 'down' ? 1 : -1)));
-    render();
-  } else if ((a === 'left' || a === 'right') && d.focus < n) {
-    stepSetting(d.focus, a === 'right' ? 1 : -1);
-  } else if (a === 'confirm' && d.focus < n) {
-    // Cross cycles through the values, wrapping around.
-    const def = SETTINGS[d.focus];
-    const k = def.values.indexOf(settings[def.key]);
-    stepSetting(d.focus, k === def.values.length - 1 ? -k : 1);
-  } else if (a === 'back' || a === 'menu' || a === 'confirm') {
-    closeDialog(null);
+  let i = S.sfocus, p = S.spart;
+  const col = i % SET_COLS, row = Math.floor(i / SET_COLS), rows = Math.ceil(n / SET_COLS);
+  if (a === 'left') {
+    if (p > 0) p--;
+    else if (col > 0) { i--; p = enterPart(i, 'right'); }
+  } else if (a === 'right') {
+    if (p < setParts(SETTINGS[i]) - 1) p++;
+    else if (col < SET_COLS - 1 && i + 1 < n) { i++; p = enterPart(i, 'left'); }
+  } else if (a === 'up' || a === 'pageup') {
+    if (row > 0) { i -= SET_COLS; p = enterPart(i, 'v'); }
+  } else if (a === 'down' || a === 'pagedown') {
+    if (row < rows - 1) { i = Math.min(n - 1, i + SET_COLS); p = enterPart(i, 'v'); }
+  } else if (a === 'confirm') {
+    activateSetting(i, p);
+    return;
+  } else if (a === 'back') {
+    closeSettings();
+    return;
+  } else {
+    return;
   }
+  S.sfocus = i;
+  S.spart = p;
+  S.sreveal = true;
+  render();
 }
 
 function dialogInput(a) {
   const d = S.dialog;
-  if (d.settings) { settingsInput(a); return; }
   const n = d.buttons.length;
   // Up, Down, L2 and R2 scroll the release notes.
   const box = d.notes && d.notes.length ? document.querySelector('#dialog .notes') : null;
@@ -1633,6 +1682,7 @@ function input(a, src) {
     case 'reporting': if (a === 'back') cancelReport(); break;
     case 'browse': browseInput(a); break;
     case 'review': reviewInput(a); break;
+    case 'settings': settingsInput(a); break;
     default: break;
   }
 }
@@ -1901,12 +1951,13 @@ function act(el) {
     case 'hint': input(el.dataset.a, 'click'); break;
     case 'rbtn': S.rbtn = i; reviewAction(i); break;
     case 'mbtn': S.mfocus = i; render(); MENU[i].run(); break;
-    case 'dlg':
-      if (S.dialog && S.dialog.settings) closeDialog(null);
-      else if (S.dialog && i !== S.dialog.hold) closeDialog(i);
+    case 'dlg': if (S.dialog && i !== S.dialog.hold) closeDialog(i); break;
+    // A switch card flips wherever it is clicked; the other cards act on their buttons.
+    case 'scard':
+      if (S.sfocus !== i) { S.sfocus = i; S.spart = enterPart(i, 'v'); render(); }
+      if (SETTINGS[i].kind === 'switch') activateSetting(i, 0);
       break;
-    case 'set': if (S.dialog) { S.dialog.focus = i; settingsInput('confirm'); } break;
-    case 'setv': stepSetting(i, Number(el.dataset.d)); break;
+    case 'spart': S.sfocus = i; S.spart = Number(el.dataset.p); activateSetting(i, S.spart); break;
     default: break;
   }
 }
@@ -1929,9 +1980,10 @@ function hover(el) {
     } else if (S.focus !== i) { S.focus = i; changed = true; }
   }
   if (k === 'rbtn' && S.rbtn !== i) { S.rbtn = i; changed = true; }
-  if (k === 'dlg' && S.dialog && S.dialog.settings) i = SETTINGS.length;
-  if ((k === 'dlg' || k === 'set' || k === 'setv') && S.dialog && S.dialog.focus !== i) {
-    S.dialog.focus = i; stopHold(); changed = true;
+  if (k === 'dlg' && S.dialog && S.dialog.focus !== i) { S.dialog.focus = i; stopHold(); changed = true; }
+  if (k === 'scard' && S.sfocus !== i) { S.sfocus = i; S.spart = enterPart(i, 'v'); changed = true; }
+  if (k === 'spart' && (S.sfocus !== i || S.spart !== Number(el.dataset.p))) {
+    S.sfocus = i; S.spart = Number(el.dataset.p); changed = true;
   }
   if (k === 'seg') {
     const s = chart.segs[i];
@@ -2213,13 +2265,14 @@ function render() {
     case 'offline': [html, hints] = renderOffline(); break;
     case 'browse': [html, hints] = renderBrowse(); break;
     case 'review': [html, hints] = renderReview(); break;
+    case 'settings': [html, hints] = renderSettings(); break;
     default: break;
   }
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
   main.innerHTML = html;
   $('#hints').innerHTML = hints;
-  if (S.screen === 'home') revealHomeFocus(cardsTop);
+  if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse' && chart.el) {
     main.insertBefore(chart.el, main.querySelector('.center'));
     const f = focusedItem();
@@ -2308,8 +2361,9 @@ function revealHomeFocus(top) {
   const box = $('#main .cards');
   if (!box) return;
   box.scrollTop = top;
-  const el = S.hreveal && box.querySelector('.card.focus');
-  S.hreveal = false;
+  const set = S.screen === 'settings';
+  const el = (set ? S.sreveal : S.hreveal) && box.querySelector('.card.focus');
+  if (set) S.sreveal = false; else S.hreveal = false;
   if (!el) return;
   const grid = el.parentNode.classList.contains('grid') ? el.parentNode : null;
   const title = grid && grid.previousElementSibling;
@@ -2676,17 +2730,6 @@ function renderDialog() {
   const box = $('#dialog');
   const d = S.dialog;
   if (!d) { box.innerHTML = ''; return; }
-  if (d.settings) {
-    // Each render builds the box again: keep where it was scrolled to, and the focused row in view.
-    box.innerHTML = settingsHtml(d);
-    const list = box.querySelector('.set-list');
-    list.scrollTop = d.listScroll || 0;
-    const row = list.querySelector('.set-row.focus');
-    if (row) row.scrollIntoView({ block: 'nearest' });
-    d.listScroll = list.scrollTop;
-    list.onscroll = () => { d.listScroll = list.scrollTop; };
-    return;
-  }
   if (d.about) { box.innerHTML = aboutHtml(d); return; }
   const one = d.buttons.length === 1;
   box.innerHTML = `<div class="dlg"><h2>${esc(d.title)}</h2>
@@ -2733,21 +2776,33 @@ function noteHtml(n) {
   return `<div class="note"><h3>v${esc(n.version)}</h3>${h}</div>`;
 }
 
-function settingsHtml(d) {
-  const rows = SETTINGS.map((def, i) => {
-    const k = def.values.indexOf(settings[def.key]);
-    const arrow = (dir, ch, off) =>
-      `<div class="arr${off ? ' off' : ''}" data-act="setv" data-i="${i}" data-d="${dir}">${ch}</div>`;
-    const desc = typeof def.desc === 'function' ? def.desc(settings[def.key]) : def.desc;
-    return `<div class="set-row${d.focus === i ? ' focus' : ''}" data-act="set" data-i="${i}">
-      <div class="lbl">${esc(def.label)}</div>
-      ${arrow(-1, '&lsaquo;', k === 0)}<div class="val">${esc(def.show(settings[def.key]))}</div>${arrow(1, '&rsaquo;', k === def.values.length - 1)}
-      ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
-    </div>`;
+// Settings screen: a card per setting, laid out like the storage cards on home.
+function renderSettings() {
+  const cards = SETTINGS.map((d, i) => {
+    const v = settings[d.key], on = S.sfocus === i, sw = d.invert ? !v : v;
+    const desc = typeof d.desc === 'function' ? d.desc(v) : d.desc;
+    const addr = d.addr && d.addr(v);
+    const text = `<div class="stext"><div class="name">${esc(d.label)}</div><div class="desc">${esc(desc)}</div>${
+      addr ? `<div class="addr">${esc(addr)}</div>` : ''}</div>`;
+    if (d.kind === 'switch') {
+      return `<div class="card set switch${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}
+        <div class="sw-state">${sw ? 'On' : 'Off'}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
+    }
+    const part = (p, label, cls) => `<div class="sbtn${cls}${on && S.spart === p ? ' focus' : ''}"
+      data-act="spart" data-i="${i}" data-p="${p}">${label}</div>`;
+    const k = d.values.indexOf(v);
+    const ctl = d.kind === 'choice'
+      ? d.values.map((x, p) => part(p, esc(d.show(x)), x === v ? ' sel' : '')).join('')
+      : part(0, '&minus;', ' step' + (k <= 0 ? ' off' : '')) + `<div class="sval">${esc(d.show(v))}</div>` +
+        part(1, '+', ' step' + (k >= d.values.length - 1 ? ' off' : ''));
+    return `<div class="card set${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}<div class="sctl">${ctl}</div></div>`;
   }).join('');
-  const close = d.focus === SETTINGS.length;
-  return `<div class="dlg"><h2>Settings</h2><div class="set-list">${rows}</div>
-    <div class="btns one"><div class="btn${close ? ' focus' : ''}" data-act="dlg" data-i="0"><span>Close</span></div></div></div>`;
+  const h = `<div class="abs home-title">Settings</div>
+    <div class="abs home-sub">Changes apply at once and are kept on the console for every device.</div>
+    <div class="abs cards set-cards"><div class="grid">${cards}</div></div>`;
+  const d = SETTINGS[S.sfocus];
+  const verb = !d ? 'Change' : d.kind === 'switch' ? 'Turn on / off' : d.kind === 'choice' ? 'Choose' : S.spart ? 'Bigger' : 'Smaller';
+  return [h, hint('cross', verb, 'confirm') + hint('circle', 'Back', 'back') + hint('dpad', 'Move')];
 }
 
 function aboutHtml(d) {
@@ -2770,19 +2825,24 @@ async function loadInfo() {
   serverInfo = info;
   settings.remote = info.remote !== false;
   renderStatus();
-  if (S.dialog && S.dialog.settings) render();
+  if (S.screen === 'settings') render();
 }
 
 let serverInfo = null;  // last /api/info
 
+// The address other devices on the network open, once /api/info answered.
+function remoteUrl() {
+  const info = serverInfo;
+  if (!info) return '';
+  const host = info.ip || (LOCAL ? '' : location.hostname);
+  return `http://${host || '<PS5 IP>'}:${info.port || location.port}/`;
+}
+
 function renderStatus() {
   const info = serverInfo;
   if (!info) return;
-  const host = info.ip || (LOCAL ? '' : location.hostname);
-  const port = info.port || location.port;
-  const url = host ? `http://${host}:${port}/` : `http://&lt;PS5 IP&gt;:${port}/`;
   // The PS5 tile opens 127.0.0.1; any other device already is "in a browser".
-  const remote = settings.remote ? `<b>${host ? esc(url) : url}</b>` : '<b>Off</b>';
+  const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : '<b>Off</b>';
   $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b></span>` +
     (LOCAL ? `<span>Remote Management: ${remote}</span>` : '');
 }
