@@ -2705,9 +2705,6 @@ function renderHome() {
        '<div class="group-desc">Choose a storage to scan</div>';
   h += S.storages.length ? `<div class="grid">${S.storages.map(card).join('')}</div>`
     : '<div class="group-empty">No storage found</div>';
-  if (S.storages.length && !S.storages.some(isExternal)) {
-    h += '<div class="group-note">No external drive connected. Plug in a USB drive or M.2 SSD to see it here.</div>';
-  }
   h += `<div class="group-title">Other</div><div class="grid">${homeBtns(-2)}</div>`;
   if (S.clip) {
     h += `<div class="group-note"><span class="pill move">${fmtCount(S.clip.length)} ${S.clipMode === 'move' ? 'to move' : 'cut'} &middot; ${fmtSize(clipBytes())}
