@@ -2522,8 +2522,11 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   // D-pad users press Cross wherever the browser's cursor happens to rest:
   // act on the focused item unless the cursor was moved since.
-  if (!S.cursor || !el) { input('confirm', 'click'); return; }
-  act(el);
+  if (!S.cursor) { input('confirm', 'click'); return; }
+  if (el) { act(el); return; }
+  // A pointer click that hit nothing clickable never confirms: on a dialog's
+  // dark shade it cancels, like Circle; anywhere else it does nothing.
+  if (S.dialog && e.target.id === 'dialog') input('back', 'click');
 });
 
 // The PS5 browser turns Cross into a mouse press wherever its pointer rests,
