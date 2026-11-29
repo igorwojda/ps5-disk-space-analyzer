@@ -2272,6 +2272,7 @@ function render() {
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
   main.innerHTML = html;
   $('#hints').innerHTML = hints;
+  document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse' && chart.el) {
     main.insertBefore(chart.el, main.querySelector('.center'));

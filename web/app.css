@@ -186,6 +186,10 @@ svg { display: block; }
   font-size: calc(26px * var(--fs)); color: var(--dim);
 }
 #statusbar b { color: var(--text); font-weight: 700; }
+/* Version and Remote Management show on home only: elsewhere the hints bar
+   takes the status bar's place too. */
+:root:not([data-screen="home"]) #statusbar { display: none; }
+:root:not([data-screen="home"]) #hints { bottom: 0; height: 106px; }
 .hint { display: flex; align-items: center; gap: 12px; }
 .glyph { width: 38px; height: 38px; flex: none; }
 .glyph.wide { width: auto; height: 32px; padding: 0 10px; border-radius: 9px; background: #dfe7f2;
