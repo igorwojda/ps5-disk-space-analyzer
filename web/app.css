@@ -218,9 +218,9 @@ svg { display: block; }
 #tmap .tile.dim .tile.dim { opacity: 1; }  /* dimmed once, not again inside */
 #tmap .tile.hl { box-shadow: inset 0 0 0 4px #fff; z-index: 1; }
 #tmap .tk { position: absolute; left: 4px; right: 4px; bottom: 4px; }
-#tmap .tl { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; font-size: calc(20px * var(--fs));
+#tmap .tl { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; font-size: calc(24px * var(--fs));
             line-height: 1.2; white-space: nowrap; }
-#tmap .d1 .tl { font-size: calc(16px * var(--fs)); padding: 2px 6px; }
+#tmap .d1 .tl { font-size: calc(19px * var(--fs)); padding: 2px 6px; }
 #tmap .tn { flex: 1; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 #tmap .ts { flex: none; opacity: .85; }
 #tmap .tl.tall { display: block; padding: 6px 10px; }

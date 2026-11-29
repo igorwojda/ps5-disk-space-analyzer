@@ -2754,7 +2754,7 @@ function squarify(areas, x, y, w, h) {
 const MAP_W = 780, MAP_H = 590;
 function buildMap(root, flat) {
   const fs = settings.textSize;
-  const labelH = Math.round(30 * fs);
+  const labelH = Math.round(36 * fs);
   const tiles = (kids, parentSize, w, h, depth, hue, chain) => {
     if (!kids || !parentSize || w < 4 || h < 4) return '';
     const scale = w * h / parentSize;
@@ -2778,10 +2778,10 @@ function buildMap(root, flat) {
                     color: hslCss(hsl), chain: ch };
       chart.segs.push(seg);
       const [pw, ph] = [r[2], r[3]];
-      const named = pw >= 64 * fs && ph >= 26 * fs;
+      const named = pw >= 76 * fs && (depth ? ph >= 28 * fs : ph >= 34 * fs);
       // A big enough folder shows what it holds under a one-line label.
-      const open = depth === 0 && seg.hasKids && named && pw >= 120 * fs && ph >= 110 * fs;
-      const tall = !open && ph >= 56 * fs && pw >= 90 * fs;
+      const open = depth === 0 && seg.hasKids && named && pw >= 130 * fs && ph >= 120 * fs;
+      const tall = !open && ph >= 66 * fs && pw >= 100 * fs;
       const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(c.title || c.name)}</span><span class="ts">${fmtSize(c.size)}</span></div>` : '';
       const inner = open ? `<div class="tk" style="top:${labelH}px">${tiles(c.kids, c.size, pw - 8, ph - labelH - 4, depth + 1, hh, ch)}</div>` : '';
       const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
