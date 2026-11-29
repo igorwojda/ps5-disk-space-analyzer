@@ -1688,14 +1688,23 @@ function input(a, src) {
 }
 
 // Home focus: a storage card, -1 for the update card above them, -3 for the
-// buttons in the top right corner or -2 for the toolbar along the bottom
-// (S.hbtn picks the button in that row).
+// buttons in the top right corner or -2 for the cards in the Other section
+// below the storages (S.hbtn picks the button or card in that row).
 const HOME_BTNS = {
   '-3': [['Settings', 'gear', () => openSettings()], ['About', 'info', () => openAbout()]],
   '-2': [['Export Report', 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
 
+// Other section: what each card says under its name.
+const HOME_TOOLS = { 'Export Report': 'An HTML file listing every folder and file, to keep or share' };
+
 function homeBtns(row) {
+  if (row === -2) {
+    return HOME_BTNS[row].map((b, i) =>
+      `<div class="card tool${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">
+        <div class="ico">${ICON[b[1]]}</div><div class="name ellipsis">${b[0]}</div>
+        <div class="path">${esc(HOME_TOOLS[b[0]] || '')}</div></div>`).join('');
+  }
   return HOME_BTNS[row].map((b, i) =>
     `<div class="home-btn${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${b[0]}</span></div>`).join('');
 }
@@ -1712,13 +1721,10 @@ function storageRank(s) {
 }
 
 // The storage cards as they sit on screen: rows of up to two card indices,
-// each group (internal, then external) starting a row of its own.
+// internal drives first (S.storages is sorted that way).
 function homeRows() {
   const rows = [];
-  for (const ext of [false, true]) {
-    const ids = S.storages.map((s, i) => i).filter((i) => isExternal(S.storages[i]) === ext);
-    for (let k = 0; k < ids.length; k += 2) rows.push(ids.slice(k, k + 2));
-  }
+  for (let k = 0; k < S.storages.length; k += 2) rows.push([k, k + 1].filter((i) => i < S.storages.length));
   return rows;
 }
 
@@ -2312,7 +2318,6 @@ function header(title, sub, tabs) {
 
 function renderHome() {
   let h = `<div class="abs home-title">Disk Space Analyzer</div>
-    <div class="abs home-sub">Choose a storage to scan. Find what takes space, select it, clean it up.</div>
     <div class="abs home-actions">${homeBtns(-3)}</div>
     <div class="abs cards">`;
   const upd = updateReady();
@@ -2334,22 +2339,18 @@ function renderHome() {
       <div class="info ellipsis">${fmtSize(s.free)} free of ${fmtSize(s.total)} &middot; ${fmtSize(s.total - s.free)} used</div>
     </div>`;
   };
-  if (S.storages.length) {
-    for (const [title, ext] of [['Internal', false], ['External', true]]) {
-      const group = S.storages.map(card).filter((c, i) => isExternal(S.storages[i]) === ext);
-      if (!group.length && !ext) continue;
-      h += `<div class="group-title">${title}</div>`;
-      h += group.length ? `<div class="grid">${group.join('')}</div>`
-        : '<div class="group-empty">No external drive connected. Plug in a USB drive or M.2 SSD.</div>';
-    }
+  // Two sections alike: the storages (internal drives first), then the app's other actions.
+  h += '<div class="group-title with-desc">Analyze storage</div>' +
+       '<div class="group-desc">Choose a storage to scan</div>';
+  h += S.storages.length ? `<div class="grid">${S.storages.map(card).join('')}</div>`
+    : '<div class="group-empty">No storage found</div>';
+  if (S.storages.length && !S.storages.some(isExternal)) {
+    h += '<div class="group-note">No external drive connected. Plug in a USB drive or M.2 SSD to see it here.</div>';
   }
-  h += '</div>';
-  if (!S.storages.length) h += '<div class="abs empty">No storage found</div>';
-  // The app's own actions sit in a toolbar of their own along the bottom.
-  h += `<div class="abs home-tools">${homeBtns(-2)}`;
+  h += `<div class="group-title">Other</div><div class="grid">${homeBtns(-2)}</div>`;
   if (S.clip) {
-    h += `<div class="hint-right"><div class="pill move">${fmtCount(S.clip.length)} ${S.clipMode === 'move' ? 'to move' : 'cut'} &middot; ${fmtSize(clipBytes())}
-      &middot; scan a storage, open a folder</div></div>`;
+    h += `<div class="group-note"><span class="pill move">${fmtCount(S.clip.length)} ${S.clipMode === 'move' ? 'to move' : 'cut'} &middot; ${fmtSize(clipBytes())}
+      &middot; scan a storage, open a folder</span></div>`;
   }
   h += '</div>';
   return [h, ''];

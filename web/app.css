@@ -206,11 +206,6 @@ svg { display: block; }
 .home-title { left: 140px; top: 60px; font-size: calc(56px * var(--fs)); font-weight: 700; }
 .home-sub { left: 140px; top: calc(60px + 76px * var(--fs)); font-size: calc(28px * var(--fs)); color: var(--dim); }
 .home-actions { right: 140px; top: 66px; display: flex; gap: 20px; }
-.home-tools {
-  left: 0; bottom: 42px; width: 1920px; height: calc(112px * var(--fs)); padding: 0 140px;
-  display: flex; align-items: center; gap: 20px;
-  background: var(--bar-bg); border-top: 2px solid rgba(255, 255, 255, .1);
-}
 .home-btn {
   height: calc(64px * var(--fs)); padding: 0 32px 0 12px; border-radius: 40px;
   display: flex; align-items: center; gap: 12px; background: var(--panel); box-shadow: 0 0 0 2px var(--panel-line);
@@ -223,18 +218,29 @@ svg { display: block; }
 /* The storage list: internal drives, then external ones, each under a title.
    It scrolls above the toolbar; the padding keeps the focus ring inside it. */
 .cards {
-  left: 132px; top: 204px; width: 1656px; padding: 8px;
-  bottom: calc(42px + 112px * var(--fs) + 16px); overflow-y: auto; scrollbar-width: none;
+  left: 132px; top: calc(74px + 80px * var(--fs)); width: 1656px; padding: 8px;
+  bottom: calc(42px + 16px); overflow-y: auto; scrollbar-width: none;
 }
 .cards::-webkit-scrollbar { display: none; }
 .cards .grid { display: grid; grid-template-columns: 800px 800px; gap: 24px 40px; }
 .cards > .card.update { margin-bottom: 24px; }
 .group-title {
   font-size: calc(26px * var(--fs)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--dim); padding: 4px 4px calc(12px * var(--fs));
+  color: var(--text); padding: 4px 4px calc(12px * var(--fs));
 }
-.grid + .group-title, .group-empty + .group-title { margin-top: calc(30px * var(--fs)); }
+.grid + .group-title, .group-empty + .group-title, .group-note + .group-title { margin-top: calc(30px * var(--fs)); }
+/* A section's one-line description, between its title and its cards. */
+.group-title.with-desc { padding-bottom: 2px; }
+.group-desc { font-size: calc(26px * var(--fs)); color: var(--dim); padding: 0 4px calc(30px * var(--fs)); }
 .group-empty { font-size: calc(28px * var(--fs)); color: var(--faint); padding: 0 4px; }
+.group-note { font-size: calc(24px * var(--fs)); color: var(--faint); padding: calc(16px * var(--fs)) 4px 0; }
+.group-note .pill { display: inline-flex; padding: 0 30px; }
+/* Other section: an action, laid out like a storage card. */
+.card.tool { padding-top: calc(40px * var(--fs)); }
+.card.tool .ico { width: 70px; height: 70px; margin-top: -35px; left: 46px; color: var(--dim); }
+.card.tool .ico svg { width: 100%; height: 100%; }
+.card.tool.focus .ico { color: #fff; }
+.card.tool .path { font-size: calc(26px * var(--fs)); line-height: 1.3; }
 .card { position: relative; height: calc(196px * var(--fs)); min-height: 150px; border-radius: 22px; background: var(--panel);
         padding: calc(28px * var(--fs)) 30px 0 160px; box-shadow: 0 0 0 2px var(--panel-line); }
 .card.focus { background: var(--focus-bg); box-shadow: 0 0 0 4px var(--focus-ring); }
