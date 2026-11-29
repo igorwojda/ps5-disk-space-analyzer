@@ -56,9 +56,9 @@ again (or add it to your autoload). The Media tile stays installed.
 **Update** replaces the running copy only: if you autoload the app, put the new
 `.elf` in your autoload folder too, or it starts the old version after a restart.
 
-To use it from your phone or PC, open the **Remote Management** address shown
-at the bottom of the home screen or in Settings, such as `http://192.168.1.20:8833/`. To keep other
-devices out, turn off Remote Management in Settings on the PS5.
+To use it from your phone or PC, turn on **Remote Management** in Settings on
+the PS5 (it is off by default). Then open the address shown at the bottom of the
+home screen or in Settings, such as `http://192.168.1.20:8833/`.
 
 ## Build from source
 

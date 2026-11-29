@@ -97,9 +97,9 @@ std::string g_web_dir;
 std::vector<std::string> g_extra;  // extra folders offered as storages
 unsigned short g_port = 0;
 
-// Remote Management: other devices on the network may use the app. On by
+// Remote Management: other devices on the network may use the app. Off by
 // default; saved as "remote" in settings.json, so it stays as set after a restart.
-std::atomic<bool> g_remote{true};
+std::atomic<bool> g_remote{false};
 
 void SetRemote(bool on) {
   g_remote = on;
@@ -1059,7 +1059,7 @@ void ApiInit(const std::string& web_dir, const std::vector<std::string>& extra, 
   // Older builds marked "off" with an empty file instead.
   if (unlink("/data/disk-space-analyzer/remote-off") == 0) SetSetting("remote", false);
 #endif
-  g_remote = SettingBool("remote", true);
+  g_remote = SettingBool("remote", false);
   SetSavesDeletable(SettingBool("deleteSaves", false));
   Log("game saves %s", SavesDeletable() ? "may be deleted" : "are protected");
   Log("remote management %s", g_remote ? "on" : "off");

@@ -185,7 +185,7 @@ const SETTINGS = [
     desc: 'Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.' },
   { key: 'fullscreen', label: 'Full screen', kind: 'switch', values: [false, true], def: false, ps5: true,
     desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
-  { key: 'remote', label: 'Remote Management', kind: 'switch', values: [false, true], def: true, route: '/api/remote', local: true,
+  { key: 'remote', label: 'Remote Management', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
     desc: (v) => (v ? 'Phones and computers on your network can open the app at this address:'
                     : 'Turn on to let phones and computers on your network open the app.'),
     addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
@@ -3392,7 +3392,7 @@ async function loadInfo() {
   try { info = await api('/api/info'); } catch (e) { return; }
   appVersion = info.version || '';
   serverInfo = info;
-  settings.remote = info.remote !== false;
+  settings.remote = info.remote === true;
   renderStatus();
   if (S.screen === 'settings') render();
 }
