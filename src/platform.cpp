@@ -195,9 +195,27 @@ static bool HasPrefix(const std::string& p, const char* dir) {
   return p.compare(0, n, dir) == 0 && (p.size() == n || p[n] == '/');
 }
 
+bool IsCanonicalPath(const std::string& p) {
+  if (p.empty() || p[0] != '/') return false;
+  if (p == "/") return true;
+  if (p.back() == '/') return false;
+  for (size_t pos = 1; pos <= p.size();) {
+    size_t s = p.find('/', pos);
+    if (s == std::string::npos) s = p.size();
+    size_t len = s - pos;
+    if (len == 0) return false;  // "//"
+    if (p[pos] == '.' && (len == 1 || (len == 2 && p[pos + 1] == '.'))) return false;  // "." or ".."
+    pos = s + 1;
+  }
+  return true;
+}
+
 bool IsProtected(const std::string& p) {
   // Never anything directly under the root, and never the root itself.
   if (p.empty() || p == "/") return true;
+  // The checks below compare path text: /user//system or /user/./system
+  // would pass them, though the file system reads them as /user/system.
+  if (!IsCanonicalPath(p)) return true;
   if (p.find('/', 1) == std::string::npos) return true;
 
   static const char* always[] = {

@@ -503,10 +503,8 @@ class NodeFinder {
 // (from `storages`, ListStorages) other than the system partition, never a
 // volume mounted there.
 bool CutSourceOk(const std::string& path, const std::vector<Storage>& storages, NodeFinder& finder) {
-  if (path.size() < 2 || path[0] != '/' || path.back() == '/') return false;
-  if (path.find("/../") != std::string::npos || path.find("/./") != std::string::npos) return false;
-  if (path.size() >= 3 && (path.compare(path.size() - 3, 3, "/..") == 0 || path.compare(path.size() - 2, 2, "/.") == 0))
-    return false;
+  // Checked by text below, so only one spelling of a path: no //, . or ..
+  if (path == "/" || !IsCanonicalPath(path)) return false;
   if (IsLocked(path)) return false;
   bool listed = false;
   for (const Storage& st : storages)

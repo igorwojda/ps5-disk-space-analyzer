@@ -25,7 +25,12 @@ bool QuerySpace(const std::string& path, uint64_t* total, uint64_t* free);
 // Directories a scan never descends into (pseudo file systems, mirrors).
 std::vector<std::string> SkipList();
 
-// True when a path must not be selected for deletion.
+// True for an absolute path with no empty, "." or ".." part and no trailing
+// slash ("/" alone included): the one spelling path checks can compare.
+bool IsCanonicalPath(const std::string& path);
+
+// True when a path must not be selected for deletion. Any path that is not
+// canonical (IsCanonicalPath) is.
 bool IsProtected(const std::string& path);
 
 // A game's saves: a save data folder (savedata, savedata_prospero, SAVEDATA
