@@ -6,6 +6,18 @@ how to deal with it.
 
 ## Rest mode: the payload survives, its listening socket does not
 
+What this project does about it:
+
+- **Works after rest mode:** on a wake the server opens its port again, the
+  same port, so the Media tile and bookmarks still work (see the fix below).
+- **Stays in full screen:** a wake allows one more automatic full screen
+  switch, because the browser opens in a window again after rest (see "Also
+  reset whatever ran once per start" below, and the full screen section).
+- **Updates reach your autoload:** rest mode keeps the running (updated) copy,
+  but a reboot starts the copy your loader stored. The updater replaces those
+  copies too, so the new version still runs after a reboot (see the self-update
+  section).
+
 ### Symptom
 
 After the console wakes from rest mode, the payload's port stops answering.
