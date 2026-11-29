@@ -132,6 +132,49 @@ While the connection is open, the loader sends back the payload's
 stdout/stderr, so the start-up log (version, port, "stopping older
 instance") shows up in the terminal.
 
+## Process name: at most 19 characters, ending in `.elf`
+
+### Symptom
+
+Payload Manager's Active processes tab does not list the payload. It shows up
+only with "Show all", and its name has lost the `.elf` ending.
+
+### Cause
+
+The kernel keeps only 19 characters of a process name (`ki_comm` is 20 bytes,
+including the final zero). A longer name set with `thr_set_name` is cut off,
+and the `.elf` at its end is the part that goes.
+
+Payload Manager's default view (`is_user_daemon()` in its `src/process_mgr.c`)
+lists a process only if its app ID is 0 and its name ends in `.elf`. A cut-off
+name has no `.elf`, so the process is hidden. Whether the payload came from a
+repository or was uploaded by hand makes no difference.
+
+How to check: `curl http://<ps5-ip>:8084/processes_list` shows each process's
+stored name and `is_daemon`, which must be `true` for the default view.
+
+### Fix
+
+Give the process a name of 19 characters or fewer, `.elf` included. A
+compile-time check (`static_assert(sizeof(NAME) - 1 <= 19, ...)`) keeps it
+from growing past that later.
+
+### Renaming the process
+
+A payload that stops an older running copy of itself at start (found by
+name) needs the old name too after a rename, or the old copy keeps running
+next to the new one:
+
+- Keep a list of the names that published releases used, and stop processes
+  with those names as well. Names that were never released don't need to be
+  on it.
+- Old names longer than 19 characters are stored cut off, so compare
+  prefixes: a stored name of 16 or more characters that the full old name
+  starts with is a match.
+- Going back to a release from before the rename leaves both copies running:
+  the old release doesn't know the new name. If both serve on a port, the
+  second one has to pick another.
+
 ## Publishing: add the payload to the mirror
 
 Request the payload in

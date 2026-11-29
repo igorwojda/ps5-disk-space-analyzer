@@ -24,9 +24,13 @@
 
 #include <cstdint>
 
-#define PROCESS_NAME "disk-space-analyzer.elf"
-// Names of earlier builds, stopped as well when this one starts.
-static const char* const kOldNames[] = {"disk-analyzer.elf", "storage-analyzer.elf"};
+// The kernel keeps 19 characters of a process name. A longer name loses its
+// ".elf" ending, and the payload manager then hides the process from its
+// Active processes list, which shows only names ending in ".elf".
+#define PROCESS_NAME "disk-space-an.elf"
+static_assert(sizeof(PROCESS_NAME) - 1 <= 19, "process name must fit in 19 characters");
+// Name used by releases up to v1.2.1, stopped as well when this one starts.
+static const char* const kOldNames[] = {"disk-space-analyzer.elf"};
 
 // The kernel keeps a short thread name, so a long name comes back cut off.
 static bool SameName(const char* name, const char* tdname) {
