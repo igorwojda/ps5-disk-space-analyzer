@@ -15,7 +15,10 @@ up space, so you can choose what to remove.
 - 🎮 **Check each game's real size:** the game, its updates, add-ons, saves,
   screenshots, clips and downloads, all added up in one place, with the game's
   cover and name.
-- 📁 **Find the biggest files** on the drive in one list.
+- 📁 **Find the biggest files** on the drive in one list, or only packages,
+  disk images, videos or saves.
+- 🕒 **Spot what you stopped playing:** sort by size, name or date, and see
+  when each game was last saved.
 - 🗑️ **Delete games, updates (patches) and add-ons cleanly:** they are
   uninstalled through the system, just like from the home screen, and the
   console's game database (`app.db`) is updated, so no broken tile is left. Games installed with

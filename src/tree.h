@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -18,6 +19,7 @@ struct Node {
   std::vector<Node*> children;   // sorted by size, biggest first
   uint64_t size = 0;             // bytes on disk, including all descendants
   uint64_t files = 0;            // regular files (and links) inside, incl. self
+  int64_t mtime = 0;             // newest modification time inside, incl. self (Unix seconds)
   uint32_t id = 0;               // index in the Index, stable while the node lives
   bool isDir = false;
   bool isMount = false;          // another volume mounted here; not descended
@@ -188,5 +190,9 @@ class Mover {
 // Removes a file or folder tree, staying on its volume. True when it is gone.
 bool RemoveTree(const std::string& path);
 
-// The biggest regular files below `root`.
-std::vector<Node*> BiggestFiles(Node* root, size_t limit);
+// The biggest regular files below `root`. With `keep`, only the files it keeps:
+// `marked` tells whether the file is below a folder `mark` returned true for.
+using FileKeep = std::function<bool(const Node* file, bool marked)>;
+using DirMark = std::function<bool(const Node* dir)>;
+std::vector<Node*> BiggestFiles(Node* root, size_t limit, const FileKeep& keep = {},
+                                const DirMark& mark = {});

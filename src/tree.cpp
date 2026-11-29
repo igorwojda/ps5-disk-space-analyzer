@@ -136,6 +136,7 @@ void* Scanner::ThreadMain(void* p) {
   struct stat st;
   if (lstat(self->root_path_.c_str(), &st) == 0) {
     root->size = DiskBytes(st);
+    root->mtime = (int64_t)st.st_mtime;
     self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
   } else {
     root->error = true;
@@ -179,6 +180,7 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     auto* n = new Node();
     n->name = nm;
     n->parent = dir;
+    n->mtime = (int64_t)st.st_mtime;
     dir->children.push_back(n);
 
     if (S_ISDIR(st.st_mode)) {
@@ -210,6 +212,7 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     if (!n->isDir) bytes_ += n->size;
     dir->size += n->size;
     dir->files += n->files;
+    dir->mtime = std::max(dir->mtime, n->mtime);
   }
   closedir(d);
   std::sort(dir->children.begin(), dir->children.end(), BySizeDesc);
@@ -524,16 +527,16 @@ bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
 
 // ---------------------------------------------------------------- queries
 
-std::vector<Node*> BiggestFiles(Node* root, size_t limit) {
+std::vector<Node*> BiggestFiles(Node* root, size_t limit, const FileKeep& keep, const DirMark& mark) {
   auto cmp = [](const Node* a, const Node* b) { return a->size > b->size; };
   std::priority_queue<Node*, std::vector<Node*>, decltype(cmp)> heap(cmp);
-  std::vector<Node*> stack{root};
+  std::vector<std::pair<Node*, bool>> stack{{root, mark && mark(root)}};
   while (!stack.empty()) {
-    Node* n = stack.back();
+    auto [n, marked] = stack.back();
     stack.pop_back();
     if (n->isDir) {
-      for (Node* c : n->children) stack.push_back(c);
-    } else if (n->size > 0) {
+      for (Node* c : n->children) stack.emplace_back(c, marked || (mark && c->isDir && mark(c)));
+    } else if (n->size > 0 && (!keep || keep(n, marked))) {
       if (heap.size() < limit) heap.push(n);
       else if (n->size > heap.top()->size) {
         heap.pop();

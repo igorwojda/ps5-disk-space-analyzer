@@ -23,8 +23,9 @@
 //   Options / M             menu
 // Every screen lists its buttons in the hints bar at the bottom, in one order:
 // Cross, Circle, Square, Triangle, D-pad, left stick.
-// Browse lists have a menu bar above them (Select All, Rescan): Up from the
-// first row moves focus into it, Down goes back to the list.
+// Browse lists have a menu bar above them (Select All, Sort, Show on Biggest
+// Files, Rescan): Up from the first row moves focus into it, Down goes back
+// to the list.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
 // The Gamepad API is used when the browser offers it; otherwise the PS5
 // browser's own key events and cursor clicks do the job. The PS5 browser
@@ -76,6 +77,8 @@ const ICON = {
   report: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h9l5 5v15H6zm8 1.5V8h4.5zM9 18h2v-5H9zm3.5 0h2v-8h-2zm3.5 0h2v-3h-2z" fill-rule="evenodd"/></svg>',
   info: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 8h2.6v8h-2.6zm1.3-4.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>',
   update: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.5 3h3v8.2l3.1-3.1 2.1 2.1L12 16.9l-6.7-6.7 2.1-2.1 3.1 3.1zM4 18.5h16V21H4z"/></svg>',
+  sort: '<svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6h7M14 12h5M14 18h3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  filter: '<svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor"/></svg>',
   rescan: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 2.5v8h-8z" fill="currentColor"/></svg>',
   partial: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="#2fbf55" stroke-width="2.5"/><rect x="8" y="13" width="14" height="4" rx="2" fill="#2fbf55"/></svg>',
 };
@@ -196,6 +199,7 @@ async function loadSettings() {
   } catch (e) { /* the defaults */ }
   for (const d of SETTINGS)  // Remote Management: from /api/info
     if (!d.route) settings[d.key] = d.values.includes(savedSettings[d.key]) ? savedSettings[d.key] : d.def;
+  if (SORTS[savedSettings.sort]) S.sort = savedSettings.sort;
 }
 
 async function saveSetting(key, v) {
@@ -397,6 +401,8 @@ const S = {
   storage: null, rootId: 0, rootNode: null,
   node: null, tab: 0, focus: 0, scroll: 0,
   biggest: [], bfocus: 0, bscroll: 0,
+  btype: '',          // Biggest Files: the file type shown (FILE_TYPES), '' = all
+  sort: 'size',       // every list but the review one: SORTS, from the menu bar (settings.json)
   games: 'idle', allGames: [], gameList: [], gfocus: 0, gscroll: 0,  // Games or Apps tab: its list
   gkind: 2, gsaved: {},  // ... which of the two tabs gameList is for, and the other's place
   game: null, pfocus: 0, pscroll: 0,                  // ... and the open game's folders
@@ -404,7 +410,7 @@ const S = {
   marked: new Map(),  // path -> item
   rfocus: 0, rscroll: 0,
   rbtn: -1,           // review: focused button (RBTN), -1 = the list
-  mfocus: -1,         // browse: focused menu bar button (MENU), -1 = the list
+  mfocus: -1,         // browse: focused menu bar button (menuItems()), -1 = the list
   clip: null,         // cut items waiting for a destination folder, on any storage
   clipFrom: null,     // ... and the storage they were cut on
   clipMode: 'cut',    // 'cut' (Cut, Paste) or 'move' (Move to, Move here)
@@ -433,6 +439,53 @@ function clampList(focusKey, scrollKey, count, vis = VIS) {
   if (S[focusKey] < S[scrollKey]) S[scrollKey] = S[focusKey];
   if (S[focusKey] >= S[scrollKey] + vis) S[scrollKey] = S[focusKey] - vis + 1;
   S[scrollKey] = Math.max(0, Math.min(S[scrollKey], Math.max(0, count - vis)));
+}
+
+// List order, from the menu bar's Sort: by size, name or date, each either
+// way. Biggest first is how the server sends lists. Oldest first finds what
+// nobody touched for longest, the likeliest to go. A game's date is its newest
+// save, else its newest change. Items with no date go last either way.
+const SORTS = {
+  size: 'Size, biggest first', 'size-asc': 'Size, smallest first',
+  name: 'Name, A to Z', 'name-desc': 'Name, Z to A',
+  date: 'Date, oldest first', 'date-desc': 'Date, newest first',
+};
+// The menu bar button, and what panel titles add ("12 GB · 300 files · Z to A").
+const SORT_SHORT = { size: 'Biggest', 'size-asc': 'Smallest', name: 'A to Z', 'name-desc': 'Z to A', date: 'Oldest', 'date-desc': 'Newest' };
+const SORT_META = { size: '', 'size-asc': 'smallest first', name: 'A to Z', 'name-desc': 'Z to A', date: 'oldest first', 'date-desc': 'newest first' };
+const sortByDate = () => S.sort.startsWith('date');
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const itemDate = (x) => (x.kind === 'game' ? x.played || x.changed : x.mtime) || 0;
+function sortItems(list) {
+  const [key, dir] = S.sort.split('-');
+  // Size counts down unless asked to go up; name and date go up unless asked to go down.
+  const sign = (key === 'size' ? dir === 'asc' : dir !== 'desc') ? 1 : -1;
+  const byName = (a, b) => collator.compare(a.name, b.name);
+  const bySize = (a, b) => b.size - a.size || byName(a, b);
+  if (key === 'name') list.sort((a, b) => sign * byName(a, b) || bySize(a, b));
+  else if (key === 'date') {
+    list.sort((a, b) => {
+      const da = itemDate(a), db = itemDate(b);
+      if (!da !== !db) return da ? -1 : 1;  // undated last
+      return sign * (da - db) || bySize(a, b);
+    });
+  } else list.sort((a, b) => sign * (a.size - b.size) || byName(a, b));
+  return list;
+}
+// Panel titles add the order when it is not by size: "12 GB · 300 files · by name".
+const sortMeta = () => (SORT_META[S.sort] ? ` &middot; ${SORT_META[S.sort]}` : '');
+
+// "3 months ago"; short: "3 mo ago", for the narrow column on the right of a
+// row. Times before 2000 are a file system's placeholder, not a real date.
+function fmtAgo(t, short) {
+  if (!(t > 946684800)) return '';
+  const d = Math.max(0, (Date.now() / 1000 - t) / 86400);
+  const n = (v, unit, s) => `${v} ${short ? s : unit + (v === 1 ? '' : 's')} ago`;
+  if (d < 1) return 'today';
+  if (d < 2) return 'yesterday';
+  if (d < 31) return n(Math.floor(d), 'day', Math.floor(d) === 1 ? 'day' : 'days');
+  if (d < 365) return n(Math.max(1, Math.floor(d / 30.44)), 'month', 'mo');
+  return n(Math.floor(d / 365.25), 'year', 'yr');
 }
 
 function markedList() {
@@ -464,7 +517,7 @@ function focusedItem() {
 
 // Games (2) and Apps (3) are the same view over a different part of the list.
 function isGamesTab(t = S.tab) { return t === 2 || t === 3; }
-function tabList(t) { return S.allGames.filter((g) => (g.akind === 'game') === (t === 2)); }
+function tabList(t) { return sortItems(S.allGames.filter((g) => (g.akind === 'game') === (t === 2))); }
 const tabWord = (games, apps) => (S.gkind === 3 ? apps : games);
 
 // Games and Apps show only when one of their titles has a folder on the scanned
@@ -573,6 +626,7 @@ async function openNode(id, focusId, at) {
     return;
   }
   if (token !== loadToken) return;
+  sortItems(n.children);
   S.node = n;
   S.hover = null;
   S.focus = 0;
@@ -587,7 +641,7 @@ async function openNode(id, focusId, at) {
 }
 
 async function loadBiggest() {
-  try { S.biggest = await api('/api/biggest'); } catch (e) { S.biggest = []; }
+  try { S.biggest = sortItems(await api('/api/biggest' + (S.btype ? '?type=' + S.btype : ''))); } catch (e) { S.biggest = []; }
   S.bfocus = S.bscroll = 0;
   if (!S.rootNode || S.rootNode.id !== S.rootId) {
     try { S.rootNode = await api('/api/node?id=' + S.rootId); } catch (e) { /* chart only */ }
@@ -609,14 +663,17 @@ function gameItem(g) {
   const parts = g.parts.map((p) => ({
     id: p.node != null ? p.node : null, parentId: p.parent != null ? p.parent : -1,
     cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, title, volume: p.volume,
-    size: p.size, files: p.files, dir: true, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
+    size: p.size, files: p.files, mtime: p.mtime, dir: true, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
     uninstall: p.uninstall, removedWith: p.removedWith,
   }));
   // The install folder first, then the rest biggest first (as sent).
   const main = (p) => (MAIN_FILES.includes(p.name) ? 0 : 1);
   parts.sort((a, b) => main(a) - main(b));
+  // When it was last played, as near as the files tell: its newest save.
+  const newest = (list) => list.reduce((t, p) => Math.max(t, p.mtime || 0), 0);
   return { kind: 'game', akind: kind, id: 'g:' + g.id, cid: 'g:' + g.id, gid: g.id, name: title, sub: g.title ? g.id : '', title: g.title,
-           icon: g.icon, size: g.size, files: g.files, dir: true, parts };
+           icon: g.icon, size: g.size, files: g.files, dir: true, parts,
+           played: newest(parts.filter((p) => p.save)), changed: newest(parts) };
 }
 
 let gamesTimer = 0;
@@ -921,25 +978,48 @@ function selectAll() {
   render();
 }
 
-const MENU = [
-  { label: () => (allSelected(selectable()) ? 'Unselect All' : 'Select All'),
-    icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
-  { label: () => 'Rescan', icon: () => ICON.rescan, run: () => refreshScan() },
-];
+// The menu bar's buttons; Show (a file type) only on Biggest Files. When the
+// bar is wider than the panel (big interface sizes), fitMenuBar() first shows
+// the `opt` buttons as icons only, then drops the `pre` of the labels.
+function menuItems() {
+  const items = [
+    { label: () => (allSelected(selectable()) ? 'Unselect All' : 'Select All'), opt: true,
+      icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
+    { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
+  ];
+  if (S.tab === 1) items.push({ pre: 'Show: ', label: () => FILE_TYPES[S.btype], icon: () => ICON.filter, run: chooseFileType });
+  items.push({ label: () => 'Rescan', opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
+  return items;
+}
 
 function menuInput(a) {
+  const items = menuItems();
   if (a === 'left') S.mfocus = Math.max(0, S.mfocus - 1);
-  else if (a === 'right') S.mfocus = Math.min(MENU.length - 1, S.mfocus + 1);
+  else if (a === 'right') S.mfocus = Math.min(items.length - 1, S.mfocus + 1);
   else if (a === 'down' || a === 'back') S.mfocus = -1;
-  else if (a === 'confirm') { MENU[S.mfocus].run(); return; }
+  else if (a === 'confirm') { items[S.mfocus].run(); return; }
   else return;
   render();
 }
 
 function menuBar() {
-  return `<div class="abs menubar">${MENU.map((m, i) =>
-    `<div class="mbtn${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
-      <span class="mico">${m.icon()}</span><span>${esc(m.label())}</span></div>`).join('')}</div>`;
+  const items = menuItems();
+  S.mfocus = Math.min(S.mfocus, items.length - 1);  // Show is gone on another tab
+  return `<div class="abs menubar">${items.map((m, i) =>
+    `<div class="mbtn${m.opt ? ' opt' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
+      <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre)}</span>` : ''}${esc(m.label())}</span></div>`).join('')}</div>`;
+}
+
+// Keep the menu bar inside its panel, as far from its right edge as from its left.
+function fitMenuBar() {
+  const bar = $('.menubar'), panel = $('.panel');
+  if (!bar || !panel) return;
+  const p = panel.getBoundingClientRect();
+  const limit = p.right - (bar.getBoundingClientRect().left - p.left);
+  for (const cls of ['fit1', 'fit2']) {
+    if (bar.getBoundingClientRect().right <= limit) return;
+    bar.classList.add(cls);
+  }
 }
 
 // ================================================================ actions
@@ -1047,6 +1127,7 @@ async function openGameNode(id, focusId, at) {
     return;
   }
   if (token !== loadToken || !S.gpart) return;
+  sortItems(n.children);
   S.gnode = n;
   S.hover = null;
   S.nfocus = 0;
@@ -1516,6 +1597,48 @@ function openMenu() {
   });
 }
 
+// A choice from a list, the current one focused.
+function choose(title, values, current, onPick) {
+  const keys = Object.keys(values);
+  showDialog({
+    title, vertical: true,
+    buttons: keys.map((k) => values[k]).concat('Close'),
+    focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
+    onChoose: (i) => { if (i < keys.length && keys[i] !== current) onPick(keys[i]); },
+  });
+}
+
+function chooseSort() {
+  choose('Sort by', SORTS, S.sort, (v) => {
+    S.sort = v;
+    // Each list keeps its focused item focused.
+    const resort = (list, focus, scroll, vis = VIS) => {
+      const f = list[S[focus]];
+      sortItems(list);
+      if (f) S[focus] = list.indexOf(f);
+      clampList(focus, scroll, list.length, vis);
+    };
+    if (S.node) resort(S.node.children, 'focus', 'scroll');
+    if (S.gnode) resort(S.gnode.children, 'nfocus', 'nscroll');
+    resort(S.biggest, 'bfocus', 'bscroll');
+    resort(S.gameList, 'gfocus', 'gscroll', GVIS);
+    for (const s of Object.values(S.gsaved)) if (s.gnode) sortItems(s.gnode.children);
+    saveSetting('sort', v).catch(() => { /* this visit only */ });
+    render();
+  });
+}
+
+// Biggest Files can show one type of file (web/app.js fileKind(), the
+// payload's FileTypeOf()); saves are the files in save folders.
+const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves' };
+function chooseFileType() {
+  choose('Show', FILE_TYPES, S.btype, async (t) => {
+    S.btype = t;
+    await loadBiggest();
+    render();
+  });
+}
+
 function openHomeMenu() {
   const items = [];
   if (updateReady()) items.push([`Update to v${S.update.latest}`, askUpdate]);
@@ -1679,9 +1802,22 @@ function stopPayload() {
 
 // ================================================================ dialog
 
+// A list to choose from (vertical, more than one choice) whose last button
+// only closes it shows no such button: the hints bar has Circle for it.
 function showDialog(d) {
-  S.dialog = Object.assign({ lines: [], warning: '', buttons: ['OK'], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
+  d = Object.assign({ lines: [], warning: '', buttons: ['OK'], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
+  d.shown = d.vertical && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
+  d.focus = Math.min(d.focus, d.shown - 1);
+  S.dialog = d;
   render();
+}
+
+// The hints bar while a dialog is open: above its shade, with the dialog's buttons.
+function dialogHints(d) {
+  const n = d.about ? 1 : d.shown;
+  const cross = d.focus === d.hold ? 'Hold to confirm' : d.vertical ? 'Choose' : n === 1 ? 'OK' : 'Select';
+  const circle = d.about || d.shown < d.buttons.length ? 'Close' : 'Back';
+  return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', 'Move') : '');
 }
 function closeDialog(choice) {
   const d = S.dialog;
@@ -1776,7 +1912,7 @@ function settingsInput(a) {
 
 function dialogInput(a) {
   const d = S.dialog;
-  const n = d.buttons.length;
+  const n = d.shown;
   // Up, Down, L2 and R2 scroll the release notes.
   const box = d.notes && d.notes.length ? document.querySelector('#dialog .notes') : null;
   if (box && !d.vertical && ['up', 'down', 'pageup', 'pagedown'].includes(a)) {
@@ -2092,7 +2228,7 @@ function act(el) {
     case 'gncrumb': openGameNode(i); break;
     case 'hint': input(el.dataset.a, 'click'); break;
     case 'rbtn': S.rbtn = i; reviewAction(i); break;
-    case 'mbtn': S.mfocus = i; render(); MENU[i].run(); break;
+    case 'mbtn': { const m = menuItems()[i]; S.mfocus = i; render(); if (m) m.run(); break; }
     case 'dlg': if (S.dialog && i !== S.dialog.hold) closeDialog(i); break;
     // A switch card flips wherever it is clicked; the other cards act on their buttons.
     case 'scard':
@@ -2413,9 +2549,11 @@ function render() {
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
   main.innerHTML = html;
-  $('#hints').innerHTML = hints;
+  $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
+  document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
+  if (S.screen === 'browse') fitMenuBar();
   if (S.screen === 'browse' && chart.el) {
     main.insertBefore(chart.el, main.querySelector('.center'));
     const f = focusedItem();
@@ -2621,9 +2759,11 @@ function gameRow(g, i, focused, total) {
   const color = focused ? '#fff' : chart.colors.get(g.cid) || '#6fb1ff';
   const cover = g.icon ? `<img src="/api/icon?id=${encodeURIComponent(g.gid)}" alt="">` : ICON.folder;
   const tid = g.sub ? `<span class="tid">${esc(g.sub)}</span>` : '';
+  const ago = g.played ? 'Saved ' + fmtAgo(g.played) : g.changed ? 'Changed ' + fmtAgo(g.changed) : '';
+  const when = fmtAgo(g.played || g.changed) ? `<div class="when">${esc(ago)}</div>` : '';
   return `<div class="row game-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
     ${checkbox(g, i)}<div class="cov">${cover}</div>
-    <div class="mid"><div class="top"><div class="name ellipsis">${esc(g.name)}${tid}</div>
+    <div class="mid"><div class="top"><div class="name ellipsis">${esc(g.name)}${tid}</div>${when}
         <div class="size${g.size >= 1e9 ? ' big' : ''}">${fmtSize(g.size)}</div></div>
       ${kindGrid(kinds)}
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div>
@@ -2642,19 +2782,20 @@ function row(item, i, focused, style, parentSize) {
     const info = `<div class="info ellipsis">${esc(item.volume)}</div><div class="info ellipsis">${esc(item.path)}</div>`;
     mid = `<div class="name ellipsis">${esc(item.name)}</div>${info}
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
-    sub = item.error ? 'partly unreadable' : fmtPct(frac);
+    sub = item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else if (style === 0) {
     const frac = parentSize ? item.size / parentSize : 0;
     const color = focused ? '#fff' : chart.colors.get(item.id) || (item.dir ? '#6fb1ff' : '#b9cce4');
     // A game folder keeps its name; the game's name goes on a smaller line below.
     mid = `<div class="name ellipsis">${esc(item.name)}</div>
       ${item.title ? `<div class="game ellipsis">${esc(item.title)}</div>` : ''}<div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
-    sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : fmtPct(frac);
+    sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else {
     const folder = style === 1 ? item.folder : item.path.replace(/\/[^/]*$/, '') || '/';
     const where = (item.title ? item.title + ' · ' : '') + shortPath(folder);
     mid = `<div class="name ellipsis">${esc(item.name)}</div><div class="folder ellipsis">${esc(where)}</div>`;
     if (item.dir) sub = fmtCount(item.files) + ' files';
+    else if (style === 1) sub = fmtAgo(item.mtime, true);
   }
   const game = style === 4 ? ' tall' : style === 0 && item.title ? ' game-row' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
@@ -2694,9 +2835,9 @@ function renderBrowse() {
     h += folderPanel(S.node, S.focus, S.scroll);
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">Biggest files</div>
-      <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)} on this storage</div>`;
+      <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)}${S.btype ? ' ' + esc(FILE_TYPES[S.btype].toLowerCase()) : ''} on this storage${sortMeta()}</div>`;
     h += listRows(S.biggest, S.bscroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
-    if (!S.biggest.length) h += '<div class="abs empty">No files</div>';
+    if (!S.biggest.length) h += `<div class="abs empty">${S.btype ? `No ${esc(FILE_TYPES[S.btype].toLowerCase())}` : 'No files'}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
     buildChart({ id: -2, size: total, rings: S.biggest.map((b) => ({ id: b.id, name: b.name, size: b.size })) }, true);
@@ -2797,7 +2938,7 @@ function crumbTitle(parts, tid, meta) {
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, focus, scroll) {
-  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${fmtCount(n.files)} files`);
+  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${fmtCount(n.files)} files${sortMeta()}`);
   h += listRows(n.children, scroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === focus, 0, n.size));
   if (!n.children.length) h += '<div class="abs empty">Empty folder</div>';
   h += scrollbar(scroll, n.children.length);
@@ -2825,7 +2966,7 @@ function renderGames() {
   const all = gamesRoot();
   const counting = S.games === 'counting';
   h = `<div class="abs panel-title">${tabWord('Games', 'Apps')}</div>
-    <div class="abs panel-meta">${counting ? 'Counting&hellip;' : `${fmtCount(S.gameList.length)} ${tabWord('games', 'apps')} &middot; ${fmtSize(all.size)}`}</div>`;
+    <div class="abs panel-meta">${counting ? 'Counting&hellip;' : `${fmtCount(S.gameList.length)} ${tabWord('games', 'apps')} &middot; ${fmtSize(all.size)}${sortMeta()}`}</div>`;
   h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.gfocus, 3, all.size)) + scrollbar(S.gscroll, S.gameList.length, GVIS);
   if (!S.gameList.length) h += `<div class="abs empty">${counting ? 'Counting data on all storages&hellip;' : tabWord('No games found', 'No apps found')}</div>`;
   if (S.gameList.length) {
@@ -2878,19 +3019,25 @@ function renderReview() {
              hint('square', 'Unselect', 'mark') + hint('triangle', 'Delete', 'review') + hint('dpad', 'Move')];
 }
 
+const CHECK = '<svg class="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function renderDialog() {
   const box = $('#dialog');
   const d = S.dialog;
   if (!d) { box.innerHTML = ''; return; }
   if (d.about) { box.innerHTML = aboutHtml(d); return; }
   const one = d.buttons.length === 1;
+  // The current choice of a list has a check.
+  const btn = (b, i) => {
+    const cls = `${i === d.focus ? ' focus' : ''}${i === d.hold && d.danger ? ' danger' : ''}${i === d.current ? ' cur' : ''}`;
+    const ico = i === d.hold ? `<i class="fill"></i><span class="btn-ico">${GLYPH.cross}</span>` : '';
+    return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
+  };
   box.innerHTML = `<div class="dlg"><h2>${esc(d.title)}</h2>
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
     ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
     <div class="btns${d.vertical ? ' v' : ''}${one ? ' one' : ''}">
-      ${d.buttons.map((b, i) => `<div class="btn${i === d.focus ? ' focus' : ''}${i === d.hold && d.danger ? ' danger' : ''}"
-         data-act="dlg" data-i="${i}">${i === d.hold ? `<i class="fill"></i><span class="btn-ico">${GLYPH.cross}</span>` : ''}<span>${glyphText(b)}</span></div>`).join('')}
+      ${d.buttons.slice(0, d.shown).map(btn).join('')}
     </div></div>`;
   // Each render builds the box again: keep where it was scrolled to.
   const notes = box.querySelector('.notes');

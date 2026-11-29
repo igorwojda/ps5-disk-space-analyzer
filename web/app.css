@@ -111,6 +111,8 @@ svg { display: block; }
 .row.game-card .top { display: flex; align-items: baseline; gap: 16px; }
 .row.game-card .name { flex: 1; min-width: 0; line-height: 1.2; font-weight: 700; }
 .row.game-card .size { flex: none; }
+.row.game-card .when { flex: none; font-size: calc(22px * var(--fs)); color: var(--dim); white-space: nowrap; }
+.row.focus .when { color: var(--text); }
 .row .kinds { display: flex; gap: 28px; margin-top: 6px; }
 .row .kcol { flex: 1 1 0; min-width: 0; }
 .row .kind { display: flex; align-items: center; font-size: calc(24px * var(--fs)); line-height: 1.3; color: var(--info); }
@@ -143,6 +145,8 @@ svg { display: block; }
   box-shadow: 0 0 0 2px var(--panel-line); font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--text);
 }
 .mbtn.focus { background: var(--focus-bg); box-shadow: 0 0 0 4px var(--focus-ring); }
+.menubar.fit1 .mbtn.opt { padding: 0 calc(18px * var(--fs)); }
+.menubar.fit1 .mbtn.opt .mlab, .menubar.fit2 .mpre { display: none; }
 .mico { display: flex; color: var(--dim); }
 .mico svg { width: calc(28px * var(--fs)); height: calc(28px * var(--fs)); }
 .mbtn.focus .mico { color: var(--text); }
@@ -201,6 +205,8 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
   display: flex; align-items: center; padding: 0 40px; gap: 44px; font-size: calc(26px * var(--fs));
 }
 #hints:empty { display: none; }
+/* With a dialog open the hints bar shows its buttons, above its shade. */
+:root[data-dialog="1"] #hints { z-index: 1; }
 
 /* ---------------------------------------------------------------- status bar */
 #statusbar {
@@ -355,6 +361,11 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .btns { display: flex; gap: 30px; margin-top: 34px; justify-content: flex-end; }
 .dlg .btns.v { flex-direction: column; gap: 12px; }
 .dlg .btns.v .btn { flex: none; }
+/* A list's current choice: green like a selected row, with a check. */
+.btn.cur { background: rgba(47, 191, 85, .16); box-shadow: 0 0 0 3px #2fbf55 inset; }
+.btn.cur.focus { background: var(--accent); box-shadow: 0 0 0 3px #2fbf55 inset, 0 0 0 4px #fff; }
+.btn .chk { position: absolute; right: 30px; width: calc(40px * var(--fs)); height: calc(40px * var(--fs)); padding: 6px;
+            box-sizing: border-box; border-radius: 50%; background: #2fbf55; color: #fff; }
 .btn {
   position: relative; overflow: hidden; flex: 1; height: 72px; border-radius: 36px; font-size: calc(30px * var(--fs)); font-weight: 700;
   display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset;

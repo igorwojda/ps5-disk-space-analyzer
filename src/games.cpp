@@ -401,6 +401,7 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       part.path = path;
       part.volume = root.volume;
       part.size = DiskBytes(st);
+      part.mtime = (int64_t)st.st_mtime;
       if (dir) Measure(path, dev, &part);
       else part.files = 1;
       found_.emplace_back(id, std::move(part));
@@ -427,6 +428,7 @@ void GameScanner::Measure(const std::string& path, uint64_t dev, GamePart* part)
       continue;
     }
     part->size += DiskBytes(st);
+    part->mtime = std::max(part->mtime, (int64_t)st.st_mtime);
     if (S_ISDIR(st.st_mode)) {
       if ((uint64_t)st.st_dev == dev) Measure(child, dev, part);
     } else {

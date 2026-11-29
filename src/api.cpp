@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -111,6 +113,10 @@ bool SettingValue(const std::string& key, const std::string& v, std::string& jso
     json = b;
     return true;
   }
+  if (key == "sort") {  // list order, from the Options menu; Settings does not show it
+    json = "\"" + v + "\"";
+    return v == "size" || v == "size-asc" || v == "name" || v == "name-desc" || v == "date" || v == "date-desc";
+  }
   if (key == "theme") {
     json = "\"" + v + "\"";
     return v == "blue" || v == "black" || v == "contrast";
@@ -194,7 +200,8 @@ bool ReadOnlyScanLocked() { return g.storage.kind == "system"; }
 // Fields shared by list rows and biggest files.
 void ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
   o << "\"id\":" << n->id << ",\"name\":" << Str(n->name) << ",\"path\":" << Str(path)
-    << ",\"size\":" << n->size << ",\"files\":" << n->files << ",\"dir\":" << Bool(n->isDir)
+    << ",\"size\":" << n->size << ",\"files\":" << n->files << ",\"mtime\":" << n->mtime
+    << ",\"dir\":" << Bool(n->isDir)
     << ",\"mount\":" << Bool(n->isMount) << ",\"error\":" << Bool(n->error)
     << ",\"protected\":" << Bool(ReadOnlyScanLocked() || n->isMount || IsProtected(path));
   // Saves are locked by the deleteSaves setting, which the page knows too.
@@ -264,11 +271,61 @@ std::string NodeJson(Node* n) {
   return o.str();
 }
 
-std::string BiggestJson() {
+Node* FindNode(Node* root, const std::string& path);
+
+// A file's type, as web/app.js fileKind() names it, for the types Biggest
+// Files can show on their own: "pkg", "disk", "video", or "" for the rest.
+std::string FileTypeOf(const std::string& name) {
+  std::string n;
+  for (char c : name) n += (char)std::tolower((unsigned char)c);
+  if (n.compare(0, 8, "download") == 0 && n.size() >= 12 && n.compare(n.size() - 4, 4, ".dat") == 0 &&
+      std::all_of(n.begin() + 8, n.end() - 4, [](char c) { return c >= '0' && c <= '9'; }))
+    return "pkg";  // a game being downloaded
+  // A copy or rotated log: go by the name before.
+  for (const char* tail : {".backup", ".bak", ".old", ".before-hide"}) {
+    size_t len = std::strlen(tail);
+    if (n.size() > len && n.compare(n.size() - len, len, tail) == 0) { n.resize(n.size() - len); break; }
+  }
+  size_t dot = n.rfind('.');
+  if (dot != std::string::npos && dot + 1 < n.size() &&
+      std::all_of(n.begin() + dot + 1, n.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+    n.resize(dot);
+    dot = n.rfind('.');
+  }
+  if (dot == std::string::npos || dot == 0) return "";
+  std::string ext = " " + n.substr(dot + 1) + " ";
+  if (std::string(" pkg ffpkg si crc pbm ").find(ext) != std::string::npos) return "pkg";
+  if (std::string(" exfat ffpfs iso img ").find(ext) != std::string::npos) return "disk";
+  if (std::string(" mp4 mkv webm mov avi m4v ").find(ext) != std::string::npos) return "video";
+  return "";
+}
+
+// The biggest files of one type: "pkg", "disk", "video" or "save" (anything
+// in a save folder, and save images). Any other type: all of them.
+std::vector<Node*> BiggestOfType(const std::string& type) {
+  if (type == "save") {
+    Node* bottles = Console().playden_bottles.empty() ? nullptr : FindNode(g.root, Console().playden_bottles);
+    return BiggestFiles(
+        g.root, 500,
+        [](const Node* f, bool in_save) {
+          if (in_save) return true;
+          std::string n;
+          for (char c : f->name) n += (char)std::tolower((unsigned char)c);
+          return n.compare(0, 6, "sdimg_") == 0 ||
+                 (n.size() > 4 && (n.compare(n.size() - 4, 4, ".sfo") == 0 || n.compare(n.size() - 4, 4, ".ucp") == 0));
+        },
+        [bottles](const Node* d) { return d == bottles || (d->parent ? IsSaveName(d->name) : IsSavePath(d->name)); });
+  }
+  if (type == "pkg" || type == "disk" || type == "video")
+    return BiggestFiles(g.root, 500, [&type](const Node* f, bool) { return FileTypeOf(f->name) == type; });
+  return g.biggest;
+}
+
+std::string BiggestJson(const std::vector<Node*>& biggest) {
   std::ostringstream o;
   o << "[";
-  for (size_t i = 0; i < g.biggest.size(); i++) {
-    Node* n = g.biggest[i];
+  for (size_t i = 0; i < biggest.size(); i++) {
+    Node* n = biggest[i];
     std::string parent = n->parent ? n->parent->path() : "";
     o << (i ? "," : "") << "{";
     ItemFields(o, n, JoinPath(parent, n->name));
@@ -501,6 +558,7 @@ std::string GamesJson() {
       Node* n = FindNode(g.root, part.path);
       o << (k ? "," : "") << "{\"cat\":" << Str(part.category) << ",\"path\":" << Str(part.path)
         << ",\"volume\":" << Str(part.volume) << ",\"size\":" << part.size << ",\"files\":" << part.files
+        << ",\"mtime\":" << part.mtime
         << ",\"error\":" << Bool(part.error) << ",\"protected\":" << Bool(IsProtected(part.path));
       if (IsSavePath(part.path)) o << ",\"save\":true";
       // In the scanned tree: the Folders tab can show it.
@@ -1097,7 +1155,8 @@ void ApiHandle(const Request& req, Response& res) {
     }
     Json(res, 200, NodeJson(n));
   } else if (p == "/api/biggest") {
-    Json(res, 200, g.root ? BiggestJson() : "[]");
+    auto it = req.query.find("type");
+    Json(res, 200, g.root ? BiggestJson(BiggestOfType(it == req.query.end() ? "" : it->second)) : "[]");
   } else if (p == "/api/games") {
     Json(res, 200, GamesJson());
   } else if (p == "/api/delete" && req.method == "POST") {

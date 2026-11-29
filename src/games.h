@@ -45,6 +45,7 @@ struct GamePart {
   std::string volume;    // storage name, "Internal storage"
   uint64_t size = 0;
   uint64_t files = 0;
+  int64_t mtime = 0;     // newest modification time inside (Unix seconds)
   bool error = false;    // could not be read completely
 };
 
