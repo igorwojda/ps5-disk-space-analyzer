@@ -44,7 +44,8 @@ enum class Phase { Idle, Scanning, Ready, Deleting, Moving };
 struct State {
   std::mutex mu;
   Phase phase = Phase::Idle;
-  Storage storage;
+  Storage storage;       // the drive g.root holds
+  Storage scan_storage;  // the drive being scanned: becomes storage only when the scan finishes
   std::unique_ptr<Scanner> scanner;
   Node* root = nullptr;
   Index index;
@@ -749,6 +750,7 @@ void FinishScanLocked() {
   }
   delete g.root;
   g.index.Clear();
+  g.storage = g.scan_storage;
   g.root = r;
   g.index.Add(r);
   g.scan_seq++;
@@ -1194,7 +1196,8 @@ void ApiHandle(const Request& req, Response& res) {
   if (p == "/api/status") {
     std::ostringstream o;
     o << "{\"phase\":\"" << PhaseName(g.phase) << "\"";
-    if (g.root || g.phase == Phase::Scanning) o << ",\"storage\":" << StorageJson(g.storage);
+    if (g.phase == Phase::Scanning) o << ",\"storage\":" << StorageJson(g.scan_storage);
+    else if (g.root) o << ",\"storage\":" << StorageJson(g.storage);
     if (g.root) o << ",\"root\":" << g.root->id << ",\"rootSize\":" << g.root->size << ",\"scan\":" << g.scan_seq;
     if (g.scanner)
       o << ",\"items\":" << g.scanner->Items() << ",\"bytes\":" << g.scanner->Bytes()
@@ -1232,7 +1235,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "not a storage");
       return;
     }
-    g.storage = s;
+    g.scan_storage = s;
     ClearGameCache();
     g.scanner = std::make_unique<Scanner>();
     g.scanner->Start(s.path, SkipList());
