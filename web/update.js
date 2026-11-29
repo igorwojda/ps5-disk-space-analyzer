@@ -42,6 +42,33 @@ async function loadUpdate() {
   }
 }
 
+// About's Check for updates: always asks Payload Manager for a fresh catalog,
+// then tells what it found.
+async function checkUpdateManually() {
+  const wait = { title: 'Checking for updates…', lines: ['Asking Payload Manager for the latest version.'], buttons: ['Close'] };
+  showDialog(wait);
+  const d = S.dialog;
+  let u, path = '/api/update?check=manual';
+  try {
+    for (let i = 0; i < 80; i++) {
+      u = await api(path);
+      path = '/api/update';
+      if (!u.checking && u.state !== 'checking') break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  } catch (e) {
+    u = { state: 'error', error: e.message };
+  }
+  if (u.state !== 'error' && u.state !== 'checking') S.update = u;
+  if (S.screen === 'home') render();
+  if (S.dialog !== d) return;  // closed while checking
+  if (u.unmanaged) askInstallFromCatalog();
+  else if (updateReady()) askUpdate();
+  else if (u.state === 'none' && !u.reachable) showDialog({ title: 'Could not check for updates', lines: ['Payload Manager did not answer. Is it running?'] });
+  else if (u.state === 'none') showDialog({ title: 'No update', lines: [`v${u.current} is the latest version.`] });
+  else showDialog({ title: 'Could not check for updates', lines: [u.error || 'Try again in a moment.'] });
+}
+
 // Check again each time the app is brought back (PS button, then the app).
 let updateAsked = 0;
 function checkUpdateNow() {

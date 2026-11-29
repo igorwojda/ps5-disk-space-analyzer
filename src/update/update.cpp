@@ -19,6 +19,7 @@ const time_t kRetrySec = 5 * 60;     // after one that failed
 const time_t kMinGapSec = 60;
 // Payload Manager asks not to refresh its catalog on every start: asked
 // checks get a fresh one at most this often (it rate-limits to 2 minutes).
+// Check for updates in About always asks for one.
 const time_t kRefreshGapSec = 10 * 60;
 
 struct State {
@@ -29,6 +30,7 @@ struct State {
   std::string state = "idle";
   bool checking = false;
   bool unmanaged = false;  // see UpdateStatus
+  bool reachable = false;  // see UpdateStatus
   bool refresh = false;  // the running check asks Payload Manager for a fresh catalog
   time_t checked = 0, refreshed = 0;
   std::string slot;  // Payload Manager's copy to update
@@ -87,6 +89,7 @@ void* CheckThread(void*) {
   g.checking = false;
   g.checked = std::time(nullptr);
   g.unmanaged = answered && !managed;
+  g.reachable = answered;
   if (!ok) {
     Log("update check failed: Payload Manager could not read its catalog");
     // A failed check does not hide an update already found, and an install
@@ -158,17 +161,19 @@ void* InstallThread(void*) {
 
 }  // namespace
 
-UpdateStatus GetUpdateStatus(bool check) {
+UpdateStatus GetUpdateStatus(UpdateCheck check) {
   std::lock_guard<std::mutex> lock(g.mu);
   time_t now = std::time(nullptr);
   time_t age = now - g.checked;
   bool idle = g.state == "idle" || g.state == "none" || g.state == "available" ||
               g.state == "error" || g.state == "failed";
-  bool due = g.state == "idle" || (check && age >= kMinGapSec) ||
+  bool manual = check == UpdateCheck::kManual;
+  bool asked = manual || check == UpdateCheck::kAsked;
+  bool due = manual || g.state == "idle" || (asked && age >= kMinGapSec) ||
              ((g.state == "none" || g.state == "available") && age >= kRecheckSec) ||
              (g.state == "error" && age >= kRetrySec);
   if (idle && due && !g.checking) {
-    g.refresh = check && now - g.refreshed >= kRefreshGapSec;
+    g.refresh = manual || (asked && now - g.refreshed >= kRefreshGapSec);
     if (g.refresh) g.refreshed = now;
     g.checking = Spawn(CheckThread);
   }
@@ -176,6 +181,7 @@ UpdateStatus GetUpdateStatus(bool check) {
   s.state = g.state == "idle" ? "checking" : g.state;
   s.checking = g.checking;
   s.unmanaged = g.unmanaged;
+  s.reachable = g.reachable;
   s.current = APP_VERSION;
   s.latest = g.latest;
   s.error = g.error;

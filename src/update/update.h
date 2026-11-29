@@ -30,6 +30,8 @@ struct UpdateStatus {
   // (sent to the ELF loader, uploaded, or from a removed source): no updates
   // until it is installed from the catalog. False when it could not be asked.
   bool unmanaged = false;
+  // The last check reached Payload Manager. False before the first one ends.
+  bool reachable = false;
   std::string current;    // APP_VERSION
   std::string latest;     // newest version, without the leading "v"
   std::string error;
@@ -38,10 +40,15 @@ struct UpdateStatus {
   std::vector<ReleaseNote> notes;
 };
 
-// Starts a check when none ran recently, or with `check` when the last one
-// is over a minute old (the app was opened or brought back). Never blocks on
-// the network.
-UpdateStatus GetUpdateStatus(bool check = false);
+// When a status request starts a new check.
+enum class UpdateCheck {
+  kAuto,    // only when none ran recently
+  kAsked,   // also when the last one is over a minute old (the app was opened or brought back)
+  kManual,  // always, with a fresh catalog (Check for updates in About)
+};
+
+// Starts a check as `check` says. Never blocks on the network.
+UpdateStatus GetUpdateStatus(UpdateCheck check = UpdateCheck::kAuto);
 
 // Starts installing the newer version. False (with `err`) when there is none
 // or an install is already running.

@@ -426,7 +426,10 @@ const ABOUT = [
 ];
 
 function openAbout() {
-  showDialog({ title: 'Disk Space Analyzer', about: true, buttons: ['Close'] });
+  showDialog({
+    title: 'Disk Space Analyzer', about: true, buttons: ['Check for updates', 'Close'], cancel: 1, focus: 1,
+    onChoose: (i) => { if (i === 0) checkUpdateManually(); },
+  });
 }
 
 // ================================================================ state
@@ -1863,7 +1866,7 @@ function showDialog(d) {
 
 // The hints bar while a dialog is open: above its shade, with the dialog's buttons.
 function dialogHints(d) {
-  const n = d.about ? 1 : d.shown;
+  const n = d.shown;
   const cross = d.focus < 0 ? 'Type' : d.focus === d.hold ? 'Hold to confirm' : d.vertical ? 'Choose' : n === 1 ? 'OK' : 'Select';
   const circle = d.about || d.shown < d.buttons.length ? 'Close' : 'Back';
   return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', 'Move') : '');
@@ -3417,10 +3420,12 @@ function aboutHtml(d) {
   const ver = appVersion ? `<span class="ver">v${esc(appVersion)}</span>` : '';
   const rows = ABOUT.map(([k, v, href]) => `<div class="k">${esc(k)}</div><div class="v">${
     href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v)}</div>`).join('');
+  const btns = d.buttons.map((b, i) =>
+    `<div class="btn${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(b)}</span></div>`).join('');
   return `<div class="dlg about"><h2>${esc(d.title)}${ver}</h2>
     <p class="tagline">See what fills your PS5 storage and free up space safely.</p>
     <div class="about-grid">${rows}</div>
-    <div class="btns one"><div class="btn${d.focus === 0 ? ' focus' : ''}" data-act="dlg" data-i="0"><span>Close</span></div></div></div>`;
+    <div class="btns">${btns}</div></div>`;
 }
 
 // ================================================================ status bar

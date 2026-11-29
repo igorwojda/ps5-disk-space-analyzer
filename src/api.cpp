@@ -1174,10 +1174,15 @@ void ApiHandle(const Request& req, Response& res) {
   }
 
   if (p == "/api/update") {
+    // check=1: the app was opened or brought back; check=manual: Check for updates.
     auto c = req.query.find("check");
-    UpdateStatus u = GetUpdateStatus(c != req.query.end() && c->second == "1");
+    std::string how = c != req.query.end() ? c->second : "";
+    UpdateStatus u = GetUpdateStatus(how == "manual" ? UpdateCheck::kManual
+                                     : how == "1"    ? UpdateCheck::kAsked
+                                                     : UpdateCheck::kAuto);
     Json(res, 200, "{\"state\":" + Str(u.state) + ",\"checking\":" + (u.checking ? "true" : "false") +
-                       ",\"unmanaged\":" + (u.unmanaged ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
+                       ",\"unmanaged\":" + (u.unmanaged ? "true" : "false") +
+                       ",\"reachable\":" + (u.reachable ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
                        Str(u.latest) + ",\"error\":" + Str(u.error) + ",\"notes\":" + NotesJson(u.notes) + "}");
     return;
   }
