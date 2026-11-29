@@ -22,6 +22,11 @@ struct ReportDrive {
 // so its tree can be freed before the next one is scanned.
 std::string ReportDriveJson(const ReportDrive& d);
 
+// Asks the name of every game a file or folder in the tree is named by or
+// after, so names not known yet are looked up online before the report is
+// written (AppGameNames().Pending() says when they are in).
+void AskReportNames(Node* root);
+
 // The report page: `tmpl` (web/report.html) with the drives and the games
 // that have folders on them (`scope`: the drives, in the same order).
 // `title` names what it covers: "Internal storage", "All drives".

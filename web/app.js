@@ -38,6 +38,7 @@ let VIS = 10;              // list rows on screen, fewer with bigger text
 let RVIS = 10;             // review screen list rows (no menu bar above it)
 let GVIS = 4;              // Games tab: game rows on screen (cover and a line per kind of data)
 let PVIS = 6;              // Games tab: an open game's folder rows (two lines of details)
+let BVIS = 5;              // Biggest Files: file cards (cover, game and place)
 const HOLD_MS = 1200;      // hold Cross this long to delete
 const TAU = Math.PI * 2;
 
@@ -238,10 +239,11 @@ function applySettings() {
   const fs = settings.textSize;
   const rowH = Math.round(66 * fs);
   root.style.setProperty('--fs', fs);
-  const tallH = Math.round(112 * fs), gameH = Math.round(170 * fs);
+  const tallH = Math.round(112 * fs), gameH = Math.round(170 * fs), fileH = Math.round(140 * fs);
   root.style.setProperty('--row', rowH + 'px');
   root.style.setProperty('--row-tall', tallH + 'px');
   root.style.setProperty('--row-game', gameH + 'px');
+  root.style.setProperty('--row-file', fileH + 'px');
   // Browse: the path line sits above the panel, which starts lower by its
   // height; the menu bar sits between the panel title and the list.
   const pathH = Math.round(44 * fs);
@@ -256,6 +258,7 @@ function applySettings() {
   VIS = Math.floor((LIST_H + ROW_GAP) / (rowH + ROW_GAP));
   PVIS = Math.floor((LIST_H + ROW_GAP) / (tallH + ROW_GAP));
   GVIS = Math.floor((LIST_H + ROW_GAP) / (gameH + ROW_GAP));
+  BVIS = Math.floor((LIST_H + ROW_GAP) / (fileH + ROW_GAP));
   RVIS = Math.floor((ROWS_H + ROW_GAP) / (rowH + ROW_GAP));
   root.dataset.theme = settings.theme;
   try { localStorage.setItem(THEME_KEY, settings.theme); } catch (e) { /* no storage */ }
@@ -264,7 +267,7 @@ function applySettings() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = settings.theme === 'blue' ? '#081d36' : '#000000';
   clampList('focus', 'scroll', S.node ? S.node.children.length : 0);
-  clampList('bfocus', 'bscroll', S.biggest.length);
+  clampList('bfocus', 'bscroll', S.biggest.length, BVIS);
   clampList('cfocus', 'cscroll', S.clean.length, PVIS);
   clampList('rfocus', 'rscroll', S.marked.size, RVIS);
   clampList('gfocus', 'gscroll', S.gameList.length, GVIS);
@@ -537,7 +540,7 @@ function hasMarkedInside(item) {
 
 // Biggest Files (1) and Clean Up (4): flat lists of items found anywhere on the drive.
 function fileTab(t = S.tab) {
-  if (t === 1) return { fk: 'bfocus', sk: 'bscroll', list: S.biggest, vis: VIS };
+  if (t === 1) return { fk: 'bfocus', sk: 'bscroll', list: S.biggest, vis: BVIS };  // file cards: game and place
   if (t === 4) return { fk: 'cfocus', sk: 'cscroll', list: S.clean, vis: PVIS };  // tall rows: reason and place
   return null;
 }
@@ -738,7 +741,9 @@ async function loadGames() {
   clampList('gfocus', 'gscroll', S.gameList.length, GVIS);
   clampList('pfocus', 'pscroll', S.game ? S.game.parts.length : 0, PVIS);
   if (gamesPlace) await restoreGames(r.state !== 'counting');
+  // Names of games not installed come in from online: asked again until they are all in.
   if (r.state === 'counting') gamesTimer = setTimeout(loadGames, 1000);
+  else if (r.namesPending) gamesTimer = setTimeout(loadGames, 2000);
   // The open tab has nothing left on this storage: back to Folders.
   if (!hasTab(S.tab)) { S.tab = 0; S.mfocus = -1; S.hover = null; }
   if (S.screen === 'browse' && (isGamesTab() || shownTabs().join() !== tabsBefore)) render();
@@ -759,7 +764,7 @@ async function loadCleanup() {
   const i = f ? S.clean.findIndex((x) => x.path === f.path) : -1;
   if (i >= 0) S.cfocus = i;
   clampList('cfocus', 'cscroll', S.clean.length, PVIS);
-  if (r.state === 'counting') cleanTimer = setTimeout(loadCleanup, 1500);
+  if (r.state === 'counting' || r.namesPending) cleanTimer = setTimeout(loadCleanup, 1500);
   if (!hasTab(S.tab)) { S.tab = 0; S.mfocus = -1; S.hover = null; }
   if (S.screen === 'browse' && (S.tab === 4 || shownTabs().join() !== tabsBefore)) render();
 }
@@ -860,7 +865,7 @@ async function enterBrowse(st, place) {
     S.tab = back.tab || 0;
     if (!hasTab(S.tab)) S.tab = 0;  // its titles are gone from this storage
     const i = back.bpath ? S.biggest.findIndex((x) => x.path === back.bpath) : -1;
-    if (i >= 0) { S.bfocus = i; S.bscroll = Math.max(0, i - (VIS >> 1)); clampList('bfocus', 'bscroll', S.biggest.length); }
+    if (i >= 0) { S.bfocus = i; S.bscroll = Math.max(0, i - (BVIS >> 1)); clampList('bfocus', 'bscroll', S.biggest.length, BVIS); }
     await openPath(back.path, back.focus);
   } else {
     await openNode(st.root);
@@ -1504,7 +1509,7 @@ async function reloadAfterChange(st) {
   if (k) {
     S.bfocus = rowAt(S.biggest.map((x) => ({ name: x.path })), k.brow);
     S.bscroll = k.brow.scroll;
-    clampList('bfocus', 'bscroll', S.biggest.length);
+    clampList('bfocus', 'bscroll', S.biggest.length, BVIS);
   }
   if (k && k.path) await reopenAt(S.rootId, k.path, k.row, k.up, openNode);
   else await openNode(S.node ? S.node.id : S.rootId, null);
@@ -1688,7 +1693,7 @@ function chooseSort() {
     };
     if (S.node) resort(S.node.children, 'focus', 'scroll');
     if (S.gnode) resort(S.gnode.children, 'nfocus', 'nscroll');
-    resort(S.biggest, 'bfocus', 'bscroll');
+    resort(S.biggest, 'bfocus', 'bscroll', BVIS);
     resort(S.gameList, 'gfocus', 'gscroll', GVIS);
     for (const s of Object.values(S.gsaved)) if (s.gnode) sortItems(s.gnode.children);
     saveSetting('sort', v).catch(() => { /* this visit only */ });
@@ -2899,8 +2904,28 @@ function gameRow(g, i, focused, total) {
   </div>`;
 }
 
+// Biggest Files: a file as a card like a game's: the game's cover (or the
+// file's icon), the name with when it changed and its size, the game it is
+// for, where it is, and its share of the storage.
+function fileRow(item, i, focused) {
+  const gid = item.icon && item.gid ? item.gid : item.picon ? item.pgid : '';
+  const cover = gid ? `<img src="/api/icon?id=${encodeURIComponent(gid)}" alt="">` : fileIcon(item.name, item.path, item.save);
+  const game = item.title || item.ptitle;
+  const all = S.rootNode ? S.rootNode.size : 0, frac = all ? item.size / all : 0;
+  const color = focused ? '#fff' : chart.colors.get(item.id) || '#b9cce4';
+  const when = fmtAgo(item.mtime) ? `<div class="when">${esc('Changed ' + fmtAgo(item.mtime))}</div>` : '';
+  return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
+    ${checkbox(item, i)}<div class="cov">${cover}</div>
+    <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>${when}
+        <div class="size">${fmtSize(item.size)}</div></div>
+      ${game ? `<div class="info ellipsis">${esc(game)}</div>` : ''}<div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+      <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div>
+  </div>`;
+}
+
 function row(item, i, focused, style, parentSize) {
   if (style === 3) return gameRow(item, i, focused, parentSize);
+  if (style === 1) return fileRow(item, i, focused);
   let mid, sub = '';
   if (style === 4) {
     // Games tab: one of a game's folders.
@@ -2920,17 +2945,19 @@ function row(item, i, focused, style, parentSize) {
     sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else if (style === 5) {
     // Clean Up: why it is likely a leftover, then where it is.
-    const where = (item.title ? item.title + ' · ' : '') + shortPath(item.folder);
+    const game = item.title || item.ptitle;
+    const where = (game ? game + ' · ' : '') + shortPath(item.folder);
     mid = `<div class="name ellipsis">${esc(item.name)}</div>
       <div class="reason ellipsis${item.safe ? ' safe' : ''}">${esc(item.reason)}</div>
       <div class="folder ellipsis">${esc(where)}</div>`;
     sub = item.safe ? 'Safe' : 'Check';
   } else {
-    const folder = style === 1 ? item.folder : item.path.replace(/\/[^/]*$/, '') || '/';
-    const where = (item.title ? item.title + ' · ' : '') + shortPath(folder);
+    const folder = item.path.replace(/\/[^/]*$/, '') || '/';
+    // The game it is for, or the one whose folder it sits in.
+    const game = item.title || item.ptitle;
+    const where = (game ? game + ' · ' : '') + shortPath(folder);
     mid = `<div class="name ellipsis">${esc(item.name)}</div><div class="folder ellipsis">${esc(where)}</div>`;
     if (item.dir) sub = fmtCount(item.files) + ' files';
-    else if (style === 1) sub = fmtAgo(item.mtime, true);
   }
   const game = style === 4 || style === 5 ? ' tall' : style === 0 && item.title ? ' game-row' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
@@ -2971,9 +2998,9 @@ function renderBrowse() {
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">Biggest files</div>
       <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)}${S.btype ? ' ' + esc(showWords()) : ''} on this storage${sortMeta()}</div>`;
-    h += listRows(S.biggest, S.bscroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
+    h += listRows(S.biggest, S.bscroll, BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
     if (!S.biggest.length) h += `<div class="abs empty">${S.btype ? `No ${esc(showWords())}` : 'No files'}</div>`;
-    h += scrollbar(S.bscroll, S.biggest.length);
+    h += scrollbar(S.bscroll, S.biggest.length, BVIS);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
     buildChart({ id: -2, size: total, rings: S.biggest.map((b) => ({ id: b.id, name: b.name, size: b.size })) }, true);
   } else if (S.tab === 4) {
@@ -3046,8 +3073,11 @@ function nodeName(n) {
 function folderCrumbs(n) {
   if (!isGamesTab()) {
     return n.crumbs.map((c, i) => {
-      const label = esc(i === 0 ? (S.storage || {}).name || c.name : c.name);
-      return i === n.crumbs.length - 1 ? label : `<span data-act="crumb" data-i="${c.id}">${label}</span>`;
+      // A game's folder above: its name, the title ID after it. The folder itself is named under the path.
+      const last = i === n.crumbs.length - 1;
+      const label = i === 0 ? esc((S.storage || {}).name || c.name)
+        : c.title && !last ? `${esc(c.title)} <span class="tid">${esc(c.name)}</span>` : esc(c.name);
+      return last ? label : `<span data-act="crumb" data-i="${c.id}">${label}</span>`;
     });
   }
   // A game's folder: Games > game > the folder's own crumbs from the game folder down.

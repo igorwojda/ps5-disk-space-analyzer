@@ -308,12 +308,13 @@ class Finder {
     for (const GameTotal& gt : games_) {
       if (gt.id.compare(0, 4, "PPSA") != 0 || !TitleListed(gt.id)) continue;
       GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
-      if (!gi.title.empty() && gi.kind == "game") ps5.emplace(MatchName(gi.title), gt.id);
+      if (!gi.title.empty() && !gi.online && gi.kind == "game") ps5.emplace(MatchName(gi.title), gt.id);
     }
     for (const GameTotal& gt : games_) {
       if (gt.id.compare(0, 4, "CUSA") != 0) continue;
       GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
-      if (gi.title.empty() || gi.kind != "game") continue;
+      // Only by the game's own name: an online one may be spelled differently.
+      if (gi.title.empty() || gi.online || gi.kind != "game") continue;
       auto it = ps5.find(MatchName(gi.title));
       if (it == ps5.end()) continue;
       for (const GamePart& part : gt.parts) {

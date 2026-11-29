@@ -56,6 +56,7 @@ nav input { margin-left: auto; min-width: 240px; flex: 0 1 320px; font: inherit;
 .name svg { flex: none; width: 18px; height: 18px; }
 .name .txt { min-width: 0; }
 .name .n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name .g { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name .t { display: block; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .size { font-weight: 600; }
@@ -113,10 +114,12 @@ footer p { margin: 4px 0; }
   }
 
   // Tree entries: a folder is [name, size, files, children, flags, title]
-  // (flags: 1 another volume, 2 not fully readable); a file [name, size];
+  // (flags: 1 another volume, 2 not fully readable); a file [name, size] or
+  // [name, size, title] (a game's title ID in its name: PPSA24913-app0.pkg);
   // a folder's smaller files added up [count, size, each smaller than this].
   const isGroup = (a) => typeof a[0] === 'number';
   const isDir = (a) => a.length >= 4;
+  const titleOf = (a) => (isDir(a) ? a[5] : a[2]) || '';
   const ICON_DIR = '<svg viewBox="0 0 40 40"><rect y="5" width="18" height="9" rx="2.5" fill="#3f7fc4"/><rect y="9" width="40" height="27" rx="3.5" fill="#58a6ff"/></svg>';
   // File icons by type, as in web/app.js (which says what each type holds); keep the two in step.
   const FILE_EXT = {};
@@ -262,9 +265,10 @@ footer p { margin: 4px 0; }
   // ---------------------------------------------------------------- folders
   const PAGE = 300;
 
-  function nameCell(icon, name, sub, caret) {
+  // `game`: the game it is for, on a line of its own above `sub` (where it is).
+  function nameCell(icon, name, sub, caret, game) {
     return `<div class="name">${caret ? '<span class="caret">&#9654;</span>' : '<span class="caret"></span>'}${icon}
-      <span class="txt"><span class="n" title="${esc(name)}">${esc(name)}</span>${sub ? `<span class="t">${esc(sub)}</span>` : ''}</span></div>`;
+      <span class="txt"><span class="n" title="${esc(name)}">${esc(name)}</span>${game ? `<span class="g">${esc(game)}</span>` : ''}${sub ? `<span class="t">${esc(sub)}</span>` : ''}</span></div>`;
   }
   function pctCell(f) {
     return `<div class="pct"><div class="bar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></div><span>${fmtPct(f)}</span></div>`;
@@ -278,7 +282,7 @@ footer p { margin: 4px 0; }
         ${pctCell(f)}${sizeCell(c[1])}<div class="num cnt">${fmtCount(c[0])}</div></div></div>`;
     }
     if (!isDir(c)) {
-      return `<div class="item"><div class="row">${nameCell(fileIcon(c[0], pathOf(dir)), c[0])}${pctCell(f)}${sizeCell(c[1])}<div class="num cnt"></div></div></div>`;
+      return `<div class="item"><div class="row">${nameCell(fileIcon(c[0], pathOf(dir)), c[0], titleOf(c))}${pctCell(f)}${sizeCell(c[1])}<div class="num cnt"></div></div></div>`;
     }
     const flags = c[4] || 0;
     const sub = [c[5], flags & 1 ? 'another drive' : '', flags & 2 ? 'partly unreadable' : ''].filter(Boolean).join(' · ');
@@ -355,10 +359,17 @@ footer p { margin: 4px 0; }
     }
   }
 
+  // The game an entry is for: its own name's, else the nearest folder's above
+  // it (/user/app/PPSA05496/sce_sys/pic0.dds is Builder's Journey's).
+  function gameOf(c, dir) {
+    if (titleOf(c)) return titleOf(c);
+    for (let n = dir; n && !driveOf.has(n); n = parent.get(n)) if (n[5]) return n[5];
+    return '';
+  }
+
   function flatRow(c, dir, ofSize) {
     const icon = isDir(c) ? ICON_DIR : fileIcon(c[0], pathOf(dir));
-    const where = (dir[5] && !driveOf.has(dir) ? dir[5] + ' · ' : '') + pathOf(dir);
-    return `<div class="row">${nameCell(icon, c[0], where)}${pctCell(ofSize ? c[1] / ofSize : 0)}${sizeCell(c[1])}
+    return `<div class="row">${nameCell(icon, c[0], pathOf(dir), false, gameOf(c, dir))}${pctCell(ofSize ? c[1] / ofSize : 0)}${sizeCell(c[1])}
       <div class="num cnt">${isDir(c) ? fmtCount(c[2]) : ''}</div></div>`;
   }
 
@@ -401,7 +412,7 @@ footer p { margin: 4px 0; }
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const hits = [];
     walk((c, d) => {
-      const n = c[0].toLowerCase(), t = isDir(c) && c[5] ? c[5].toLowerCase() : '';
+      const n = c[0].toLowerCase(), t = titleOf(c).toLowerCase();
       if (words.every((w) => n.includes(w) || t.includes(w))) hits.push([c, d]);
     });
     hits.sort((a, b) => b[0][1] - a[0][1]);

@@ -13,6 +13,7 @@
 #include <mutex>
 #include <vector>
 
+#include "game_names.h"
 #include "platform.h"
 
 namespace {
@@ -191,7 +192,14 @@ std::string TitleFromParamSfo(const std::string& s) {
 GameInfo LookupGame(const std::string& id, const std::string& folder) {
   std::lock_guard<std::mutex> lock(g_mu);
   auto it = g_cache.find(id);
-  if (it != g_cache.end()) return it->second;
+  if (it != g_cache.end()) {
+    // Its name may have come in since (looked up online).
+    if (it->second.title.empty()) {
+      it->second.title = AppGameNames().Name(id);
+      it->second.online = !it->second.title.empty();
+    }
+    return it->second;
+  }
 
   // System copy first (every installed title), then the home screen's copy
   // (has the icon; external/ for extended storage), then homebrew.
@@ -222,6 +230,14 @@ GameInfo LookupGame(const std::string& id, const std::string& folder) {
     if (!info.title.empty() && !info.icon.empty()) break;
   }
   if (info.kind.empty()) info.kind = "game";
+  // Kept, so its saves and updates are named after it is uninstalled;
+  // without metadata, the name it had or the one found online.
+  if (!info.title.empty()) {
+    AppGameNames().Remember(id, info.title);
+  } else {
+    info.title = AppGameNames().Name(id);
+    info.online = !info.title.empty();
+  }
   // No metadata: the title ID's prefix still tells the console it was made for.
   if (info.platform.empty() && id.compare(0, 4, "PPSA") == 0) info.platform = "PS5";
   if (info.platform.empty() && id.compare(0, 4, "CUSA") == 0) info.platform = "PS4";
@@ -274,6 +290,10 @@ std::string EmbeddedGameId(const std::string& n) {
     if (IsGameId(id)) return id;
   }
   return "";
+}
+
+std::string GameIdOf(const std::string& name, bool dir) {
+  return dir && IsTitleId(name) ? name : EmbeddedGameId(name);
 }
 
 namespace {

@@ -78,8 +78,10 @@ add_executable(disk-space-analyzer
   src/api.cpp
   src/browser_layout.cpp
   src/cleanup.cpp
+  src/game_names.cpp
   src/games.cpp
   src/http.cpp
+  src/https.cpp
   src/launcher.cpp
   src/platform.cpp
   src/report.cpp
@@ -125,7 +127,7 @@ if(PS5)
   target_link_libraries(disk-space-analyzer PRIVATE
     SceIpmi SceAppInstUtil SceUserService SceSystemService kernel_sys)
 
-  # ---- HTTPS for the update check: the toolchain's libcurl and OpenSSL,
+  # ---- HTTPS for the update check and game names: the toolchain's libcurl and OpenSSL,
   # with its CA list built in (the console has none a payload can use).
   set(HB ${PS5_PAYLOAD_SDK}/target/user/homebrew)
   if(NOT EXISTS ${HB}/lib/libcurl.a OR NOT EXISTS ${HB}/etc/ca-bundle.crt)

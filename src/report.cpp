@@ -71,7 +71,7 @@ struct Writer {
 
 // A folder is [name, size, files, [children], flags, title] (flags: 1 another
 // volume mounted here, 2 not fully readable; flags and title only when set),
-// a file [name, size], and a folder's small files added up [count, size,
+// a file [name, size] or [name, size, title], and a folder's small files added up [count, size,
 // each smaller than this].
 void Emit(Writer& w, Node* n) {
   std::string& o = w.out;
@@ -79,7 +79,14 @@ void Emit(Writer& w, Node* n) {
   JStr(o, n->name);
   o += ',';
   Num(o, n->size);
+  // The game it is named by or after: "PPSA24913-app0.pkg", "PPSA05496".
+  std::string gid = GameIdOf(n->name, n->isDir);
+  std::string title = gid.empty() ? "" : LookupGame(gid, n->isDir ? n->path() : "").title;
   if (!n->isDir) {
+    if (!title.empty()) {
+      o += ',';
+      JStr(o, title);
+    }
     o += ']';
     return;
   }
@@ -111,8 +118,6 @@ void Emit(Writer& w, Node* n) {
   }
   o += ']';
   int flags = (n->isMount ? 1 : 0) | (n->error ? 2 : 0);
-  std::string title;
-  if (IsTitleId(n->name)) title = LookupGame(n->name, n->path()).title;
   if (flags || !title.empty()) {
     o += ',';
     Num(o, (uint64_t)flags);
@@ -189,6 +194,12 @@ void EmitGames(std::string& o, const std::vector<GameTotal>& games, const std::v
 }
 
 }  // namespace
+
+void AskReportNames(Node* n) {
+  std::string gid = GameIdOf(n->name, n->isDir);
+  if (!gid.empty()) LookupGame(gid, n->isDir ? n->path() : "");
+  for (Node* c : n->children) AskReportNames(c);
+}
 
 std::string ReportDriveJson(const ReportDrive& in) {
   Writer w;

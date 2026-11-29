@@ -15,7 +15,10 @@
 bool IsTitleId(const std::string& name);
 
 struct GameInfo {
-  std::string title;  // "" when no metadata was found
+  std::string title;  // "" when the name is not known (yet)
+  // The title is from the name cache (a game seen before, or online), not the
+  // game's own param.json: the game may not be installed.
+  bool online = false;
   std::string icon;   // path of icon0.png, "" when none
   std::string kind;   // AppKindFromParamJson(), "game" without a param.json
   std::string platform;  // "PS5" (param.json, PPSA), "PS4" (param.sfo, CUSA) or ""
@@ -23,12 +26,20 @@ struct GameInfo {
 
 // Looks the title up once and caches it. `folder` is the folder being shown,
 // whose own sce_sys/ is the last place searched (homebrew on USB drives).
+// A name read there is kept in AppGameNames(); a title with none takes its
+// name from there, which may come in later (looked up online).
 GameInfo LookupGame(const std::string& id, const std::string& folder);
 
 // A game's title ID inside a longer name, as game dumps and packages are
 // named ("PPSA02100-app", "Indiana Jones [PPSA26786]", "PPSA24913-app0.pkg"),
 // or "". System apps (NPXS) and trophy sets (NPWR) are not games.
 std::string EmbeddedGameId(const std::string& name);
+
+// The title an entry is named by or after, for showing the game's name next
+// to it: a folder named by its title ID (also a system app's, NPXS40087), or
+// any entry with a game's title ID inside its name ("PPSA24913-app0.pkg",
+// "EP1004-PPSA38500_00-GRANDTHEFTAUTO00", "PPSA05496_00"). "" when none.
+std::string GameIdOf(const std::string& name, bool dir);
 
 // Forget cached lookups, so a rescan sees newly installed games.
 void ClearGameCache();

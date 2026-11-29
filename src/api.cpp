@@ -24,6 +24,7 @@
 
 #include "browser_layout.h"
 #include "cleanup.h"
+#include "game_names.h"
 #include "games.h"
 #include "platform.h"
 #include "report.h"
@@ -79,6 +80,14 @@ struct State {
     std::unique_ptr<Scanner> scanner;
     std::string title;                // "All drives", "Internal storage"
     std::string html, name;           // the page and its file name, when done
+    // A drive scanned, written once its games' names are in (looked up
+    // online), or after kReportNamesWait at most.
+    Node* named = nullptr;
+    Storage named_storage;
+    time_t named_scanned = 0;
+    std::vector<size_t> from_root;    // drives of the app's own scan, written the same way
+    time_t names_until = 0;
+    ~ReportJob() { delete named; }
   };
   std::unique_ptr<ReportJob> report;
 };
@@ -170,18 +179,43 @@ std::string JoinPath(const std::string& base, const std::string& name) {
 }
 
 // A folder named after a title ID: the game's name, and whether it has an icon.
-void GameFields(std::ostringstream& o, Node* n, const std::string& path) {
-  if (!n->isDir) return;
-  if (!IsTitleId(n->name)) {
+// True when it wrote the game's name.
+bool GameFields(std::ostringstream& o, Node* n, const std::string& path) {
+  if (n->isDir && !IsTitleId(n->name)) {
     // A Playden game's files or bottle, named by its store ID ("2610").
     PlaydenFolder pf = PlaydenFolderOf(path, g.playden);
     GameInfo gi = pf.title.empty() ? GameInfo{} : LookupGame(pf.title, "");
-    if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
-    return;
+    if (!gi.title.empty()) {
+      o << ",\"title\":" << Str(gi.title);
+      return true;
+    }
   }
-  GameInfo gi = LookupGame(n->name, path);
-  if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
+  // Named by the title ID, or a dump, package or license with it in its name
+  // ("PPSA24913-app0.pkg", "EP9000-PPSA15508_00.rif").
+  std::string id = GameIdOf(n->name, n->isDir);
+  if (id.empty()) return false;
+  GameInfo gi = LookupGame(id, n->isDir ? path : "");
+  if (gi.title.empty()) return false;
+  o << ",\"title\":" << Str(gi.title);
+  if (id != n->name) o << ",\"gid\":" << Str(id);
   if (!gi.icon.empty()) o << ",\"icon\":true";
+  return true;
+}
+
+// The game a path sits inside of: the nearest folder above it named by (or
+// after) a title ID, as /user/patch/PPSA01325/patch.pkg. Its title ID in
+// `id`; a title "" when none.
+GameInfo ParentGame(const std::string& path, std::string* id) {
+  for (size_t end = path.rfind('/'); end != std::string::npos && end > 0;) {
+    size_t start = path.rfind('/', end - 1);
+    size_t from = start == std::string::npos ? 0 : start + 1;
+    std::string seg = path.substr(from, end - from);
+    *id = GameIdOf(seg, true);
+    if (!id->empty()) return LookupGame(*id, path.substr(0, end));
+    if (start == std::string::npos) break;
+    end = start;
+  }
+  return GameInfo{};
 }
 
 // The title deleting `path` uninstalls, so the UI can tell which other
@@ -198,8 +232,9 @@ void UninstallField(std::ostringstream& o, const std::string& path) {
 // scan is deleted, moved or moved into.
 bool ReadOnlyScanLocked() { return g.storage.kind == "system"; }
 
-// Fields shared by list rows and biggest files.
-void ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
+// Fields shared by list rows and biggest files. True when it wrote the
+// item's own game name ("title"); "ptitle" is the game it sits inside of.
+bool ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
   o << "\"id\":" << n->id << ",\"name\":" << Str(n->name) << ",\"path\":" << Str(path)
     << ",\"size\":" << n->size << ",\"files\":" << n->files << ",\"mtime\":" << n->mtime
     << ",\"dir\":" << Bool(n->isDir)
@@ -210,7 +245,12 @@ void ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
   std::string w = DeleteWarning(path);
   if (!w.empty()) o << ",\"warn\":" << Str(w);
   UninstallField(o, path);
-  GameFields(o, n, path);
+  if (GameFields(o, n, path)) return true;
+  std::string pid;
+  GameInfo parent = ParentGame(path, &pid);
+  if (!parent.title.empty()) o << ",\"ptitle\":" << Str(parent.title) << ",\"pgid\":" << Str(pid);
+  if (!parent.title.empty() && !parent.icon.empty()) o << ",\"picon\":true";
+  return false;
 }
 
 // Chart rings: only what is big enough to see, a few levels deep.
@@ -222,8 +262,9 @@ void Rings(std::ostringstream& o, Node* n, int depth, uint64_t min_size) {
     if (count++) o << ",";
     o << "{\"id\":" << c->id << ",\"name\":" << Str(c->name) << ",\"size\":" << c->size
       << ",\"dir\":" << Bool(c->isDir);
-    if (c->isDir && IsTitleId(c->name)) {
-      GameInfo gi = LookupGame(c->name, c->path());
+    std::string gid = GameIdOf(c->name, c->isDir);
+    if (!gid.empty()) {
+      GameInfo gi = LookupGame(gid, c->isDir ? c->path() : "");
       if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
     }
     if (depth > 1 && c->isDir && !c->isMount && !c->children.empty()) {
@@ -248,8 +289,9 @@ std::string NodeJson(Node* n) {
   o << ",\"crumbs\":[";
   for (size_t i = 0; i < chain.size(); i++) {
     o << (i ? "," : "") << "{\"id\":" << chain[i]->id << ",\"name\":" << Str(chain[i]->name);
-    if (i && IsTitleId(chain[i]->name)) {
-      GameInfo gi = LookupGame(chain[i]->name, chain[i]->path());
+    std::string gid = i ? GameIdOf(chain[i]->name, chain[i]->isDir) : "";
+    if (!gid.empty()) {
+      GameInfo gi = LookupGame(gid, chain[i]->isDir ? chain[i]->path() : "");
       if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
     }
     o << "}";
@@ -362,11 +404,11 @@ std::string CleanupJson() {
     Node* n = c.node;
     std::string parent = n->parent ? n->parent->path() : "";
     o << (i ? "," : "") << "{";
-    ItemFields(o, n, JoinPath(parent, n->name));
+    bool named = ItemFields(o, n, JoinPath(parent, n->name));
     o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : 0)
       << ",\"safe\":" << Bool(c.safe) << ",\"reason\":" << Str(c.reason);
     // A file or a folder not named by title ID: the game it is for, with its icon.
-    if (!c.title.empty() && (!n->isDir || !IsTitleId(n->name))) {
+    if (!named && !c.title.empty() && (!n->isDir || !IsTitleId(n->name))) {
       GameInfo gi = LookupGame(c.title, "");
       o << ",\"gid\":" << Str(c.title);
       if (!gi.title.empty()) o << ",\"title\":" << Str(gi.title);
@@ -379,7 +421,8 @@ std::string CleanupJson() {
     for (size_t k = 0; k < chain.size(); k++) o << (k ? "," : "") << chain[k];
     o << "]}";
   }
-  o << "]}";
+  // Names still looked up online: the page asks again.
+  o << "],\"namesPending\":" << Bool(AppGameNames().Pending()) << "}";
   return o.str();
 }
 
@@ -611,7 +654,7 @@ std::string GamesJson() {
     }
     o << "]}";
   }
-  o << "]}";
+  o << "],\"namesPending\":" << Bool(AppGameNames().Pending()) << "}";
   return o.str();
 }
 
@@ -834,6 +877,9 @@ void PollLocked() {
     g.game_scanner.reset();
     g.games_ready = true;
     Log("games counted: %zu", g.games.size());
+    // Names now: an installed game's is kept, the others are asked online
+    // before the Games tab needs them.
+    for (const GameTotal& gt : g.games) LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
   }
   PollReportLocked();
 }
@@ -925,6 +971,13 @@ std::string AssetText(const std::string& p) {
 
 bool ReportBusy() { return g.report && g.report->html.empty(); }
 
+// How long a report waits for game names looked up online.
+const time_t kReportNamesWait = 30;
+
+bool ReportNamesIn(const State::ReportJob& j) {
+  return !AppGameNames().Pending() || time(nullptr) >= j.names_until;
+}
+
 // Next step of the report: take a finished drive, start the next one, and
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
@@ -935,9 +988,27 @@ void PollReportLocked() {
     j->scanner.reset();
     Storage st = j->scope[j->current];
     QuerySpace(st.path, &st.total, &st.free);
-    if (r) j->drives[j->current] = ReportDriveJson({r, st, time(nullptr)});
-    delete r;
+    if (r) {
+      AskReportNames(r);
+      j->named = r;
+      j->named_storage = st;
+      j->named_scanned = time(nullptr);
+      j->names_until = time(nullptr) + kReportNamesWait;
+    }
   }
+  if (j->named && ReportNamesIn(*j)) {
+    j->drives[j->current] = ReportDriveJson({j->named, j->named_storage, j->named_scanned});
+    delete j->named;
+    j->named = nullptr;
+  }
+  if (!j->from_root.empty() && g.phase == Phase::Ready && ReportNamesIn(*j)) {
+    for (size_t i : j->from_root) {
+      if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned});
+      else j->todo.push_back(i);  // scanned again or forgotten meanwhile
+    }
+    j->from_root.clear();
+  }
+  if (j->named || !j->from_root.empty()) return;  // one tree at a time
   if (!j->scanner && !j->todo.empty()) {
     j->current = j->todo.front();
     j->todo.erase(j->todo.begin());
@@ -1414,8 +1485,9 @@ void ApiHandle(const Request& req, Response& res) {
     for (size_t i = 0; i < job->scope.size(); i++) {
       // The drive scanned already: no need to scan it again.
       if (g.root && g.phase == Phase::Ready && g.storage.path == job->scope[i].path) {
-        Storage st = job->scope[i];
-        job->drives[i] = ReportDriveJson({g.root, st, g.scanned});
+        AskReportNames(g.root);
+        job->from_root.push_back(i);
+        job->names_until = time(nullptr) + kReportNamesWait;
       } else {
         job->todo.push_back(i);
       }

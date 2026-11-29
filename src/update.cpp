@@ -19,9 +19,8 @@
 #include <mutex>
 #include <vector>
 
-#include <curl/curl.h>
-
 #include "http.h"
+#include "https.h"
 #include "system.h"
 
 #define UPDATE_REPO "igorwojda/ps5-disk-space-analyzer"
@@ -31,7 +30,6 @@ static const char* const kListUrl = "https://api.github.com/repos/" UPDATE_REPO 
 static const size_t kMaxNotes = 10;          // versions shown in the update dialog
 // Only release files of this project are ever downloaded.
 static const char* const kDownloadPrefix = "https://github.com/" UPDATE_REPO "/releases/download/";
-static const char* const kAgent = "disk-space-analyzer/" APP_VERSION;
 
 static const time_t kRecheckSec = 60 * 60;    // after a check that worked
 static const time_t kRetrySec = 5 * 60;       // after one that failed
@@ -133,52 +131,15 @@ struct Fetch {
   std::string error;
 };
 
-#if defined(__PROSPERO__)
-// The console's own TLS (libSceSsl) refuses payloads, so libcurl with
-// OpenSSL does it, checking GitHub's certificate against Mozilla's CA list
-// built in (the toolchain's ca-bundle.crt).
-extern "C" const unsigned char ca_bundle[];
-extern "C" const size_t ca_bundle_len;
-#endif
-
-size_t OnData(char* data, size_t size, size_t n, void* user) {
-  auto* f = (Fetch*)user;
-  f->body.append(data, size * n);
-  if (f->got) *f->got = f->body.size();
-  return f->body.size() > kMaxDownload ? 0 : size * n;  // 0 aborts
-}
-
 bool Get(const std::string& url, Fetch* f) {
-  static std::once_flag once;
-  std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
-  CURL* c = curl_easy_init();
-  if (!c) {
-    f->error = "could not start the download";
-    return false;
-  }
-  curl_easy_setopt(c, CURLOPT_URL, url.c_str());
-  curl_easy_setopt(c, CURLOPT_USERAGENT, kAgent);
-  curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);  // github.com sends files on to its download host
-  curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
-  curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "https");
-  curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "https");
-  curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 15L);
-  curl_easy_setopt(c, CURLOPT_TIMEOUT, 300L);
-  curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);  // we run on our own thread
-  curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, OnData);
-  curl_easy_setopt(c, CURLOPT_WRITEDATA, f);
-#if defined(__PROSPERO__)
-  curl_blob ca{(void*)ca_bundle, ca_bundle_len, CURL_BLOB_NOCOPY};
-  curl_easy_setopt(c, CURLOPT_CAINFO_BLOB, &ca);
-#endif
-  CURLcode rc = curl_easy_perform(c);
-  long status = 0;
-  curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
-  curl_easy_cleanup(c);
-  if (f->body.size() > kMaxDownload) f->error = "file too big";
-  else if (rc != CURLE_OK) f->error = curl_easy_strerror(rc);
-  else if (status != 200) f->error = "HTTP " + std::to_string(status);
-  return f->error.empty();
+  HttpsRequest req;
+  req.max_bytes = kMaxDownload;
+  req.got = f->got;
+  HttpsResponse res;
+  bool ok = HttpsGet(url, req, &res);
+  f->body = std::move(res.body);
+  f->error = std::move(res.error);
+  return ok;
 }
 
 // ---------------------------------------------------------------- release JSON

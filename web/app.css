@@ -120,6 +120,11 @@ svg { display: block; }
 .row .kind .k { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .kind .v { margin-left: 12px; flex: none; font-weight: 700; }
 .row.game-card .rbar { margin-top: 8px; }
+/* Biggest Files: a file card, shorter than a game's. */
+.row.file-card { height: var(--row-file); }
+.row.file-card .cov { width: calc(var(--row-file) - 24px); height: calc(var(--row-file) - 24px); }
+.row.file-card .info { margin-top: 2px; }
+.row.file-card .rbar { margin-top: 6px; }
 .row.focus .kind { color: var(--text); }
 .row.tall .rbar { margin-top: 5px; }
 .row.focus .info, .row.focus .name .tid { color: var(--text); }
@@ -193,6 +198,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .pathline > .up { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
 .pathline > .up > span { direction: ltr; unicode-bidi: embed; }
 .pathline .sep { font-style: normal; margin: 0 12px; }
+.pathline .tid { font-size: 0.85em; margin-left: 8px; opacity: 0.75; }
 .pathline > b { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 
 /* The list title: the current place, with the size and file count at the end of the row. */
