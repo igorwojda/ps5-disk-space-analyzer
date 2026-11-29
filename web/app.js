@@ -1494,7 +1494,9 @@ async function pollUpdate() {
       showDialog({ title: 'Update failed', lines: [u.error || 'Unknown error', 'You can try again, or send the new .elf to the ELF loader yourself.'] });
       return;
     }
-    render();
+    // Only the step text changes: a full render would restart the bar's animation.
+    const step = S.screen === 'updating' && $('#main .update-step');
+    if (step) step.textContent = updateStep(u); else render();
     if (u.state === 'restarting') { waitForRestart(u.current); return; }
   }
 }
@@ -1514,16 +1516,18 @@ async function waitForRestart(old) {
                lines: ['Send disk-space-analyzer.elf to the ELF loader (port 9021) to start it by hand.'] });
 }
 
+function updateStep(u) {
+  const step = u.state === 'downloading' ? `Downloading ${fmtSize(u.got || 0)} of ${fmtSize(u.size || 0)}`
+    : u.state === 'installing' ? 'Starting the new version' : 'Restarting';
+  return `${step}\u2026`;
+}
+
+// One indeterminate bar for the whole update: download, install and restart.
 function renderUpdating() {
   const u = S.update || {};
-  const frac = u.size ? Math.min(1, (u.got || 0) / u.size) : 0;
-  const label = u.state === 'downloading' ? `Downloading ${fmtSize(u.got || 0)} of ${fmtSize(u.size || 0)}`
-    : u.state === 'installing' ? 'Starting the new version' : 'Restarting';
-  const h = `<div class="abs spinner"></div>
-    <div class="abs spin-label">${u.state === 'downloading' ? fmtPct(frac) : ''}</div>
-    <div class="abs big-label">Updating to v${esc(u.latest || '')}&hellip;</div>
-    <div class="abs mid-label">${label}&hellip;</div>
-    <div class="abs progress"><i class="move" style="width:${((u.state === 'downloading' ? frac : 1) * 100).toFixed(1)}%"></i></div>`;
+  const h = `<div class="abs big-label">Updating to v${esc(u.latest || '')}&hellip;</div>
+    <div class="abs mid-label update-step">${esc(updateStep(u))}</div>
+    <div class="abs progress"><i class="indef"></i></div>`;
   return [h, '<div class="muted">The app reopens by itself in a few seconds.</div>'];
 }
 
