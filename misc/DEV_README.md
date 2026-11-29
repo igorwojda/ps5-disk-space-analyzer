@@ -203,3 +203,124 @@ console folder: a Payload Manager slot holding an older release file with a
 `nc -l <port> > out.elf` standing in for the loader. Start the update from the
 app, then check the files' checksums, the names, and that `meta.json` still
 parses.
+
+## Full screen browser
+
+The PS5 browser opens pages in a window with its own bar. It has no setting
+for full screen, so the payload patches the browser's layout code in ShellUI's
+memory.
+
+### How the patch works
+
+- The patch is
+  [ps5-web-browser-fullscreen](https://github.com/owendswang/ps5-web-browser-fullscreen)
+  (submodule `vendor/browser-fullscreen`), compiled into the payload the same
+  way ps5-web-file-manager does it. The build copies its sources and applies
+  `patches/browser-fullscreen-embed.patch`, which moves its large static tables
+  to a workspace that is mapped only while a patch runs.
+- `BrowserPatch()` in [src/browser_patch.c](../src/browser_patch.c) runs the
+  upstream `main()` with its output turned off. Its diagnostics and cache go to
+  `/data/web-browser-fullscreen.ini`. Failures show a system notification.
+- The patch only changes how the browser opens **next** time. So
+  `StartBrowserLayout()` in [src/browser_layout.cpp](../src/browser_layout.cpp)
+  does it on its own thread with a 2 MB stack:
+  1. Wait 250 ms, so the HTTP response reaches the page first.
+  2. Go to the home screen (`sceShellUIUtilLaunchByUri`), which closes the
+     browser.
+  3. Patch, with `SIGCHLD` set back to default: the patch waits on ShellUI with
+     `ptrace` and `waitpid`.
+  4. Open the browser again on `http://127.0.0.1:<port>/`, even when a step
+     failed, so the user is not left on the home screen.
+- The page asks for it with `POST /api/browser-layout?full=1|0[&auto=1]`.
+- The page tells whether it is full screen by its size: the patched browser
+  gives it the whole 1920x1080 screen (`browserFullscreen()` in
+  [web/app.js](../web/app.js)).
+
+### When it runs
+
+- **On start:** if the Full screen setting is on and the browser is windowed,
+  the page asks for the switch with `auto=1`. The payload runs an automatic
+  switch at most once per run, so a patch that fails does not reopen the
+  browser in a loop. Waking from rest mode opens the browser windowed again, so
+  it allows one more (see the rest mode section).
+- **From Settings:** changing Full screen saves the setting first (the browser
+  closes during the switch), then switches. Turning it off puts the normal
+  window back.
+
+### First start
+
+1. The page loads its settings. If it runs on a PS5, the browser is windowed,
+   Full screen is off and `fullscreenAsked` is not set, it shows "Use full
+   screen?" with "Not now" and "Full screen".
+2. Either answer saves `fullscreenAsked: true` in `settings.json`. Settings
+   does not show this key. It is saved only after an answer, so a browser closed
+   on the question asks again next time.
+3. "Full screen" turns the setting on, and the switch starts.
+4. The browser closes and opens again full screen. The question is not shown
+   again.
+
+## Settings: a file in the app's data folder
+
+Settings live in one file the payload owns:
+`/data/disk-space-analyzer/settings.json`, a flat JSON object.
+
+- **Why not the browser's `localStorage`:** a phone and the PS5 browser each
+  keep their own, and a user cannot easily clear it on the console. One file
+  is shared by every device that opens the app, and the user can delete it (FTP,
+  a file manager) to bring back the defaults.
+- **Read on every call, written on every change.** Nothing is cached, so
+  deleting or editing the file takes effect at once, without a restart. A
+  missing or broken file means every setting is at its default.
+- **Written atomically:** to `settings.json.tmp`, then `rename` over the old
+  file, so a crash never leaves half a file.
+- **Only known keys are saved.** `SettingValue()` in [src/api.cpp](../src/api.cpp)
+  lists each key and the values it accepts. Remote Management has its own route
+  (`/api/remote`), which only the PS5 may use.
+- **Moved from older builds:** builds that used `localStorage` are moved into the
+  file once (`moveOldSettings()` in [web/app.js](../web/app.js)), unless the
+  file already has a value.
+- On a computer, settings are kept for that run only.
+
+Code: [src/settings.cpp](../src/settings.cpp).
+
+## Logs: one file per day
+
+The payload logs to `/data/disk-space-analyzer/log/YYYY-MM-DD.log`, in the same
+app data folder, so the user can find and delete them with settings.
+
+- At midnight the next line starts that day's file.
+- `LogOpen()` at start removes files older than 10 days, so the folder does not
+  grow without limit.
+- Each line is flushed at once, so the last line before a crash is kept.
+- It also removes the single log files of older builds.
+
+To see logs live, read the ELF loader's output instead (see "Sending an ELF and
+reading its output").
+
+Code: `LogOpen()` and `Log()` in [src/system.cpp](../src/system.cpp).
+
+## Home screen tile with the app icon (Media)
+
+At each start, `InstallLauncher()` in [src/launcher.cpp](../src/launcher.cpp)
+adds a tile to the Media tab that opens the UI in the browser. It uses the same
+mechanism as ps5-web-file-manager.
+
+- **The title:** `/user/app/DSAN00002/sce_sys/param.json` with
+  `applicationCategoryType: 65536` (Media) and
+  `deeplinkUri: http://127.0.0.1:<port>/`. Opening the tile opens that URL in
+  the browser. Nothing is installed outside `/user/app`.
+- **The icon:** [assets/icon.png](../assets/icon.png) (512x512 PNG) is built
+  into the ELF as `/icon0.png` (asset list in [CMakeLists.txt](../CMakeLists.txt))
+  and written to `sce_sys/icon0.png`.
+- **Registered only when something changed:** if `param.json` matches (same
+  port) and `icon0.png` has the built-in icon's size, it skips the install. So
+  a new icon must have a different file size, or the tile keeps the old one.
+- **Registering:** the install-title-dir function of `libSceAppInstUtil.sprx`,
+  resolved by NID `Wudg3Xe3heE`, falling back to `sceAppInstUtilAppInstallAll`.
+- **Old tiles:** title IDs of earlier builds (`DSKA00001`, `DSAN00001`,
+  `SSAN00001`) are uninstalled when found.
+- The app's own title ID (`OWN_TITLE_ID`) is never offered for deletion in the
+  app.
+
+If the tile fails, the start-up notification says so and gives the LAN URL
+instead.
