@@ -5,7 +5,7 @@
 :root {
   --fs: 1; --row: 66px;
   --text: #eaf2ff; --dim: #8fb0d3; --faint: rgba(143, 176, 211, .55);
-  --accent: #2f7de1; --panel: rgba(255, 255, 255, .05); --big: #ff8f7a;
+  --accent: #2f7de1; --panel: rgba(255, 255, 255, .05);
   --good: #2fbf55; --danger: #e5484d; --warn: #ffc857; --chart-bg: #0b2a4a;
   --bg: #081d36; --stage-bg: linear-gradient(#0f3a63, #081d36);
   --focus-bg: rgba(47, 125, 225, .92); --focus-ring: rgba(255, 255, 255, .8);
@@ -24,7 +24,7 @@
 /* High contrast: black and white, solid focus with a white ring. */
 :root[data-theme="contrast"] {
   --text: #fff; --dim: #e6e6e6; --faint: #c8c8c8;
-  --accent: #0a5fd8; --panel: #000; --big: #ffb3a3; --warn: #ffd84d; --size: #fff;
+  --accent: #0a5fd8; --panel: #000; --warn: #ffd84d; --size: #fff;
   --bg: #000; --stage-bg: #000; --bar-bg: #000; --status-bg: #000;
   --focus-bg: #0a5fd8; --focus-ring: #fff;
   --dlg-bg: #000; --toast-bg: #000; --center-bg: #000; --center-sub: #fff;
@@ -131,7 +131,6 @@ svg { display: block; }
 .row .folder { font-size: calc(24px * var(--fs)); color: var(--dim); margin-top: 2px; }
 .row .right { width: calc(190px * var(--fs)); padding-right: 24px; text-align: right; flex: none; }
 .row .size { font-size: calc(28px * var(--fs)); font-weight: 700; color: var(--size); }
-.row .size.big { color: var(--big); }
 .row .sub { font-size: calc(24px * var(--fs)); color: var(--dim); }
 .row.focus .size, .row.focus .sub, .row.focus .folder { color: var(--text); }
 .empty { left: 40px; top: 520px; width: 1000px; text-align: center; font-size: calc(30px * var(--fs)); color: var(--dim); }

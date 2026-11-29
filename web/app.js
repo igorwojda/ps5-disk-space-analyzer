@@ -306,6 +306,23 @@ function askUnprotectSaves(i) {
 const isLocked = (item) => !!(item.protected || (item.save && !settings.deleteSaves));
 const SAVES_LOCKED = 'Game saves are protected. To delete them, turn off Protect game saves in Settings';
 
+// Why an item can't be selected, as [button bar line while it has focus, toast on Square].
+const LOCKS = {
+  mount: ['Separate volume · scan it from the storage list', 'Separate volume: scan it from the storage list'],
+  system: ['Read-only: the system partition', 'The system partition is read-only: nothing on it can be deleted'],
+  saves: ['Protected: game saves · change in Settings', SAVES_LOCKED],
+  protected: ['Protected: system location', 'Protected system location: it cannot be deleted'],
+};
+function lockReason(item) {
+  if (!item) return null;
+  if (item.kind === 'game') {
+    if (gameMarkState(item) !== 'locked') return null;
+    return LOCKS[item.parts.some((p) => p.save && !p.protected) ? 'saves' : 'protected'];
+  }
+  if (!isLocked(item)) return null;
+  return LOCKS[item.mount ? 'mount' : readOnlyScan() ? 'system' : !item.protected ? 'saves' : 'protected'];
+}
+
 // Shown at once, taken back if the payload refuses.
 async function setSetting(d, v) {
   const old = settings[d.key];
@@ -1065,10 +1082,7 @@ function gameMarkState(g) {
 }
 function toggleGame(g) {
   const st = gameMarkState(g);
-  if (st === 'locked') {
-    toast(g.parts.some((p) => p.save && !p.protected) ? SAVES_LOCKED : 'Protected system location: it cannot be deleted');
-    return;
-  }
+  if (st === 'locked') { toast(lockReason(g)[1]); return; }
   if (st === 'all') {
     for (const p of g.parts) S.marked.delete(p.path);
     if (g.parts.some(isMarked)) toast('Some folders stay selected: a parent folder is selected');
@@ -1088,10 +1102,7 @@ function toggleMark(item) {
   if (S.marked.has(item.path)) {
     S.marked.delete(item.path);
   } else if (isLocked(item)) {
-    toast(item.mount ? 'Separate volume: scan it from the storage list'
-                     : readOnlyScan() ? 'The system partition is read-only: nothing on it can be deleted'
-                     : !item.protected ? SAVES_LOCKED
-                     : 'Protected system location: it cannot be deleted');
+    toast(lockReason(item)[1]);
     return;
   } else if (isMarked(item)) {
     toast('Already included: a parent folder is selected');
@@ -2836,7 +2847,7 @@ function gameRow(g, i, focused, total) {
   return `<div class="row game-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
     ${checkbox(g, i)}<div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(g.name)}${tid}</div>${when}
-        <div class="size${g.size >= 1e9 ? ' big' : ''}">${fmtSize(g.size)}</div></div>
+        <div class="size">${fmtSize(g.size)}</div></div>
       ${kindGrid(kinds)}
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div>
   </div>`;
@@ -2844,7 +2855,6 @@ function gameRow(g, i, focused, total) {
 
 function row(item, i, focused, style, parentSize) {
   if (style === 3) return gameRow(item, i, focused, parentSize);
-  const big = item.size >= 1e9;
   let mid, sub = '';
   if (style === 4) {
     // Games tab: one of a game's folders.
@@ -2873,7 +2883,7 @@ function row(item, i, focused, style, parentSize) {
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="ico">${iconHtml(item)}</div>
     <div class="mid">${mid}</div>
-    <div class="right"><div class="size${big ? ' big' : ''}">${fmtSize(item.size)}</div><div class="sub">${esc(sub)}</div></div>
+    <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub">${esc(sub)}</div></div>
   </div>`;
 }
 
@@ -2963,7 +2973,9 @@ function renderBrowse() {
     hints += `<div class="hint-right"><div class="pill" data-act="hint" data-a="review">${GLYPH.triangle}
       ${fmtCount(S.marked.size)} selected &middot; ${fmtSize(markedBytes())} &nbsp; Review</div></div>`;
   } else {
-    hints += `<div class="hint-right muted">${glyphText('Press Square to select items to delete or move')}</div>`;
+    // A locked row in focus says why it has a lock instead.
+    const lock = S.mfocus < 0 ? lockReason(focusedItem()) : null;
+    hints += `<div class="hint-right muted">${glyphText(lock ? lock[0] : 'Press Square to select items to delete or move')}</div>`;
   }
   return [h, hints];
 }
