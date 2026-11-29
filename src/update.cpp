@@ -2,16 +2,19 @@
 #include "update.h"
 
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +31,8 @@
 static const char* const kLatestUrl = "https://api.github.com/repos/" UPDATE_REPO "/releases/latest";
 // Newest releases first, for the notes of each version since this one.
 static const char* const kListUrl = "https://api.github.com/repos/" UPDATE_REPO "/releases?per_page=30";
+// This copy's own release, for the checksum of the file it came from.
+static const char* const kCurrentUrl = "https://api.github.com/repos/" UPDATE_REPO "/releases/tags/v" APP_VERSION;
 static const size_t kMaxNotes = 10;          // versions shown in the update dialog
 // Only release files of this project are ever downloaded.
 static const char* const kDownloadPrefix = "https://github.com/" UPDATE_REPO "/releases/download/";
@@ -39,6 +44,19 @@ static const time_t kRetrySec = 5 * 60;       // after one that failed
 // one, which keeps us under GitHub's 60 requests an hour.
 static const time_t kMinGapSec = 60;
 static const size_t kMaxDownload = 64 << 20;  // a payload is ~2 MB
+// Where loaders keep payloads they start at boot. Copies of an older release
+// found there are replaced by the update, so the new version is the one
+// started after a restart.
+// Payload Manager (itsPLK): /data/pldmgr/payloads/{repo,local}/<slot>/<file>,
+// each slot with a meta.json naming the file, its version and checksum, and
+// /data/pldmgr/autoload.txt listing slots to start. DSA_PAYLOADS=dir overrides
+// the payloads folder (its autoload.txt is then the one beside it).
+static const char* const kPayloadsDir = "/data/pldmgr/payloads";
+static const int kMaxDepth = 4;  // folders below kPayloadsDir searched
+// Autoloader and etaHEN folders: a file each, started by its name, so a copy
+// there keeps its name. Each /mnt/<drive> is also searched, and its own
+// ps5_autoloader folder.
+static const char* const kBootDirs[] = {"/data/ps5_autoloader", "/data/etaHEN/payloads"};
 
 // ---------------------------------------------------------------- versions
 
@@ -122,6 +140,68 @@ int CompareVersions(const std::string& a_in, const std::string& b_in) {
   if (ap.size() != bp.size()) return ap.size() < bp.size() ? -1 : 1;
   return 0;
 }
+
+// ---------------------------------------------------------------- SHA-256
+
+namespace {
+
+// SHA-256 (FIPS 180-4), to compare files with the checksums GitHub lists
+// for release files. Built in: the desktop build has no OpenSSL.
+const uint32_t kK[64] = {
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+
+inline uint32_t Rotr(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
+
+void ShaBlock(uint32_t h[8], const unsigned char* p) {
+  uint32_t w[64];
+  for (int i = 0; i < 16; i++)
+    w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 | (uint32_t)p[4 * i + 2] << 8 | p[4 * i + 3];
+  for (int i = 16; i < 64; i++) {
+    uint32_t s0 = Rotr(w[i - 15], 7) ^ Rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+    uint32_t s1 = Rotr(w[i - 2], 17) ^ Rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+    w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+  }
+  uint32_t v[8];
+  std::memcpy(v, h, sizeof v);
+  for (int i = 0; i < 64; i++) {
+    uint32_t e = v[4], a = v[0];
+    uint32_t t1 = v[7] + (Rotr(e, 6) ^ Rotr(e, 11) ^ Rotr(e, 25)) + ((e & v[5]) ^ (~e & v[6])) + kK[i] + w[i];
+    uint32_t t2 = (Rotr(a, 2) ^ Rotr(a, 13) ^ Rotr(a, 22)) + ((a & v[1]) ^ (a & v[2]) ^ (v[1] & v[2]));
+    std::memmove(v + 1, v, 7 * sizeof v[0]);
+    v[4] += t1;
+    v[0] = t1 + t2;
+  }
+  for (int i = 0; i < 8; i++) h[i] += v[i];
+}
+
+// Lowercase hex, as GitHub writes it.
+std::string Sha256Hex(const std::string& data) {
+  uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+  const unsigned char* p = (const unsigned char*)data.data();
+  size_t n = data.size(), i = 0;
+  for (; i + 64 <= n; i += 64) ShaBlock(h, p + i);
+  unsigned char tail[128] = {0};
+  size_t rest = n - i;
+  std::memcpy(tail, p + i, rest);
+  tail[rest] = 0x80;
+  size_t len = rest + 1 + 8 <= 64 ? 64 : 128;
+  uint64_t bits = (uint64_t)n * 8;
+  for (int k = 0; k < 8; k++) tail[len - 1 - k] = (unsigned char)(bits >> (8 * k));
+  ShaBlock(h, tail);
+  if (len == 128) ShaBlock(h, tail + 64);
+  char out[65];
+  for (int k = 0; k < 8; k++) std::snprintf(out + 8 * k, 9, "%08x", h[k]);
+  return out;
+}
+
+}  // namespace
 
 // ---------------------------------------------------------------- HTTPS GET
 
@@ -259,6 +339,7 @@ struct State {
   time_t checked = 0;
   std::string latest, url;
   uint64_t size = 0;
+  std::string digest;  // SHA-256 of the .elf at `url`, empty when GitHub has none
   std::atomic<uint64_t> got{0};
   std::string error;
   std::vector<ReleaseNote> notes;  // versions after this one, up to `notes_for`
@@ -277,35 +358,78 @@ bool Spawn(void* (*fn)(void*)) {
   return ok;
 }
 
-// The newest release and its .elf, read from GitHub.
+// A release and its .elf, read from GitHub.
 struct Release {
   std::string latest, url;
   uint64_t size = 0;
+  std::string digest;  // SHA-256 of the .elf (hex), empty when GitHub has none
 };
 
-bool FetchLatest(Release* r, std::string* err) {
-  Fetch f;
-  if (!Get(kLatestUrl, &f)) {
-    *err = f.error;
-    return false;
-  }
-  r->latest = StripV(JsonString(f.body, "tag_name"));
+// One release's JSON: its tag and its .elf.
+void ParseRelease(const std::string& j, Release* r) {
+  r->latest = StripV(JsonString(j, "tag_name"));
   size_t at = 0;
   for (size_t from = 0;; from = at + 1) {
-    std::string u = JsonString(f.body, "browser_download_url", from, &at);
+    std::string u = JsonString(j, "browser_download_url", from, &at);
     if (u.empty()) break;
     if (u.size() > 4 && u.compare(u.size() - 4, 4, ".elf") == 0) {
       r->url = u;
-      r->size = JsonNumberBefore(f.body, "size", at);
+      r->size = JsonNumberBefore(j, "size", at);
+      // An asset's "digest" comes before its "browser_download_url", after
+      // the previous asset's. It is null for files uploaded before GitHub
+      // kept checksums: then the next asset's must not be taken.
+      size_t dat = std::string::npos;
+      std::string d = JsonString(j, "digest", from, &dat);
+      if (dat < at && d.compare(0, 7, "sha256:") == 0) r->digest = d.substr(7);
       break;
     }
   }
+}
+
+bool FetchRelease(const char* api_url, Release* r, std::string* err) {
+  Fetch f;
+  if (!Get(api_url, &f)) {
+    *err = f.error;
+    return false;
+  }
+  ParseRelease(f.body, r);
   if (r->latest.empty()) {
     *err = "no release found";
     return false;
   }
   return true;
 }
+
+// The releases in GitHub's list, newest first: each one's fields, its assets
+// and "body" included, come after its "tag_name" and before the next one's.
+std::vector<std::string> SplitReleases(const std::string& j) {
+  std::vector<size_t> tags;
+  for (size_t p = j.find("\"tag_name\""); p != std::string::npos; p = j.find("\"tag_name\"", p + 1)) tags.push_back(p);
+  std::vector<std::string> out;
+  for (size_t i = 0; i < tags.size(); i++) {
+    size_t end = i + 1 < tags.size() ? tags[i + 1] : j.size();
+    out.push_back(j.substr(tags[i], end - tags[i]));
+  }
+  return out;
+}
+
+// Releases older than `newer` whose .elf has a checksum on GitHub.
+bool FetchOlder(const std::string& newer, std::vector<Release>* out, std::string* err) {
+  Fetch f;
+  if (!Get(kListUrl, &f)) {
+    *err = f.error;
+    return false;
+  }
+  for (const std::string& one : SplitReleases(f.body)) {
+    Release r;
+    ParseRelease(one, &r);
+    if (!r.latest.empty() && CompareVersions(r.latest, newer) < 0 && !r.digest.empty() && r.size)
+      out->push_back(r);
+  }
+  return true;
+}
+
+bool FetchLatest(Release* r, std::string* err) { return FetchRelease(kLatestUrl, r, err); }
 
 // The notes of every release after this copy, up to `latest`, newest first.
 bool FetchNotes(const std::string& latest, std::vector<ReleaseNote>* out, std::string* err) {
@@ -314,13 +438,8 @@ bool FetchNotes(const std::string& latest, std::vector<ReleaseNote>* out, std::s
     *err = f.error;
     return false;
   }
-  // Each release's fields, its "body" included, come after its "tag_name"
-  // and before the next release's.
-  std::vector<size_t> tags;
-  for (size_t p = f.body.find("\"tag_name\""); p != std::string::npos; p = f.body.find("\"tag_name\"", p + 1)) tags.push_back(p);
-  for (size_t i = 0; i < tags.size() && out->size() < kMaxNotes; i++) {
-    size_t end = i + 1 < tags.size() ? tags[i + 1] : f.body.size();
-    std::string one = f.body.substr(tags[i], end - tags[i]);
+  for (const std::string& one : SplitReleases(f.body)) {
+    if (out->size() >= kMaxNotes) break;
     std::string v = StripV(JsonString(one, "tag_name"));
     if (CompareVersions(v, APP_VERSION) <= 0 || CompareVersions(v, latest) > 0) continue;
     std::string body = JsonString(one, "body");
@@ -386,6 +505,7 @@ void* CheckThread(void*) {
   g.latest = r.latest;
   g.url = r.url;
   g.size = r.size;
+  g.digest = r.digest;
   g.error.clear();
   g.state = newer ? "available" : "none";
   return nullptr;
@@ -434,6 +554,250 @@ bool SendToLoader(const std::string& elf, std::string* err) {
   return true;
 }
 
+// ---------------------------------------------------------------- copies on disk
+
+bool ReadFile(const std::string& path, std::string* out) {
+  FILE* f = std::fopen(path.c_str(), "rb");
+  if (!f) return false;
+  char buf[64 * 1024];
+  size_t n;
+  while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out->append(buf, n);
+  bool ok = !std::ferror(f);
+  std::fclose(f);
+  return ok;
+}
+
+// A file that is an older release of this app: where, and which version.
+struct Copy {
+  std::string path, version;
+};
+
+// Files under `dir` (and its folders, down to `max_depth`) that are exactly
+// one of `olds`: same size, then same SHA-256.
+void FindCopies(const std::string& dir, const std::vector<Release>& olds, int depth, int max_depth,
+                std::vector<Copy>* out) {
+  DIR* d = opendir(dir.c_str());
+  if (!d) return;
+  while (struct dirent* e = readdir(d)) {
+    std::string name = e->d_name;
+    if (name == "." || name == "..") continue;
+    std::string path = dir + "/" + name;
+    struct stat st;
+    if (lstat(path.c_str(), &st) != 0) continue;  // links are not followed
+    if (S_ISDIR(st.st_mode)) {
+      if (depth < max_depth) FindCopies(path, olds, depth + 1, max_depth, out);
+      continue;
+    }
+    if (!S_ISREG(st.st_mode)) continue;
+    std::string digest;
+    for (const Release& r : olds) {
+      if (r.size != (uint64_t)st.st_size) continue;
+      if (digest.empty()) {
+        std::string data;
+        if (!ReadFile(path, &data)) break;
+        digest = Sha256Hex(data);
+      }
+      if (digest == r.digest) {
+        out->push_back({path, r.latest});
+        break;
+      }
+    }
+  }
+  closedir(d);
+}
+
+// Writes `data` beside `path`, then renames it over, so a failure midway
+// leaves the old file whole.
+bool WriteOver(const std::string& path, const std::string& data, std::string* err) {
+  struct stat st;
+  mode_t mode = stat(path.c_str(), &st) == 0 ? (st.st_mode & 07777) : 0644;
+  std::string tmp = path + ".update";
+  FILE* f = std::fopen(tmp.c_str(), "wb");
+  bool ok = f && std::fwrite(data.data(), 1, data.size(), f) == data.size() && std::fflush(f) == 0 &&
+            fsync(fileno(f)) == 0;
+  int e = errno;
+  if (f && std::fclose(f) != 0 && ok) {
+    ok = false;
+    e = errno;
+  }
+  if (ok && (chmod(tmp.c_str(), mode) != 0 || std::rename(tmp.c_str(), path.c_str()) != 0)) {
+    ok = false;
+    e = errno;
+  }
+  if (!ok) {
+    unlink(tmp.c_str());
+    *err = std::strerror(e);
+  }
+  return ok;
+}
+
+std::string JsonEsc(const std::string& v) {
+  std::string out;
+  for (char c : v) {
+    if (c == '"' || c == '\\') out += '\\';
+    if ((unsigned char)c < 0x20) continue;  // none of ours has any
+    out += c;
+  }
+  return out;
+}
+
+// Sets the string value of the first "key" in `text` to `value`. False, and
+// nothing changed, when it has no such string field.
+bool JsonSetString(std::string* text, const std::string& key, const std::string& value) {
+  std::string k = "\"" + key + "\"";
+  for (size_t p = text->find(k); p != std::string::npos; p = text->find(k, p + 1)) {
+    size_t q = text->find_first_not_of(" \t\r\n", p + k.size());
+    if (q == std::string::npos || (*text)[q] != ':') continue;
+    q = text->find_first_not_of(" \t\r\n", q + 1);
+    if (q == std::string::npos || (*text)[q] != '"') return false;
+    size_t e = q + 1;
+    while (e < text->size() && (*text)[e] != '"') e += (*text)[e] == '\\' ? 2 : 1;
+    if (e >= text->size()) return false;
+    text->replace(q + 1, e - q - 1, JsonEsc(value));
+    return true;
+  }
+  return false;
+}
+
+// `name` with the version `from` at its end changed to `to`:
+// ps5-disk-space-analyzer_v1.0.0.elf -> ps5-disk-space-analyzer_v1.0.1.elf.
+// Empty when the name does not end in that version.
+std::string RenamedFor(const std::string& name, const std::string& from, const std::string& to) {
+  std::string tail = from + ".elf";
+  if (name.size() < tail.size() + 2 || name.compare(name.size() - tail.size(), tail.size(), tail) != 0) return "";
+  size_t at = name.size() - tail.size();
+  size_t sep = at - 1;
+  if ((name[sep] == 'v' || name[sep] == 'V') && sep > 0) sep--;
+  char c = name[sep];
+  if (c != '-' && c != '_' && c != '.' && c != ' ') return "";
+  return name.substr(0, at) + to + ".elf";
+}
+
+// The new release, as written into Payload Manager's slots.
+struct NewRelease {
+  std::string version, url, digest;
+};
+
+// A Payload Manager slot whose file was just replaced: its meta.json still
+// gives the old version, checksum and download, and Payload Manager shows that
+// version and offers an update to what is already there. Set them for the new
+// file, and move the file's name to the new version where it carries the old
+// one. Only fields the slot has change; the rest stays as Payload Manager
+// wrote it. A slot without meta.json (Payload Manager before 0.6, which starts
+// files by name) is left alone. Best effort: the new bytes are in place
+// already, and a slot left as it was is only out of date.
+void UpdateSlot(const Copy& c, const NewRelease& n, const std::string& autoload) {
+  size_t slash = c.path.rfind('/');
+  std::string dir = c.path.substr(0, slash), name = c.path.substr(slash + 1);
+  std::string meta_path = dir + "/meta.json", meta;
+  if (!ReadFile(meta_path, &meta) || meta.empty()) return;
+  if (JsonString(meta, "filename") != name) {
+    Log("update: %s does not name %s, left as it is", meta_path.c_str(), name.c_str());
+    return;
+  }
+  std::string text = meta;
+  std::string old_v = JsonString(text, "version");
+  JsonSetString(&text, "version", (!old_v.empty() && (old_v[0] == 'v' || old_v[0] == 'V') ? "v" : "") + n.version);
+  JsonSetString(&text, "checksum", n.digest);
+  JsonSetString(&text, "url", n.url);
+  JsonSetString(&text, "source_direct", n.url);
+
+  // A boot list that names the file (not the slot) would lose it.
+  std::string to = RenamedFor(name, c.version, n.version), moved;
+  struct stat st;
+  if (to.empty()) {
+  } else if (autoload.find(name) != std::string::npos) {
+    Log("update: %s keeps its name: autoload.txt names it", c.path.c_str());
+  } else if (lstat((dir + "/" + to).c_str(), &st) == 0) {
+    Log("update: %s keeps its name: %s exists", c.path.c_str(), to.c_str());
+  } else if (std::rename(c.path.c_str(), (dir + "/" + to).c_str()) != 0) {
+    Log("update: could not rename %s: %s", c.path.c_str(), std::strerror(errno));
+  } else {
+    moved = dir + "/" + to;
+    JsonSetString(&text, "filename", to);
+    std::string pp = JsonString(text, "payload_path");
+    if (pp.size() > name.size() && pp.compare(pp.size() - name.size() - 1, name.size() + 1, "/" + name) == 0)
+      JsonSetString(&text, "payload_path", pp.substr(0, pp.size() - name.size()) + to);
+  }
+  if (text == meta) return;
+  std::string err;
+  if (WriteOver(meta_path, text, &err)) {
+    Log("update: %s now says v%s%s", meta_path.c_str(), n.version.c_str(),
+        moved.empty() ? "" : (", file renamed to " + to).c_str());
+  } else {
+    // A slot naming a missing file would not start: put the name back.
+    if (!moved.empty()) std::rename(moved.c_str(), c.path.c_str());
+    Log("update: could not write %s: %s", meta_path.c_str(), err.c_str());
+  }
+}
+
+// Replaces the copies of older releases that loaders start at boot with
+// `elf`, the new version. Only files that are exactly one of this project's
+// release files (same SHA-256 as GitHub lists for it) are touched: never a
+// build of one's own, another payload, or a newer copy. Nothing is replaced
+// when GitHub cannot say.
+void ReplaceCopiesOnDisk(const std::string& elf, const NewRelease& n) {
+#if defined(__PROSPERO__)
+  std::string root;
+  bool have_root = true;
+#else
+  const char* r = std::getenv("DSA_CONSOLE_ROOT");
+  std::string root = r ? r : "";
+  bool have_root = !root.empty();
+#endif
+  const char* env = std::getenv("DSA_PAYLOADS");
+  std::string pm = env && *env ? env : have_root ? root + kPayloadsDir : "";
+  if (pm.empty()) return;  // a computer with nothing to search
+
+  std::vector<Release> olds;
+  std::string err;
+  if (!FetchOlder(n.version, &olds, &err)) {
+    Log("update: release list not read (%s), looking for v%s only", err.c_str(), APP_VERSION);
+    Release cur;
+    std::string cerr;
+    if (FetchRelease(kCurrentUrl, &cur, &cerr) && !cur.digest.empty() && cur.size) olds.push_back(cur);
+  }
+  if (olds.empty()) {
+    Log("update: copies on disk left as they are: no release checksums");
+    return;
+  }
+
+  std::vector<Copy> in_pm, elsewhere;
+  FindCopies(pm, olds, 0, kMaxDepth, &in_pm);
+  if (have_root) {
+    for (const char* d : kBootDirs) FindCopies(root + d, olds, 0, 0, &elsewhere);
+    if (DIR* d = opendir((root + "/mnt").c_str())) {
+      while (struct dirent* e = readdir(d)) {
+        std::string m = e->d_name;
+        if (m == "." || m == "..") continue;
+        std::string drive = root + "/mnt/" + m;
+        FindCopies(drive, olds, 0, 0, &elsewhere);
+        FindCopies(drive + "/ps5_autoloader", olds, 0, 0, &elsewhere);
+      }
+      closedir(d);
+    }
+  }
+  if (in_pm.empty() && elsewhere.empty()) Log("update: no copy of an older version to replace");
+
+  std::string autoload;
+  size_t slash = pm.rfind('/');
+  if (slash != std::string::npos) ReadFile(pm.substr(0, slash) + "/autoload.txt", &autoload);
+  for (const Copy& c : in_pm) {
+    if (!WriteOver(c.path, elf, &err)) {
+      Log("update: could not replace %s: %s", c.path.c_str(), err.c_str());
+      continue;
+    }
+    Log("update: replaced %s (v%s) with v%s", c.path.c_str(), c.version.c_str(), n.version.c_str());
+    UpdateSlot(c, n, autoload);
+  }
+  for (const Copy& c : elsewhere) {
+    if (WriteOver(c.path, elf, &err))
+      Log("update: replaced %s (v%s) with v%s", c.path.c_str(), c.version.c_str(), n.version.c_str());
+    else
+      Log("update: could not replace %s: %s", c.path.c_str(), err.c_str());
+  }
+}
+
 void* InstallThread(void*) {
   // Always install the newest release, even when a newer one came out after
   // the update was found. If GitHub cannot be asked, the one found is used.
@@ -448,8 +812,9 @@ void* InstallThread(void*) {
     r.latest = g.latest;
     r.url = g.url;
     r.size = g.size;
+    r.digest = g.digest;
   }
-  std::string url = r.url, latest = r.latest;
+  std::string url = r.url, latest = r.latest, digest = r.digest;
   uint64_t size = r.size;
   Fetch f;
   if (err.empty()) {
@@ -458,12 +823,14 @@ void* InstallThread(void*) {
       g.latest = latest;
       g.url = url;
       g.size = size;
+      g.digest = digest;
     }
     Log("update: downloading %s", url.c_str());
     f.got = &g.got;
     if (!Get(url, &f)) err = "Download failed: " + f.error;
     else if (size && f.body.size() != size) err = "Download incomplete (" + std::to_string(f.body.size()) + " of " + std::to_string(size) + " bytes)";
     else if (f.body.size() < 4 || f.body.compare(0, 4, "\x7f" "ELF") != 0) err = "The downloaded file is not a payload";
+    else if (!digest.empty() && Sha256Hex(f.body) != digest) err = "The download does not match its checksum on GitHub";
   }
 
   if (err.empty()) {
@@ -471,6 +838,8 @@ void* InstallThread(void*) {
       std::lock_guard<std::mutex> lock(g.mu);
       g.state = "installing";
     }
+    // Before the hand-over: once the loader has the new copy, this one stops.
+    ReplaceCopiesOnDisk(f.body, {latest, url, digest.empty() ? Sha256Hex(f.body) : digest});
     Log("update: sending %zu bytes to the ELF loader", f.body.size());
     if (SendToLoader(f.body, &err)) {
       {
