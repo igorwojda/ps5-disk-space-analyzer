@@ -87,7 +87,7 @@ function askUpdate() {
   const u = S.update;
   showDialog({
     title: `Update to v${u.latest}?`,
-    lines: ['Payload Manager installs the new version, and it starts in place of this one.'],
+    lines: ['Payload Manager will install the new version and start it.'],
     notes: u.notes || [], noteScroll: 0,
     buttons: ['Not now', 'Update'], cancel: 0, focus: 1,
     onChoose: (i) => { if (i === 1) runUpdate(); },
