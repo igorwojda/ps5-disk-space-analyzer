@@ -26,6 +26,10 @@ struct UpdateStatus {
   // "failed" (install failed; can be tried again)
   std::string state;
   bool checking = false;  // a check is running (a found update stays installable)
+  // Payload Manager answered, but did not install this copy from a catalog
+  // (sent to the ELF loader, uploaded, or from a removed source): no updates
+  // until it is installed from the catalog. False when it could not be asked.
+  bool unmanaged = false;
   std::string current;    // APP_VERSION
   std::string latest;     // newest version, without the leading "v"
   std::string error;

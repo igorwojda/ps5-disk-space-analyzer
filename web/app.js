@@ -77,6 +77,7 @@ const ICON = {
   gear: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
   report: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h9l5 5v15H6zm8 1.5V8h4.5zM9 18h2v-5H9zm3.5 0h2v-8h-2zm3.5 0h2v-3h-2z" fill-rule="evenodd"/></svg>',
   info: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 8h2.6v8h-2.6zm1.3-4.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>',
+  warn: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2 1 21h22zm-1.3 7h2.6v6h-2.6zm0 7.5h2.6V19h-2.6z"/></svg>',
   update: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.5 3h3v8.2l3.1-3.1 2.1 2.1L12 16.9l-6.7-6.7 2.1-2.1 3.1 3.1zM4 18.5h16V21H4z"/></svg>',
   sort: '<svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6h7M14 12h5M14 18h3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   filter: '<svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor"/></svg>',
@@ -600,8 +601,9 @@ function setTab(t) {
 
 let toastTimer = 0;
 // Escape text and draw button names (Cross, Square...) as their glyphs.
+// Also turns **text** into bold.
 const glyphText = (s) => esc(s).replace(/\b(Cross|Circle|Square|Triangle)\b/g,
-  (m) => `<span class="ig">${GLYPH[m.toLowerCase()]}</span>`);
+  (m) => `<span class="ig">${GLYPH[m.toLowerCase()]}</span>`).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 function toast(msg) {
   const t = $('#toast');
@@ -2028,22 +2030,26 @@ function input(a, src) {
 // buttons in the top right corner or -2 for the cards in the Other section
 // below the storages (S.hbtn picks the button or card in that row).
 const HOME_BTNS = {
-  '-3': [['Settings', 'gear', () => openSettings()], ['About', 'info', () => openAbout()]],
+  '-3': [['Update', 'warn', () => askInstallFromCatalog(), 'warn'],
+    ['Settings', 'gear', () => openSettings()], ['About', 'info', () => openAbout()]],
   '-2': [['Export Report', 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
+// The buttons of a row shown now: Update only for a copy Payload Manager
+// cannot update (update.js).
+const homeRow = (row) => HOME_BTNS[row].filter((b) => b[1] !== 'warn' || updatesOff());
 
 // Other section: what each card says under its name.
 const HOME_TOOLS = { 'Export Report': 'An HTML file listing every folder and file, to keep or share' };
 
 function homeBtns(row) {
   if (row === -2) {
-    return HOME_BTNS[row].map((b, i) =>
+    return homeRow(row).map((b, i) =>
       `<div class="card tool${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">
         <div class="ico">${ICON[b[1]]}</div><div class="name ellipsis">${b[0]}</div>
         <div class="path">${esc(HOME_TOOLS[b[0]] || '')}</div></div>`).join('');
   }
-  return HOME_BTNS[row].map((b, i) =>
-    `<div class="home-btn${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${b[0]}</span></div>`).join('');
+  return homeRow(row).map((b, i) =>
+    `<div class="home-btn${b[3] ? ` ${b[3]}` : ''}${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${b[0]}</span></div>`).join('');
 }
 
 // Drives plugged into the console (M.2 slot, USB) rather than its own SSD.
@@ -2072,7 +2078,8 @@ function homeInput(a) {
   const prev = S.hfocus;
   S.hreveal = true;
   if (S.hfocus <= -2) {
-    const btns = HOME_BTNS[S.hfocus];
+    const btns = homeRow(S.hfocus);
+    S.hbtn = Math.min(S.hbtn, btns.length - 1);
     if (a === 'left' && S.hbtn > 0) S.hbtn--;
     else if (a === 'right' && S.hbtn < btns.length - 1) S.hbtn++;
     else if (a === 'down' && S.hfocus === -3) S.hfocus = upd ? -1 : n ? 0 : -2;
@@ -2235,7 +2242,7 @@ function act(el) {
   switch (k) {
     case 'storage': S.hfocus = i; startScan(S.storages[i]); break;
     case 'update': S.hfocus = -1; askUpdate(); break;
-    case 'hbtn': S.hfocus = Number(el.dataset.r); S.hbtn = i; HOME_BTNS[S.hfocus][i][2](); break;
+    case 'hbtn': S.hfocus = Number(el.dataset.r); S.hbtn = i; homeRow(S.hfocus)[i][2](); break;
     case 'tab': setTab(i); S.hover = null; render(); break;
     case 'crumb': S.tab = 0; openNode(i); break;
     case 'check': {
@@ -3311,6 +3318,7 @@ function renderDialog() {
   };
   box.innerHTML = `<div class="dlg"><h2>${esc(d.title)}</h2>
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
+    ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
     ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
     ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="url" value="${esc(d.input.value)}"

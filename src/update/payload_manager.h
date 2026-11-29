@@ -21,8 +21,10 @@ struct Copy {
 
 // True when Payload Manager runs, its API is on, and it installed this app
 // from a catalog it can update from. False otherwise (the app is updated
-// from GitHub then). `refresh` asks for a fresh catalog.
-bool FindCopy(bool refresh, Copy* out);
+// from GitHub then). `refresh` asks for a fresh catalog. `answered` (when
+// given) is true when Payload Manager listed its copies of this app, so a
+// false return means it has none it can update, not that it could not be asked.
+bool FindCopy(bool refresh, Copy* out, bool* answered = nullptr);
 
 // Replaces the stored file with the catalog's newest version (nothing
 // happens when it already has it). `slot` may change; `version` is the

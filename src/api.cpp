@@ -1176,7 +1176,8 @@ void ApiHandle(const Request& req, Response& res) {
   if (p == "/api/update") {
     auto c = req.query.find("check");
     UpdateStatus u = GetUpdateStatus(c != req.query.end() && c->second == "1");
-    Json(res, 200, "{\"state\":" + Str(u.state) + ",\"checking\":" + (u.checking ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
+    Json(res, 200, "{\"state\":" + Str(u.state) + ",\"checking\":" + (u.checking ? "true" : "false") +
+                       ",\"unmanaged\":" + (u.unmanaged ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
                        Str(u.latest) + ",\"error\":" + Str(u.error) + ",\"notes\":" + NotesJson(u.notes) + "}");
     return;
   }

@@ -130,7 +130,8 @@ std::string ErrorText(const Reply& r) {
 
 }  // namespace
 
-bool FindCopy(bool refresh, Copy* out) {
+bool FindCopy(bool refresh, Copy* out, bool* answered) {
+  if (answered) *answered = false;
   Reply info;
   if (!Request("GET", "info", kQuickSec, &info)) return false;  // not running
   if (info.status != 200 || !JsonBool(info.body, "ok")) {
@@ -147,6 +148,7 @@ bool FindCopy(bool refresh, Copy* out) {
     Log("update: Payload Manager status failed (%d), no updates", st.status);
     return false;
   }
+  if (answered) *answered = true;
   // Of the copies it can update, the one with the newest catalog version.
   bool found = false;
   for (const std::string& s : JsonObjects(st.body, "slots")) {

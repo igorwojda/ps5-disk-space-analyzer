@@ -6,11 +6,15 @@
 // stores the new version and starts it, so autoload starts the new one too.
 // Home shows an Update card (also first in the Options menu). While the update
 // runs, the updating screen shows a spinning circle; the new copy replaces this
-// one and the page reloads.
+// one and the page reloads. A copy Payload Manager cannot update gets a
+// yellow Update button on home instead, telling how to get updates.
 'use strict';
 
 // A newer version. The server checks when asked and keeps the answer.
 const updateReady = () => !!S.update && (S.update.state === 'available' || S.update.state === 'failed');
+// Payload Manager answered but did not install this copy from its catalog, so
+// it gets no updates: home shows the yellow Update button.
+const updatesOff = () => !!S.update && !!S.update.unmanaged;
 
 // Asks for a fresh check (the server skips it when the last one is under a
 // minute old) and follows it until it ends. A known update stays shown meanwhile.
@@ -25,9 +29,11 @@ async function loadUpdate() {
       try { u = await api(path); } catch (e) { return; }
       path = '/api/update';
       if (S.screen === 'updating') return;
-      const was = updateReady() ? S.update.latest : '';
+      const was = updateReady() ? S.update.latest : '', off = updatesOff();
       if (u.state !== 'checking') S.update = u;
-      if ((updateReady() ? S.update.latest : '') !== was && S.screen === 'home') render();
+      // The Update button is first in its row: keep the same button focused.
+      if (updatesOff() !== off && S.hfocus === -3) S.hbtn = Math.max(0, S.hbtn + (off ? -1 : 1));
+      if (((updateReady() ? S.update.latest : '') !== was || updatesOff() !== off) && S.screen === 'home') render();
       if (!u.checking && u.state !== 'checking') return;
       await new Promise((r) => setTimeout(r, 1500));
     }
@@ -58,6 +64,15 @@ function askUpdate() {
     notes: u.notes || [], noteScroll: 0,
     buttons: ['Not now', 'Update'], cancel: 0, focus: 1,
     onChoose: (i) => { if (i === 1) runUpdate(); },
+  });
+}
+
+// Home's yellow Update button (updatesOff): tells how to get updates.
+function askInstallFromCatalog() {
+  showDialog({
+    title: 'Update',
+    lines: ['In-app updates are disabled. To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog.'],
+    link: ['github.com/itsPLK/ps5-payload-manager', 'https://github.com/itsPLK/ps5-payload-manager'],
   });
 }
 

@@ -310,6 +310,10 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .home-btn.focus .gear { color: var(--text); }
 .home-btn .gear { width: calc(34px * var(--fs)); height: calc(34px * var(--fs)); color: var(--dim); }
 [data-compact="1"] .home-btn .gear { display: none; }
+.home-btn.warn, .home-btn.warn .gear { color: var(--warn); }
+.home-btn.warn { box-shadow: 0 0 0 2px var(--warn); }
+.home-btn.warn.focus { background: var(--warn); color: #1a1300; box-shadow: 0 0 0 4px var(--focus-ring); }
+.home-btn.warn.focus .gear { color: #1a1300; }
 /* The storage list: internal drives, then external ones, each under a title.
    It scrolls above the hints bar; the padding keeps the focus ring inside it. */
 .cards {
@@ -513,3 +517,5 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .about-grid .v { font-size: calc(28px * var(--fs)); color: var(--text); overflow-wrap: anywhere; }
 .about-grid .v a { color: var(--size); text-decoration: underline; text-underline-offset: 4px; }
 .about-grid .v a:hover { color: var(--text); }
+.dlg-link a { color: var(--size); text-decoration: underline; text-underline-offset: 4px; }
+.dlg-link a:hover { color: var(--text); }
