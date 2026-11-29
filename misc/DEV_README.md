@@ -236,6 +236,28 @@ Settings live in one file the payload owns:
 
 Code: [src/settings.cpp](../src/settings.cpp).
 
+## Keep data from outside the app up to date
+
+Some screens show state the app does not own: which drives are mounted, free
+space, installed games, files another app changed. That state changes without
+the app knowing, so the screen must watch it itself.
+
+- **Ask again every 2 seconds** while the screen that shows it is open. Redraw
+  only when something on screen would read differently (free space moves by a
+  few bytes all the time), and keep focus on the same item.
+- **Watch only while needed:** stop when the screen closes or a dialog covers
+  it, so nothing polls in the background for a screen nobody sees.
+- **Do not trust `document.hidden`:** the console's browser can still report
+  hidden after the user comes back, so a check skipped while hidden never runs
+  again. Gate on the screen, not on visibility.
+- **Check once on return** (`visibilitychange`, `pageshow`) instead of waiting
+  for the next tick, and say what changed (a toast).
+- **Answer cheaply:** the route the screen polls must not wait on a long lock
+  (a scan), or every poll stalls behind it.
+
+Example: Home and the drive list (`pollStorages()` in
+[web/app.js](../web/app.js), `/api/storages` in [src/api.cpp](../src/api.cpp)).
+
 ## Logs: one file per day
 
 The payload logs to `/data/disk-space-analyzer/log/YYYY-MM-DD.log`, in the same

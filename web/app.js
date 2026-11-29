@@ -520,10 +520,12 @@ async function loadStorages() {
 // A USB drive or M.2 SSD plugged in or pulled out while home is on screen:
 // ask again every few seconds and redraw the cards when the list changed. The
 // focus stays on the same drive; a dialog open meanwhile holds the old list.
+// It keeps asking while the page is hidden: the console's browser can report
+// hidden after coming back, and a drive changed meanwhile would never show.
 const STORAGE_POLL_MS = 2000;
 let storagePolling = false;
 async function pollStorages() {
-  if (storagePolling || S.screen !== 'home' || S.dialog || document.hidden) return;
+  if (storagePolling || S.screen !== 'home' || S.dialog) return;
   storagePolling = true;
   let list;
   try { list = await api('/api/storages'); } catch (e) { list = null; }
@@ -818,7 +820,7 @@ async function refreshScan(place = currentPlace()) {
 let hiddenAt = 0;
 function onReturn() {
   if (S.screen === 'browse' || S.screen === 'review') refreshScan();
-  else if (S.screen === 'home') loadStorages().then(render);
+  else if (S.screen === 'home') pollStorages();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
