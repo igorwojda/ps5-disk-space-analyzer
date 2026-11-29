@@ -37,8 +37,6 @@ up space, so you can choose what to remove.
 
 ![Folders, sorted by size](docs/screenshots/folders.png)
 
-![Biggest files on the drive](docs/screenshots/biggest-files.png)
-
 ![Games, with everything each game uses](docs/screenshots/games.png)
 
 ## Get started
