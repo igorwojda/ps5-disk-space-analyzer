@@ -45,16 +45,16 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const SIZE_UNITS = [N_('KB'), N_('MB'), N_('GB'), N_('TB'), N_('PB')];
 function fmtSize(b) {
-  if (!b) return 'Zero KB';
-  const u = ['bytes', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  if (!b) return t('Zero KB');
   let v = b, i = 0;
   while (v >= 1000 && i < 5) { v /= 1000; i++; }
-  if (i === 0) return b + ' bytes';
-  return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + ' ' + u[i];
+  if (i === 0) return tn(b, '{n} byte', '{n} bytes');
+  return t('{size} {unit}', { size: fmtNum(v, v >= 100 ? 0 : v >= 10 ? 1 : 2), unit: t(SIZE_UNITS[i - 1]) });
 }
-const fmtCount = (n) => Number(n).toLocaleString('en-US');
-const fmtPct = (f) => (f >= 0.1 ? (f * 100).toFixed(0) : (f * 100).toFixed(1)) + '%';
+const fmtCount = (n) => fmtNum(Number(n));
+const fmtPct = (f) => fmtNum(f * 100, f >= 0.1 ? 0 : 1) + '%';
 
 async function api(path, method = 'GET', body) {
   // X-DSA: the server takes changes only with it, which other sites' pages cannot send.
@@ -179,25 +179,29 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // The Settings screen shows them as cards, two per row, in this order. kind:
 // switch (on/off), choice (one button per value) or stepper (- value +).
 const SETTINGS = [
-  { key: 'textSize', label: 'Interface size', kind: 'stepper', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
-    show: (v) => Math.round(v * 100) + '%',
-    desc: 'Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.' },
-  { key: 'theme', label: 'Theme', kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
-    show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v],
-    desc: 'Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.' },
-  { key: 'fullscreen', label: 'Full screen', kind: 'switch', values: [false, true], def: false, ps5: true,
-    desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
-  { key: 'remote', label: 'Remote Management', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
-    desc: (v) => (v ? 'Phones and computers on your network can open the app at this address:'
-                    : 'Turn on to let phones and computers on your network open the app.'),
+  // list: one button with the value, Cross opens a list to choose from.
+  { key: 'lang', label: N_('Language'), kind: 'list', values: ['auto'].concat(Object.keys(LANGS)), def: 'auto',
+    show: (v) => (v === 'auto' ? t('System: {lang}', { lang: LANGS[resolveLang('auto', systemLang())] }) : LANGS[v]),
+    desc: N_('System uses the language of the console, or of the device showing the app.') },
+  { key: 'textSize', label: N_('Interface size'), kind: 'stepper', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
+    show: (v) => fmtNum(Math.round(v * 100)) + '%',
+    desc: N_('Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.') },
+  { key: 'theme', label: N_('Theme'), kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
+    show: (v) => ({ blue: t('Blue'), black: t('Pure black'), contrast: t('High contrast') })[v],
+    desc: N_('Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.') },
+  { key: 'fullscreen', label: N_('Full screen'), kind: 'switch', values: [false, true], def: false, ps5: true,
+    desc: N_('Hides the browser address bar and toolbar, so the app fills the whole screen.') },
+  { key: 'remote', label: N_('Remote Management'), kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
+    desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
+                    : t('Turn on to let phones and computers on your network open the app.')),
     addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
   // Shown as Protect game saves, so its switch is the opposite of the stored
   // deleteSaves (invert). Protected: save folders can't be selected, and a
   // delete keeps every save folder, even inside a selected folder (the payload
   // checks too).
-  { key: 'deleteSaves', label: 'Protect game saves', kind: 'switch', invert: true, values: [false, true], def: false,
-    desc: (v) => (v ? 'Game save folders can be selected and deleted like any other folder.'
-                    : 'Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.') },
+  { key: 'deleteSaves', label: N_('Protect game saves'), kind: 'switch', invert: true, values: [false, true], def: false,
+    desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
+                    : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
 const settings = {};
 let savedSettings = {};       // settings.json, as the payload last sent it
@@ -281,6 +285,78 @@ function applySettings() {
   clampList('nfocus', 'nscroll', S.gnode ? S.gnode.children.length : 0);
 }
 
+// The console's own language, when the page is open on the PS5 itself.
+const systemLang = () => (LOCAL && serverInfo ? serverInfo.systemLang : '');
+// Shows the language the Language setting asks for.
+const applyLang = () => setLang(resolveLang(settings.lang, systemLang()));
+
+// A flag for each language (LANGS), drawn here: the console's browser has no
+// emoji font. A language spoken in many countries gets one of them: English
+// the UK, Arabic Saudi Arabia, Spanish Spain, Persian Iran. 30x20, simplified.
+const LANG_FLAGS = (() => {
+  const W = '#fff';
+  const svg = (body) => `<svg class="flag" viewBox="0 0 30 20" preserveAspectRatio="none">${body}</svg>`;
+  const rows = (cols) => cols.map((c, i) => `<rect y="${(20 / cols.length) * i}" width="30" height="${20 / cols.length + 0.05}" fill="${c}"/>`).join('');
+  const columns = (cols) => cols.map((c, i) => `<rect x="${10 * i}" width="10.05" height="20" fill="${c}"/>`).join('');
+  const star = (cx, cy, r, fill, rot = 0) => {
+    const pts = [];
+    for (let k = 0; k < 10; k++) {
+      const a = rot + (Math.PI / 5) * k - Math.PI / 2, rr = k % 2 ? r * 0.382 : r;
+      pts.push(`${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`);
+    }
+    return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
+  };
+  return {
+    en: svg('<rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/>' +
+      '<path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" stroke-width="1.5"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6"/>' +
+      '<path d="M15 0V20M0 10H30" stroke="#C8102E" stroke-width="3.4"/>'),
+    ar: svg('<rect width="30" height="20" fill="#006C35"/><path d="M8 7.5h14M10 10h10" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>' +
+      '<path d="M8.5 13.5h13" stroke="#fff" stroke-width="1"/>'),
+    bn: svg('<rect width="30" height="20" fill="#006A4E"/><circle cx="13.5" cy="10" r="6" fill="#F42A41"/>'),
+    de: svg(rows(['#000', '#DD0000', '#FFCE00'])),
+    es: svg('<rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/>'),
+    fa: svg(rows(['#239F40', W, '#DA0000']) + '<circle cx="15" cy="10" r="2" fill="none" stroke="#DA0000" stroke-width="0.9"/>'),
+    fr: svg(columns(['#002395', W, '#ED2939'])),
+    hi: svg(rows(['#FF9933', W, '#138808']) + '<circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" stroke-width="0.7"/>'),
+    hu: svg(rows(['#CE2939', W, '#477050'])),
+    id: svg(rows(['#FF0000', W])),
+    it: svg(columns(['#009246', W, '#CE2B37'])),
+    ja: svg('<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>'),
+    ko: svg('<rect width="30" height="20" fill="#fff"/><path d="M10 10a5 5 0 0 1 10 0z" fill="#CD2E3A"/><path d="M10 10a5 5 0 0 0 10 0z" fill="#0047A0"/>' +
+      '<circle cx="12.5" cy="10" r="2.5" fill="#CD2E3A"/><circle cx="17.5" cy="10" r="2.5" fill="#0047A0"/>' +
+      '<path d="M4 4.5l3-2.2M4.8 5.6l3-2.2M5.6 6.7l3-2.2M26 4.5l-3-2.2M25.2 5.6l-3-2.2M24.4 6.7l-3-2.2M4 15.5l3 2.2M4.8 14.4l3 2.2M5.6 13.3l3 2.2' +
+      'M26 15.5l-3 2.2M25.2 14.4l-3 2.2M24.4 13.3l-3 2.2" stroke="#000" stroke-width="0.7"/>'),
+    pl: svg(rows([W, '#DC143C'])),
+    'pt-BR': svg('<rect width="30" height="20" fill="#009C3B"/><path d="M15 2.5L27 10 15 17.5 3 10z" fill="#FFDF00"/>' +
+      '<circle cx="15" cy="10" r="4.4" fill="#002776"/>'),
+    ru: svg(rows([W, '#0039A6', '#D52B1E'])),
+    th: svg('<rect width="30" height="20" fill="#A51931"/><rect y="3.33" width="30" height="13.34" fill="#F4F5F8"/>' +
+      '<rect y="6.67" width="30" height="6.66" fill="#2D2A4A"/>'),
+    tr: svg('<rect width="30" height="20" fill="#E30A17"/><circle cx="11.5" cy="10" r="5" fill="#fff"/><circle cx="12.8" cy="10" r="4" fill="#E30A17"/>' +
+      star(18.2, 10, 2.3, W, -Math.PI / 2)),
+    vi: svg('<rect width="30" height="20" fill="#DA251D"/>' + star(15, 10, 6, '#FFFF00')),
+    'zh-CN': svg('<rect width="30" height="20" fill="#DE2910"/>' + star(5, 5, 3, '#FFDE00') + star(10, 2, 1, '#FFDE00', 0.4) +
+      star(12, 4, 1, '#FFDE00', 0.8) + star(12, 7, 1, '#FFDE00', 0) + star(10, 9, 1, '#FFDE00', 0.4)),
+    'zh-TW': svg('<rect width="30" height="20" fill="#FE0000"/><rect width="15" height="10" fill="#000095"/>' +
+      star(7.5, 5, 3.4, W) + '<circle cx="7.5" cy="5" r="1.9" fill="#000095"/><circle cx="7.5" cy="5" r="1.6" fill="#fff"/>'),
+    auto: '<svg class="flag globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M2.5 12h19M12 2.5c-3.2 3-3.2 16 0 19M12 2.5c3.2 3 3.2 16 0 19" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  };
+})();
+const langFlag = (v) => LANG_FLAGS[v] || '';
+
+// Language: every language in its own name, in a grid; the current one has a check.
+function chooseLang(i) {
+  const d = SETTINGS[i];
+  const names = d.values.map((v) => (v === 'auto' ? t('System: {lang}', { lang: LANGS[resolveLang('auto', systemLang())] }) : LANGS[v]));
+  const cur = d.values.indexOf(settings[d.key]);
+  showDialog({
+    title: t('Language'), cols: 3, lead: 1, list: true, buttons: names.concat(t('Close')), icons: d.values.map(langFlag),
+    focus: Math.max(0, cur), current: cur, cancel: names.length,
+    onChoose: (k) => { if (k < names.length && d.values[k] !== settings[d.key]) setSetting(d, d.values[k]); },
+  });
+}
+
 // Step a setting through its values; applied (and saved) at once.
 function stepSetting(i, dir) {
   const d = SETTINGS[i];
@@ -297,6 +373,8 @@ function activateSetting(i, part) {
     else setSetting(d, !v);
   } else if (d.kind === 'choice') {
     if (d.values[part] !== v) setSetting(d, d.values[part]);
+  } else if (d.kind === 'list') {
+    chooseLang(i);
   } else {
     stepSetting(i, part ? 1 : -1);
   }
@@ -305,24 +383,25 @@ function activateSetting(i, part) {
 // Game saves are protected unless protection is turned off, after a warning.
 function askUnprotectSaves(i) {
   showDialog({
-    title: 'Turn off game save protection?',
-    lines: ['Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.',
-            'Uninstalling a game never deletes its saves, whatever this is set to.'],
-    buttons: ['Keep protected', 'Turn off'], cancel: 0, focus: 0, danger: true,
+    title: t('Turn off game save protection?'),
+    lines: [t('Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.'),
+            t('Uninstalling a game never deletes its saves, whatever this is set to.')],
+    buttons: [t('Keep protected'), t('Turn off')], cancel: 0, focus: 0, danger: true,
     onChoose: (c) => { if (c === 1) setSetting(SETTINGS[i], true); },
   });
 }
 
 // What can't be selected: protected locations, and saves unless allowed.
 const isLocked = (item) => !!(item.protected || (item.save && !settings.deleteSaves));
-const SAVES_LOCKED = 'Game saves are protected. To delete them, turn off Protect game saves in Settings';
+const SAVES_LOCKED = N_('Game saves are protected. To delete them, turn off Protect game saves in Settings');
 
 // Why an item can't be selected, as [button bar line while it has focus, toast on Square].
+// English, translated where shown: t(LOCKS[k][0]).
 const LOCKS = {
-  mount: ['Separate volume · scan it from the storage list', 'Separate volume: scan it from the storage list'],
-  system: ['Read-only: the system partition', 'The system partition is read-only: nothing on it can be deleted'],
-  saves: ['Protected: game saves · change in Settings', SAVES_LOCKED],
-  protected: ['Protected: system location', 'Protected system location: it cannot be deleted'],
+  mount: [N_('Separate volume · scan it from the storage list'), N_('Separate volume: scan it from the storage list')],
+  system: [N_('Read-only: the system partition'), N_('The system partition is read-only: nothing on it can be deleted')],
+  saves: [N_('Protected: game saves · change in Settings'), SAVES_LOCKED],
+  protected: [N_('Protected: system location'), N_('Protected system location: it cannot be deleted')],
 };
 function lockReason(item) {
   if (!item) return null;
@@ -339,6 +418,7 @@ async function setSetting(d, v) {
   const old = settings[d.key];
   settings[d.key] = v;
   applySettings();
+  if (d.key === 'lang') await applyLang();
   render();
   try {
     if (d.route) settings[d.key] = (await api(`${d.route}?on=${v ? 1 : 0}`, 'POST'))[d.key];
@@ -346,12 +426,13 @@ async function setSetting(d, v) {
     if (d.key === 'deleteSaves' && !v) {
       let n = 0;
       for (const [k, m] of S.marked) if (m.save) { S.marked.delete(k); n++; }
-      if (n) toast(`${fmtCount(n)} selected save ${n === 1 ? 'folder was' : 'folders were'} unselected`);
+      if (n) toast(tn(n, '{n} selected save folder was unselected', '{n} selected save folders were unselected'));
     }
   } catch (e) {
     settings[d.key] = old;
     applySettings();
-    toast('Could not change ' + d.label + ': ' + e.message);
+    if (d.key === 'lang') await applyLang();
+    toast(t('Could not change {setting}: {error}', { setting: t(d.label), error: ts(e.message) }));
   }
   renderStatus();
   render();
@@ -378,10 +459,10 @@ async function applyFullscreen(auto) {
   try {
     r = await api(`/api/browser-layout?full=${full ? 1 : 0}${auto ? '&auto=1' : ''}`, 'POST');
   } catch (e) {
-    toast('Could not switch the browser: ' + e.message);
+    toast(t('Could not switch the browser: {error}', { error: ts(e.message) }));
     return;
   }
-  if (r.started) toast(full ? 'Switching to full screen…' : 'Switching back to a window…');
+  if (r.started) toast(full ? t('Switching to full screen…') : t('Switching back to a window…'));
 }
 
 // Offered once, on the first start in a windowed browser. The answer is noted as
@@ -391,10 +472,10 @@ function askFullscreen() {
   if (!ON_PS5 || !settingsLoaded || savedSettings.fullscreenAsked || settings.fullscreen ||
       browserFullscreen() || S.dialog) return;
   showDialog({
-    title: 'Use full screen?',
-    lines: ['The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.',
-            'You can change it later in Settings, Full screen.'],
-    buttons: ['Not now', 'Full screen'], cancel: 0, focus: 1,
+    title: t('Use full screen?'),
+    lines: [t('The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.'),
+            t('You can change it later in Settings, Full screen.')],
+    buttons: [t('Not now'), t('Full screen')], cancel: 0, focus: 1,
     onChoose: async (i) => {
       try { await saveSetting('fullscreenAsked', true); } catch (e) { /* asks again next time */ }
       if (i === 1) setSetting(SETTINGS.find((d) => d.key === 'fullscreen'), true);
@@ -419,16 +500,17 @@ function closeSettings() {
 
 let appVersion = '';  // from /api/info, once the server answers
 
+// Labels in English, translated where shown: t(ABOUT[i][0]).
 const ABOUT = [
-  ['Author', 'Igor Wojda'],
-  ['License', 'GPL-3.0-or-later (free software)'],
-  ['Source', 'github.com/igorwojda/ps5-disk-space-analyzer', 'https://github.com/igorwojda/ps5-disk-space-analyzer'],
-  ['Feedback', 'github.com/igorwojda/ps5-disk-space-analyzer/issues', 'https://github.com/igorwojda/ps5-disk-space-analyzer/issues'],
+  [N_('Author'), 'Igor Wojda'],
+  [N_('software|License'), N_('GPL-3.0-or-later (free software)')],
+  [N_('Source'), 'github.com/igorwojda/ps5-disk-space-analyzer', 'https://github.com/igorwojda/ps5-disk-space-analyzer'],
+  [N_('Feedback'), 'github.com/igorwojda/ps5-disk-space-analyzer/issues', 'https://github.com/igorwojda/ps5-disk-space-analyzer/issues'],
 ];
 
 function openAbout() {
   showDialog({
-    title: 'Disk Space Analyzer', about: true, buttons: ['Check for updates', 'Close'], cancel: 1, focus: 1,
+    title: 'Disk Space Analyzer', about: true, buttons: [t('Check for updates'), t('Close')], cancel: 1, focus: 1,
     onChoose: (i) => { if (i === 0) checkUpdateManually(); },
   });
 }
@@ -488,16 +570,27 @@ function clampList(focusKey, scrollKey, count, vis = VIS) {
 // way. Biggest first is how the server sends lists. Oldest first finds what
 // nobody touched for longest, the likeliest to go. A game's date is its newest
 // save, else its newest change. Items with no date go last either way.
+// English, translated where shown: t(SORTS[k]).
 const SORTS = {
-  size: 'Size, biggest first', 'size-asc': 'Size, smallest first',
-  name: 'Name, A to Z', 'name-desc': 'Name, Z to A',
-  date: 'Date, oldest first', 'date-desc': 'Date, newest first',
+  size: N_('Size, biggest first'), 'size-asc': N_('Size, smallest first'),
+  name: N_('Name, A to Z'), 'name-desc': N_('Name, Z to A'),
+  date: N_('Date, oldest first'), 'date-desc': N_('Date, newest first'),
 };
 // The menu bar button, and what panel titles add ("12 GB · 300 files · Z to A").
-const SORT_SHORT = { size: 'Biggest', 'size-asc': 'Smallest', name: 'A to Z', 'name-desc': 'Z to A', date: 'Oldest', 'date-desc': 'Newest' };
-const SORT_META = { size: '', 'size-asc': 'smallest first', name: 'A to Z', 'name-desc': 'Z to A', date: 'oldest first', 'date-desc': 'newest first' };
+const SORT_SHORT = { size: N_('Biggest'), 'size-asc': N_('Smallest'), name: N_('A to Z'), 'name-desc': N_('Z to A'), date: N_('Oldest'), 'date-desc': N_('Newest') };
+const SORT_META = { size: '', 'size-asc': N_('smallest first'), name: N_('A to Z'), 'name-desc': N_('Z to A'), date: N_('oldest first'), 'date-desc': N_('newest first') };
 const sortByDate = () => S.sort.startsWith('date');
-const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+// Names compare the way the language shown sorts them, made again when it changes.
+let collatorLang = '', collatorObj = null;
+const collator = {
+  compare(a, b) {
+    if (collatorLang !== LANG || !collatorObj) {
+      try { collatorObj = new Intl.Collator(LANG, { numeric: true, sensitivity: 'base' }); } catch (e) { collatorObj = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }); }
+      collatorLang = LANG;
+    }
+    return collatorObj.compare(a, b);
+  },
+};
 const itemDate = (x) => (x.kind === 'game' ? x.played || x.changed : x.mtime) || 0;
 function sortItems(list) {
   const [key, dir] = S.sort.split('-');
@@ -516,19 +609,22 @@ function sortItems(list) {
   return list;
 }
 // Panel titles add the order when it is not by size: "12 GB · 300 files · by name".
-const sortMeta = () => (SORT_META[S.sort] ? ` &middot; ${SORT_META[S.sort]}` : '');
+const sortMeta = () => (SORT_META[S.sort] ? ` &middot; ${esc(t(SORT_META[S.sort]))}` : '');
 
 // "3 months ago"; short: "3 mo ago", for the narrow column on the right of a
 // row. Times before 2000 are a file system's placeholder, not a real date.
-function fmtAgo(t, short) {
-  if (!(t > 946684800)) return '';
-  const d = Math.max(0, (Date.now() / 1000 - t) / 86400);
-  const n = (v, unit, s) => `${v} ${short ? s : unit + (v === 1 ? '' : 's')} ago`;
-  if (d < 1) return 'today';
-  if (d < 2) return 'yesterday';
-  if (d < 31) return n(Math.floor(d), 'day', Math.floor(d) === 1 ? 'day' : 'days');
-  if (d < 365) return n(Math.max(1, Math.floor(d / 30.44)), 'month', 'mo');
-  return n(Math.floor(d / 365.25), 'year', 'yr');
+function fmtAgo(time, short) {
+  if (!(time > 946684800)) return '';
+  const d = Math.max(0, (Date.now() / 1000 - time) / 86400);
+  if (d < 1) return t('today');
+  if (d < 2) return t('yesterday');
+  if (d < 31) return tn(Math.floor(d), '{n} day ago', '{n} days ago');  // short too
+  if (d < 365) {
+    const v = Math.max(1, Math.floor(d / 30.44));
+    return short ? tn(v, '{n} mo ago', '{n} mo ago') : tn(v, '{n} month ago', '{n} months ago');
+  }
+  const v = Math.floor(d / 365.25);
+  return short ? tn(v, '{n} yr ago', '{n} yr ago') : tn(v, '{n} year ago', '{n} years ago');
 }
 
 function markedList() {
@@ -620,7 +716,7 @@ function toast(msg) {
 // ================================================================ data flow
 
 async function loadStorages() {
-  try { S.storages = await api('/api/storages'); } catch (e) { S.storages = []; toast('Could not list storages: ' + e.message); }
+  try { S.storages = await api('/api/storages'); } catch (e) { S.storages = []; toast(t('Could not list storages: {error}', { error: ts(e.message) })); }
   // Home shows internal storages first, then external ones (M.2 and extended
   // storage before USB drives): keep that order here so a card's index is its
   // place on screen.
@@ -656,9 +752,9 @@ async function pollStorages() {
     S.hfocus = i >= 0 ? i : Math.min(S.hfocus, list.length - 1);
     if (S.hfocus < 0) { S.hfocus = -2; S.hbtn = 0; }  // no drive left: the Other section
   }
-  const names = (l) => l.map((s) => s.name).join(', ');
-  if (added.length) toast(`Connected: ${names(added)}`);
-  else if (gone.length) toast(`Removed: ${names(gone)}`);
+  const names = (l) => l.map((s) => ts(s.name)).join(', ');
+  if (added.length) toast(t('Connected: {names}', { names: names(added) }));
+  else if (gone.length) toast(t('Removed: {names}', { names: names(gone) }));
   render();
 }
 setInterval(pollStorages, STORAGE_POLL_MS);
@@ -675,7 +771,7 @@ function rowAt(children, at) {
 // to the same folder, as when returning to the app.
 function scanLost(e) {
   if (e.status !== 404 || e.message !== 'no scan') return false;
-  if (S.storage && !restorePlace) toast('The app restarted: rescanning this drive');
+  if (S.storage && !restorePlace) toast(t('The app restarted: rescanning this drive'));
   refreshScan();
   return true;
 }
@@ -689,7 +785,7 @@ async function openNode(id, focusId, at) {
     if (token !== loadToken || S.screen !== 'browse') return;
     if (scanLost(e)) return;
     if (e.status === 404 && S.node && id !== S.rootId) return openNode(S.rootId);
-    toast('Could not open folder: ' + e.message);
+    toast(t('Could not open folder: {error}', { error: ts(e.message) }));
     return;
   }
   if (token !== loadToken) return;
@@ -718,7 +814,8 @@ async function loadBiggest() {
 
 // A game's folders, shaped like list items so selection and review treat them
 // like any folder. `cid` is the chart's id for it.
-// The install folder's label: "Game (PS5)", "App (PS4)", "App (Payload)".
+// The install folder's label: "Game (PS5)", "App (PS4)", "App (Payload)". In
+// English (it is matched with MAIN_FILES): partName() translates it where shown.
 function installLabel(kind, platform) {
   if (kind === 'webapp') return 'App (Payload)';
   const what = kind === 'app' ? 'App' : 'Game';
@@ -730,7 +827,7 @@ function gameItem(g) {
   const gameFiles = installLabel(kind, g.platform);
   const parts = g.parts.map((p) => ({
     id: p.node != null ? p.node : null, parentId: p.parent != null ? p.parent : -1,
-    cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, title, volume: p.volume,
+    cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, cat: true, title, volume: p.volume,
     size: p.size, files: p.files, mtime: p.mtime, dir: true, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
     uninstall: p.uninstall, removedWith: p.removedWith,
   }));
@@ -798,7 +895,7 @@ const cleanBytes = (safe) => S.clean.reduce((t, x) => t + (x.safe === safe ? x.s
 
 async function startScan(storage) {
   try { await api('/api/scan?path=' + encodeURIComponent(storage.path), 'POST'); } catch (e) {
-    if (!(await driveGone(storage))) toast('Could not start the scan: ' + e.message);
+    if (!(await driveGone(storage))) toast(t('Could not start the scan: {error}', { error: ts(e.message) }));
     return false;
   }
   S.storage = storage;
@@ -859,7 +956,7 @@ async function driveGone(storage) {
   stopHold();
   await forgetScan();
   await loadStorages();
-  toast(`Removed: ${storage.name}`);
+  toast(t('Removed: {names}', { names: ts(storage.name) }));
   render();
   return true;
 }
@@ -988,7 +1085,7 @@ async function openPath(path, focusName) {
   try { root = await api('/api/node?id=' + S.rootId); } catch (e) { return openNode(S.rootId); }
   const n = await walkTo(root, path);
   if (!n) {
-    toast(`${path.slice(root.path.length).replace(/^\//, '')} no longer exists: showing the drive root`);
+    toast(t('{path} no longer exists: showing the drive root', { path: path.slice(root.path.length).replace(/^\//, '') }));
     return openNode(S.rootId);
   }
   const f = focusName ? n.children.find((x) => x.name === focusName) : null;
@@ -1011,7 +1108,7 @@ async function refreshScan(place = currentPlace()) {
     render();
     return false;
   }
-  if (had) toast('Selection cleared: the drive is being rescanned');
+  if (had) toast(t('Selection cleared: the drive is being rescanned'));
   return true;
 }
 
@@ -1046,7 +1143,7 @@ setInterval(watchScan, STORAGE_POLL_MS);
 function cancelScan() {
   scanCancelled = true;
   api('/api/cancel', 'POST').catch(() => {});
-  toast('Scan cancelled');
+  toast(t('Scan cancelled'));
 }
 
 // ================================================================ menu bar
@@ -1075,19 +1172,23 @@ function allSelected(list) {
 
 // Selects every item in the open list; when all already are, unselects them.
 function selectAll() {
-  if (S.clip) { toast(`${S.clipMode === 'move' ? 'Move' : 'Paste'} the waiting items first, or cancel in the Options menu`); return; }
+  if (S.clip) {
+    toast(S.clipMode === 'move' ? t('Move the waiting items first, or cancel in the Options menu')
+                                : t('Paste the waiting items first, or cancel in the Options menu'));
+    return;
+  }
   const list = selectable();
-  if (!list.length) { toast(S.tab === 4 ? 'No safe items: check the others one by one' : 'Nothing here can be selected'); return; }
+  if (!list.length) { toast(S.tab === 4 ? t('No safe items: check the others one by one') : t('Nothing here can be selected')); return; }
   // A game row stands for its folders.
   const items = list.flatMap((x) => (x.kind === 'game' ? x.parts.filter((p) => !isLocked(p)) : [x]));
   if (allSelected(list)) {
     for (const x of items) S.marked.delete(x.path);
-    toast(items.some(isMarked) ? 'Some items stay selected: a parent folder is selected' : 'Selection cleared');
+    toast(items.some(isMarked) ? t('Some items stay selected: a parent folder is selected') : t('Selection cleared'));
   } else {
     for (const x of items) if (!isMarked(x)) addMark(x);
     toast(S.tab === 4 && list.length < S.clean.length
-      ? `${fmtCount(list.length)} safe ${list.length === 1 ? 'item' : 'items'} selected: check the others one by one`
-      : `${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'} selected`);
+      ? tn(list.length, '{n} safe item selected: check the others one by one', '{n} safe items selected: check the others one by one')
+      : tn(list.length, '{n} item selected', '{n} items selected'));
   }
   render();
 }
@@ -1097,12 +1198,12 @@ function selectAll() {
 // the `opt` buttons as icons only, then drops the `pre` of the labels.
 function menuItems() {
   const items = [
-    { label: () => (allSelected(selectable()) ? 'Unselect All' : S.tab === 4 ? 'Select All Safe' : 'Select All'), opt: true,
+    { label: () => (allSelected(selectable()) ? t('Unselect All') : S.tab === 4 ? t('Select All Safe') : t('Select All')), opt: true,
       icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
-    { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
+    { pre: () => t('Sort:'), label: () => t(SORT_SHORT[S.sort]), icon: () => ICON.sort, run: chooseSort },
   ];
-  if (S.tab === 1) items.push({ pre: 'Show: ', label: showLabel, icon: () => ICON.filter, run: chooseFileType });
-  items.push({ label: () => 'Rescan', opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
+  if (S.tab === 1) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
+  items.push({ label: () => t('Rescan'), opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
   // Last, so Right from Rescan reaches it, but drawn in the chart's top-right corner.
   items.push({ corner: true, run: toggleChart });
   return items;
@@ -1125,7 +1226,7 @@ function menuBar() {
   const bar = items.map((m, i) => {
     if (m.corner) { corner = chartSwitch(i); return ''; }
     return `<div class="mbtn${m.opt ? ' opt' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
-      <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre)}</span>` : ''}${esc(m.label())}</span></div>`;
+      <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre())} </span>` : ''}${esc(m.label())}</span></div>`;
   }).join('');
   return `<div class="abs menubar">${bar}</div>${corner}`;
 }
@@ -1134,7 +1235,7 @@ function menuBar() {
 // them; a click on one shows that one.
 function chartSwitch(i) {
   const seg = (v, name) => `<span class="cseg${S.chart === v || (v === 'map' && S.chart !== 'rings') ? ' on' : ''}" data-act="mbtn" data-i="${i}" data-v="${v}" title="${name}">${ICON[v]}</span>`;
-  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${seg('map', 'Map')}${seg('rings', 'Rings')}</div>`;
+  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
 }
 
 // Keep the menu bar inside its panel, as far from its right edge as from its left.
@@ -1182,10 +1283,10 @@ function gameMarkState(g) {
 }
 function toggleGame(g) {
   const st = gameMarkState(g);
-  if (st === 'locked') { toast(lockReason(g)[1]); return; }
+  if (st === 'locked') { toast(t(lockReason(g)[1])); return; }
   if (st === 'all') {
     for (const p of g.parts) S.marked.delete(p.path);
-    if (g.parts.some(isMarked)) toast('Some folders stay selected: a parent folder is selected');
+    if (g.parts.some(isMarked)) toast(t('Some folders stay selected: a parent folder is selected'));
   } else {
     for (const p of g.parts) if (!isLocked(p) && !isMarked(p)) addMark(p);
   }
@@ -1197,15 +1298,19 @@ const readOnlyScan = () => !!(S.storage && S.storage.kind === 'system');
 
 function toggleMark(item) {
   if (!item) return;
-  if (S.clip && S.screen !== 'review') { toast(`${S.clipMode === 'move' ? 'Move' : 'Paste'} the waiting items first, or cancel in the Options menu`); return; }
+  if (S.clip && S.screen !== 'review') {
+    toast(S.clipMode === 'move' ? t('Move the waiting items first, or cancel in the Options menu')
+                                : t('Paste the waiting items first, or cancel in the Options menu'));
+    return;
+  }
   if (item.kind === 'game') { toggleGame(item); return; }
   if (S.marked.has(item.path)) {
     S.marked.delete(item.path);
   } else if (isLocked(item)) {
-    toast(lockReason(item)[1]);
+    toast(t(lockReason(item)[1]));
     return;
   } else if (isMarked(item)) {
-    toast('Already included: a parent folder is selected');
+    toast(t('Already included: a parent folder is selected'));
     return;
   } else {
     addMark(item);
@@ -1234,7 +1339,7 @@ function closeGame() {
 // Games tab: browse inside one of a game's folders without leaving the tab.
 function openPart(p) {
   if (!p) return;
-  if (p.id == null) { toast(`On ${p.volume}: scan that storage to browse this folder`); return; }
+  if (p.id == null) { toast(t('On {drive}: scan that storage to browse this folder', { drive: ts(p.volume) })); return; }
   S.gpart = p;
   openGameNode(p.id);
 }
@@ -1244,7 +1349,7 @@ async function openGameNode(id, focusId, at) {
   try { n = await api('/api/node?id=' + id); } catch (e) {
     if (token !== loadToken) return;
     if (scanLost(e)) return;
-    if (e.status !== 404) toast('Could not open folder: ' + e.message);
+    if (e.status !== 404) toast(t('Could not open folder: {error}', { error: ts(e.message) }));
     if (S.gpart && id !== S.gpart.id) openGameNode(S.gpart.id); else closePart();
     return;
   }
@@ -1277,7 +1382,7 @@ function closePart() {
 }
 
 function openReview() {
-  if (!S.marked.size) { toast('Nothing selected yet: press Square on an item'); return; }
+  if (!S.marked.size) { toast(t('Nothing selected yet: press Square on an item')); return; }
   S.screen = 'review';
   S.rfocus = S.rscroll = 0;
   S.rbtn = -1;
@@ -1299,12 +1404,14 @@ function askDelete() {
     const moot = !m.uninstall && m.removedWith && gone.has(m.removedWith);
     if (m.warn && !moot && !warns.includes(m.warn)) warns.push(m.warn);
   }
-  if (list.some((m) => m.save)) warns.unshift('Game saves are selected: they will be deleted for good.');
+  if (list.some((m) => m.save)) warns.unshift(N_('Game saves are selected: they will be deleted for good.'));
   showDialog({
-    title: `Delete ${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'}?`,
-    lines: [`${fmtSize(markedBytes())} in ${fmtCount(files)} files will be permanently deleted.`, 'This cannot be undone.'],
-    warning: warns.slice(0, 3).join(' '),
-    buttons: ['Cancel', 'Hold to delete'],
+    title: tn(list.length, 'Delete {n} item?', 'Delete {n} items?'),
+    lines: [tn(files, '{size} in {n} file will be permanently deleted.', '{size} in {n} files will be permanently deleted.', { size: fmtSize(markedBytes()) }),
+            t('This cannot be undone.')],
+    // The payload's warnings and this page's one, each in the language shown.
+    warning: warns.slice(0, 3).map((w) => (w === 'Game saves are selected: they will be deleted for good.' ? t(w) : ts(w))).join(' '),
+    buttons: [t('Cancel'), t('Hold to delete')],
     cancel: 0, hold: 1, focus: 1, danger: true,
     onChoose: (i) => { if (i === 1) runDelete(list); },
   });
@@ -1326,7 +1433,7 @@ async function runDelete(list) {
     S.screen = back;
     render();
     if (e.data && e.data.stale) return reloadStale(e.message);
-    toast('Delete failed to start: ' + e.message);
+    toast(t('Delete failed to start: {error}', { error: ts(e.message) }));
     return;
   }
   pollDelete();
@@ -1345,13 +1452,15 @@ async function pollDelete() {
   S.marked.clear();
   await reloadAfterChange(st);
   showDialog({
-    title: r.errors || (r.notes || []).length ? 'Cleanup finished with problems' : 'Cleanup complete',
-    lines: [`Freed ${fmtSize(r.freed)}.`, `${fmtCount(r.removed)} of ${fmtCount(r.total)} selected items removed.`].concat(
-      r.savesKept ? [`${fmtCount(r.savesKept)} game save ${r.savesKept === 1 ? 'folder was' : 'folders were'} kept: saves are protected (Settings, Protect game saves).`] : []),
+    title: r.errors || (r.notes || []).length ? t('Cleanup finished with problems') : t('Cleanup complete'),
+    lines: [t('Freed {size}.', { size: fmtSize(r.freed) }),
+            tn(r.total, '{removed} of {n} selected item removed.', '{removed} of {n} selected items removed.', { removed: fmtCount(r.removed) })].concat(
+      r.savesKept ? [tn(r.savesKept, '{n} game save folder was kept: saves are protected (Settings, Protect game saves).',
+                        '{n} game save folders were kept: saves are protected (Settings, Protect game saves).')] : []),
     // The server's own words first (an uninstall the console refused), then the count.
-    warning: (r.notes || []).slice(0, 3).concat(
-      r.errors && !(r.notes || []).length ? [`${fmtCount(r.errors)} entries could not be deleted (in use or read-only).`] : []).join(' '),
-    buttons: ['OK'],
+    warning: (r.notes || []).slice(0, 3).map(ts).concat(
+      r.errors && !(r.notes || []).length ? [tn(r.errors, '{n} entry could not be deleted (in use or read-only).', '{n} entries could not be deleted (in use or read-only).')] : []).join(' '),
+    buttons: [t('OK')],
   });
 }
 
@@ -1370,11 +1479,12 @@ function cutSelection() {
   S.screen = 'browse';
   if (fileTab()) S.tab = 0;
   render();
-  toast(`Cut ${fmtCount(list.length)}: open a folder on any storage, then press Triangle to paste`);
+  toast(tn(list.length, 'Cut {n} item: open a folder on any storage, then press Triangle to paste',
+                        'Cut {n} items: open a folder on any storage, then press Triangle to paste'));
 }
 
 function cancelCut() {
-  toast(S.clipMode === 'move' ? 'Move cancelled' : 'Cut cancelled');
+  toast(S.clipMode === 'move' ? t('Move cancelled') : t('Cut cancelled'));
   S.clip = null;
   render();
 }
@@ -1388,16 +1498,16 @@ function pasteFolder() {
 
 function pasteHere() {
   const n = pasteFolder();
-  if (!n) { toast('Open a folder in the Folders tab to paste the items there'); return; }
-  if (readOnlyScan()) { toast('The system partition is read-only: items cannot be moved here'); return; }
-  if (n.protected && n.id !== S.rootId) { toast('Protected system location: items cannot be moved here'); return; }
-  if (isLocked(n)) { toast('Game saves are protected: items cannot be moved into a save folder'); return; }
+  if (!n) { toast(t('Open a folder in the Folders tab to paste the items there')); return; }
+  if (readOnlyScan()) { toast(t('The system partition is read-only: items cannot be moved here')); return; }
+  if (n.protected && n.id !== S.rootId) { toast(t('Protected system location: items cannot be moved here')); return; }
+  if (isLocked(n)) { toast(t('Game saves are protected: items cannot be moved into a save folder')); return; }
   if (S.clip.some((m) => n.path === m.path || n.path.startsWith(m.path + '/'))) {
-    toast('A folder cannot be moved into itself');
+    toast(t('A folder cannot be moved into itself'));
     return;
   }
   askMove(S.clip, n.path, nodeName(n), () => { S.clip = null; },
-          { paste: true, verb: S.clipMode === 'move' ? 'Move' : 'Paste', from: S.clipFrom, to: S.storage });
+          { paste: true, verb: S.clipMode === 'move' ? 'move' : 'paste', from: S.clipFrom, to: S.storage });
 }
 
 // Move the selection to another storage: pick one from the list.
@@ -1412,10 +1522,12 @@ async function askMoveTo() {
     .sort((a, b) => (b.path === cur) - (a.path === cur));
   if (!targets.length) return;
   showDialog({
-    title: 'Move to',
-    lines: [`Choose the storage for the ${fmtCount(list.length)} selected ${list.length === 1 ? 'item' : 'items'} (${fmtSize(markedBytes())}), then pick a folder on it.`],
+    title: t('Move to'),
+    lines: [tn(list.length, 'Choose the storage for the {n} selected item ({size}), then pick a folder on it.',
+               'Choose the storage for the {n} selected items ({size}), then pick a folder on it.', { size: fmtSize(markedBytes()) })],
     vertical: true,
-    buttons: targets.map((t) => `${t.name}${t.path === cur ? ' (this storage)' : ''} · ${fmtSize(t.free)} free`).concat(['Cancel']),
+    buttons: targets.map((s) => (s.path === cur ? t('{drive} (this storage) · {size} free', { drive: ts(s.name), size: fmtSize(s.free) })
+                                                : t('{drive} · {size} free', { drive: ts(s.name), size: fmtSize(s.free) }))).concat([t('Cancel')]),
     cancel: targets.length,
     onChoose: (i) => { if (i < targets.length) pickMoveFolder(list, targets[i]); },
   });
@@ -1433,23 +1545,24 @@ function pickMoveFolder(list, target) {
   } else {
     startScan(target);
   }
-  toast('Open the folder to move to, then press Triangle');
+  toast(t('Open the folder to move to, then press Triangle'));
 }
 
-// opt.paste: waiting items (sent by path); opt.verb: Move or Paste;
+// opt.paste: waiting items (sent by path); opt.verb: 'move' or 'paste';
 // opt.from / opt.to: source and destination storages.
 function askMove(list, dest, destName, onStart, opt) {
-  const paste = opt.paste, verb = opt.verb || 'Move';
+  const paste = opt.paste, verb = opt.verb || 'move';
   let files = 0, bytes = 0, warn = '';
   for (const m of list) { files += m.files; bytes += m.size; if (!warn && m.warn) warn = m.warn; }
-  const lines = [`${fmtSize(bytes)} in ${fmtCount(files)} files will be moved to ${dest}.`];
+  const lines = [tn(files, '{size} in {n} file will be moved to {path}.', '{size} in {n} files will be moved to {path}.', { size: fmtSize(bytes), path: dest })];
   const cross = !!(opt.from && opt.to && opt.from.path !== opt.to.path);
   if (cross)
-    lines.push('Moving to another storage copies the data first, then removes the original. This can take a while.');
+    lines.push(t('Moving to another storage copies the data first, then removes the original. This can take a while.'));
   showDialog({
-    title: `${verb} ${fmtCount(list.length)} ${list.length === 1 ? 'item' : 'items'} into ${destName}?`,
-    lines, warning: warn,
-    buttons: ['Cancel', verb], cancel: 0, focus: 1,
+    title: verb === 'paste' ? tn(list.length, 'Paste {n} item into {folder}?', 'Paste {n} items into {folder}?', { folder: destName })
+                            : tn(list.length, 'Move {n} item into {folder}?', 'Move {n} items into {folder}?', { folder: destName }),
+    lines, warning: ts(warn),
+    buttons: [t('Cancel'), verb === 'paste' ? t('Paste') : t('Move')], cancel: 0, focus: 1,
     onChoose: (i) => { if (i === 1) runMove(list, dest, destName, onStart, cross ? opt.from : null, paste); },
   });
 }
@@ -1467,7 +1580,7 @@ async function runMove(list, dest, destName, onStart, from, paste) {
   }
   // Only a move to another storage frees space on the source.
   const src = from && S.storages.find((x) => x.path === from.path);
-  S.moveFrom = src ? { path: src.path, name: src.name, free: src.free } : null;
+  S.moveFrom = src ? { path: src.path, name: ts(src.name), free: src.free } : null;
   S.moveTo = destName;
   const back = S.screen;  // the progress screen first, as for a delete
   S.screen = 'moving';
@@ -1478,8 +1591,8 @@ async function runMove(list, dest, destName, onStart, from, paste) {
     S.screen = back;
     render();
     if (e.data && e.data.stale) return reloadStale(e.message);
-    if (e.data && e.data.need) toast(`Not enough space on ${destName}: needs ${fmtSize(e.data.need)}, ${fmtSize(e.data.free)} free`);
-    else toast('Move failed to start: ' + e.message);
+    if (e.data && e.data.need) toast(t('Not enough space on {folder}: needs {size}, {free} free', { folder: destName, size: fmtSize(e.data.need), free: fmtSize(e.data.free) }));
+    else toast(t('Move failed to start: {error}', { error: ts(e.message) }));
     return;
   }
   if (onStart) onStart();
@@ -1498,19 +1611,21 @@ async function pollMove() {
   const r = st.result;
   const from = S.moveFrom;
   await reloadAfterChange(st);
-  const lines = [`${fmtCount(r.removed)} of ${fmtCount(r.total)} items moved${S.moveTo ? ' to ' + S.moveTo : ''}.`];
+  const lines = [S.moveTo ? tn(r.total, '{moved} of {n} item moved to {folder}.', '{moved} of {n} items moved to {folder}.', { moved: fmtCount(r.removed), folder: S.moveTo })
+                          : tn(r.total, '{moved} of {n} item moved.', '{moved} of {n} items moved.', { moved: fmtCount(r.removed) })];
   let freed = 0;
   if (from) {
     await loadStorages();
     const now = S.storages.find((x) => x.path === from.path);
     if (now) freed = now.free - from.free;
   }
-  if (freed > 0) lines.push(`Freed ${fmtSize(freed)} on ${from.name}.`);
+  if (freed > 0) lines.push(t('Freed {size} on {drive}.', { size: fmtSize(freed), drive: from.name }));
   showDialog({
-    title: r.errors ? 'Move finished with problems' : 'Move complete',
+    title: r.errors ? t('Move finished with problems') : t('Move complete'),
     lines,
-    warning: r.errors ? `${fmtCount(r.errors)} items could not be moved (a file with that name exists there, in use, or read-only).` : '',
-    buttons: ['OK'],
+    warning: r.errors ? tn(r.errors, '{n} item could not be moved (a file with that name exists there, in use, or read-only).',
+                           '{n} items could not be moved (a file with that name exists there, in use, or read-only).') : '',
+    buttons: [t('OK')],
   });
 }
 
@@ -1578,7 +1693,7 @@ async function reloadStale(message) {
   S.marked.clear();
   S.clip = null;
   S.dialog = null;
-  toast(message);
+  toast(ts(message));
   let st;
   try { st = await api('/api/status'); } catch (e) { st = null; }
   if (st && st.phase === 'ready' && st.storage) await enterBrowse(st, currentPlace());
@@ -1593,7 +1708,7 @@ async function reloadStale(message) {
 // focused first. The one scanned already goes in without a new scan.
 async function openExport(path) {
   await loadStorages();
-  if (!S.storages.length) { toast('No storage found'); return; }
+  if (!S.storages.length) { toast(t('No storage found')); return; }
   let ready = null;
   try {
     const st = await api('/api/status');
@@ -1601,15 +1716,17 @@ async function openExport(path) {
   } catch (e) { /* every drive is scanned then */ }
   const all = S.storages.filter((s) => s.kind !== 'system');
   const items = [];
-  if (all.length > 1) items.push([`All drives (${all.map((s) => s.name).join(', ')})`, 'all=1']);
-  for (const s of S.storages)
-    items.push([`${s.name} · ${fmtSize(s.total - s.free)} used${s.path === ready ? ' · scanned' : ''}`,
+  if (all.length > 1) items.push([t('All drives ({drives})', { drives: all.map((s) => ts(s.name)).join(', ') }), 'all=1']);
+  for (const s of S.storages) {
+    const vars = { drive: ts(s.name), size: fmtSize(s.total - s.free) };
+    items.push([s.path === ready ? t('{drive} · {size} used · scanned', vars) : t('{drive} · {size} used', vars),
                 'paths=' + encodeURIComponent(s.path)]);
+  }
   const focus = Math.max(0, items.findIndex((x) => x[1] === 'paths=' + encodeURIComponent(path)));
-  items.push(['Cancel', null]);
+  items.push([t('Cancel'), null]);
   showDialog({
-    title: 'Export Report',
-    lines: ['Choose what the report covers. The drives are scanned first; a full drive takes a few minutes.'],
+    title: t('Export Report'),
+    lines: [t('Choose what the report covers. The drives are scanned first; a full drive takes a few minutes.')],
     vertical: true,
     buttons: items.map((x) => x[0]),
     cancel: items.length - 1, focus,
@@ -1619,8 +1736,9 @@ async function openExport(path) {
 
 async function startReport(body) {
   let st;
-  try { st = await api('/api/report/start', 'POST', body); } catch (e) {
-    toast(e.status === 409 ? 'Busy: wait for the scan, cleanup or move to finish' : 'Could not start the report: ' + e.message);
+  // The report is written in the language shown.
+  try { st = await api('/api/report/start', 'POST', body + '&lang=' + encodeURIComponent(LANG)); } catch (e) {
+    toast(e.status === 409 ? t('Busy: wait for the scan, cleanup or move to finish') : t('Could not start the report: {error}', { error: ts(e.message) }));
     return;
   }
   S.reportBack = S.screen === 'browse' || S.screen === 'review' ? S.screen : 'home';
@@ -1650,23 +1768,24 @@ function cancelReport() {
   api('/api/report/cancel', 'POST').catch(() => {});
   S.screen = S.reportBack;
   render();
-  toast('Report cancelled');
+  toast(t('Report cancelled'));
 }
 
 // Where the finished report goes.
 async function showExport(st) {
   let targets = [];
   try { targets = await api('/api/report/targets'); } catch (e) { /* download only */ }
-  const what = st.drives.length > 1 ? `${st.drives.length} drives (${st.drives.join(', ')})` : st.drives[0];
+  const drives = st.drives.map(ts);
+  const what = drives.length > 1 ? tn(drives.length, '{n} drive ({drives})', '{n} drives ({drives})', { drives: drives.join(', ') }) : drives[0];
   const items = [];
-  if (!ON_PS5) items.push(['Download to this device', downloadReport]);
-  for (const t of targets) items.push([`Save to ${t.name}`, () => saveReport(t)]);
-  if (!items.length) { toast('Plug in a USB drive to save the report'); return; }
-  items.push(['Close', null]);
+  if (!ON_PS5) items.push([t('Download to this device'), downloadReport]);
+  for (const tg of targets) items.push([t('Save to {drive}', { drive: ts(tg.name) }), () => saveReport(tg)]);
+  if (!items.length) { toast(t('Plug in a USB drive to save the report')); return; }
+  items.push([t('Close'), null]);
   showDialog({
-    title: 'Report ready',
-    lines: [`One HTML file (${fmtSize(st.size)}) with every folder and file on ${what} and the space each one takes.`,
-            'It opens in any web browser, so you can keep it or send it to someone.'],
+    title: t('Report ready'),
+    lines: [t('One HTML file ({size}) with every folder and file on {drives} and the space each one takes.', { size: fmtSize(st.size), drives: what }),
+            t('It opens in any web browser, so you can keep it or send it to someone.')],
     vertical: true,
     buttons: items.map((x) => x[0]),
     cancel: items.length - 1,
@@ -1677,44 +1796,44 @@ async function showExport(st) {
 function downloadReport() {
   // An attachment: the browser saves it and this page stays.
   window.location.href = '/api/report?download=1';
-  toast('Preparing the report…');
+  toast(t('Preparing the report…'));
 }
 
-async function saveReport(t) {
-  toast(`Saving the report to ${t.name}…`);
+async function saveReport(tg) {
+  toast(t('Saving the report to {drive}…', { drive: ts(tg.name) }));
   let r;
-  try { r = await api('/api/report/save', 'POST', 'dest=' + encodeURIComponent(t.path)); } catch (e) {
-    toast('Could not save the report: ' + e.message);
+  try { r = await api('/api/report/save', 'POST', 'dest=' + encodeURIComponent(tg.path)); } catch (e) {
+    toast(t('Could not save the report: {error}', { error: ts(e.message) }));
     return;
   }
   $('#toast').classList.remove('show');
   showDialog({
-    title: 'Report saved',
-    lines: [`${r.path} (${fmtSize(r.size)})`,
-            t.kind === 'usb' ? 'Plug the USB drive into a computer to open the file or share it.'
-                             : 'Copy it to a computer (for example over FTP) to open it or share it.'],
-    buttons: ['OK'],
+    title: t('Report saved'),
+    lines: [t('{path} ({size})', { path: r.path, size: fmtSize(r.size) }),
+            tg.kind === 'usb' ? t('Plug the USB drive into a computer to open the file or share it.')
+                              : t('Copy it to a computer (for example over FTP) to open it or share it.')],
+    buttons: [t('OK')],
   });
   if (S.screen === 'home') loadStorages().then(render);
 }
 
 function openMenu() {
-  const items = [['Refresh (rescan ' + (S.storage ? S.storage.name : '') + ')', () => refreshScan()],
-                 ['Export Report', () => openExport(S.storage ? S.storage.path : '')]];
+  const items = [[t('Refresh (rescan {drive})', { drive: S.storage ? ts(S.storage.name) : '' }), () => refreshScan()],
+                 [t('Export Report'), () => openExport(S.storage ? S.storage.path : '')]];
   if (S.clip) {
-    const n = fmtCount(S.clip.length);
+    const n = S.clip.length;
     const move = S.clipMode === 'move';
-    items.push([`${move ? 'Move' : 'Paste'} ${n} ${S.clip.length === 1 ? 'item' : 'items'} here`, pasteHere],
-               [`Cancel ${move ? 'move' : 'cut'} (${n} items)`, cancelCut]);
+    items.push([move ? tn(n, 'Move {n} item here', 'Move {n} items here') : tn(n, 'Paste {n} item here', 'Paste {n} items here'), pasteHere],
+               [move ? tn(n, 'Cancel move ({n} item)', 'Cancel move ({n} items)') : tn(n, 'Cancel cut ({n} item)', 'Cancel cut ({n} items)'), cancelCut]);
   } else if (S.marked.size) {
-    items.push([`Cut ${fmtCount(S.marked.size)} selected`, cutSelection],
-               ['Move selected to…', askMoveTo],
-               ['Clear selection', clearSelection]);
+    items.push([tn(S.marked.size, 'Cut {n} selected', 'Cut {n} selected'), cutSelection],
+               [t('Move selected to…'), askMoveTo],
+               [t('Clear selection'), clearSelection]);
   }
-  items.push(['Choose another storage', leaveScan], ['Settings', openSettings], ['About', openAbout],
-             ['Stop Disk Space Analyzer', stopPayload], ['Close', null]);
+  items.push([t('Choose another storage'), leaveScan], [t('Settings'), openSettings], [t('About'), openAbout],
+             [t('Stop Disk Space Analyzer'), stopPayload], [t('Close'), null]);
   showDialog({
-    title: 'Menu',
+    title: t('Menu'),
     vertical: true,
     buttons: items.map((x) => x[0]),
     cancel: items.length - 1,
@@ -1724,12 +1843,13 @@ function openMenu() {
 
 // A choice from a list, the current one focused.
 // A choice from a list, the current one focused. `again`: a key that is
-// picked even when it is the current one (it asks for more).
+// picked even when it is the current one (it asks for more). `values`: the
+// text shown for each key, already in the language shown.
 function choose(title, values, current, onPick, again) {
   const keys = Object.keys(values);
   showDialog({
     title, vertical: true,
-    buttons: keys.map((k) => values[k]).concat('Close'),
+    buttons: keys.map((k) => values[k]).concat(t('Close')),
     focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
     onChoose: (i) => { if (i < keys.length && (keys[i] !== current || keys[i] === again)) onPick(keys[i]); },
   });
@@ -1744,7 +1864,9 @@ function toggleChart() {
 }
 
 function chooseSort() {
-  choose('Sort by', SORTS, S.sort, (v) => {
+  const values = {};
+  for (const k of Object.keys(SORTS)) values[k] = t(SORTS[k]);
+  choose(t('Sort by'), values, S.sort, (v) => {
     S.sort = v;
     // Each list keeps its focused item focused.
     const resort = (list, focus, scroll, vis = VIS) => {
@@ -1769,18 +1891,41 @@ function chooseSort() {
 // Packages: .pkg and downloads. Disk images: .exfat, .ffpkg, .ffpfs, .ffpfsc,
 // .iso, .img. Videos: captures (.webm, .mp4) and other video files. Custom:
 // files whose name holds what was typed (S.bquery), ignoring case.
-const FILE_TYPES = { '': 'All files', pkg: 'Packages', disk: 'Disk images', video: 'Videos', save: 'Saves', name: 'Custom…' };
-const quoted = (q) => `“${q}”`;
-const showLabel = () => (S.btype === 'name' ? quoted(S.bquery) : FILE_TYPES[S.btype]);
-// "videos", "files named “.log”": for "Top 12 videos on this storage".
-const showWords = () => (S.btype === 'name' ? 'files named ' + quoted(S.bquery) : FILE_TYPES[S.btype].toLowerCase());
+// English, translated where shown: t(FILE_TYPES[k]).
+const FILE_TYPES = { '': N_('All files'), pkg: N_('Packages'), disk: N_('Disk images'), video: N_('Videos'), save: N_('Saves'), name: N_('Custom…') };
+const quoted = (q) => t('“{text}”', { text: q });
+const showLabel = () => (S.btype === 'name' ? quoted(S.bquery) : t(FILE_TYPES[S.btype]));
+// Biggest Files' panel meta: "Top 12 videos on this storage", with the type shown.
+function topMeta(n) {
+  const v = { name: quoted(S.bquery) };
+  switch (S.btype) {
+    case 'pkg': return tn(n, 'Top {n} package on this storage', 'Top {n} packages on this storage');
+    case 'disk': return tn(n, 'Top {n} disk image on this storage', 'Top {n} disk images on this storage');
+    case 'video': return tn(n, 'Top {n} video on this storage', 'Top {n} videos on this storage');
+    case 'save': return tn(n, 'Top {n} save on this storage', 'Top {n} saves on this storage');
+    case 'name': return tn(n, 'Top {n} file named {name} on this storage', 'Top {n} files named {name} on this storage', v);
+    default: return tn(n, 'Top {n} on this storage', 'Top {n} on this storage');
+  }
+}
+// ... and its empty list.
+function noneMeta() {
+  switch (S.btype) {
+    case 'pkg': return t('No packages');
+    case 'disk': return t('No disk images');
+    case 'video': return t('No videos');
+    case 'save': return t('No saves');
+    case 'name': return t('No files named {name}', { name: quoted(S.bquery) });
+    default: return t('No files');
+  }
+}
 
 function chooseFileType() {
-  const values = Object.assign({}, FILE_TYPES);
-  if (S.btype === 'name') values.name = 'Custom: ' + quoted(S.bquery);
-  choose('Show', values, S.btype, async (t) => {
-    if (t === 'name') { askFileName(); return; }
-    S.btype = t;
+  const values = {};
+  for (const k of Object.keys(FILE_TYPES)) values[k] = t(FILE_TYPES[k]);
+  if (S.btype === 'name') values.name = t('Custom: {name}', { name: quoted(S.bquery) });
+  choose(t('Show'), values, S.btype, async (type) => {
+    if (type === 'name') { askFileName(); return; }
+    S.btype = type;
     await loadBiggest();
     render();
   }, 'name');
@@ -1789,13 +1934,13 @@ function chooseFileType() {
 // Show only the files whose name holds some text: an extension, a word.
 function askFileName() {
   showDialog({
-    title: 'Show files named',
-    lines: ['Part of a file name or an extension, such as .log or backup.'],
+    title: t('Show files named'),
+    lines: [t('Part of a file name or an extension, such as .log or backup.')],
     // lower: shown lowercase, since the console's keyboard starts with a
     // capital whatever the field asks (names match in any case). The field
     // is type="url" so that keyboards start in lowercase.
-    input: { value: S.btype === 'name' ? S.bquery : '', placeholder: 'Name or extension', lower: true },
-    buttons: ['Cancel', 'Show'], cancel: 0, focus: -1,
+    input: { value: S.btype === 'name' ? S.bquery : '', placeholder: t('Name or extension'), lower: true },
+    buttons: [t('Cancel'), t('Show')], cancel: 0, focus: -1,
     onChoose: async (i, d) => {
       const q = d.input.value.trim().toLowerCase().replace(/^\*+/, '');  // "*.log" means ".log"
       if (i !== 1) return;
@@ -1810,14 +1955,17 @@ function askFileName() {
 
 function openHomeMenu() {
   const items = [];
-  if (updateReady()) items.push([`Update to v${S.update.latest}`, askUpdate]);
-  items.push(['Refresh storage list', () => loadStorages().then(() => { render(); toast('Storage list refreshed'); })]);
+  if (updateReady()) items.push([t('Update to v{version}', { version: S.update.latest }), askUpdate]);
+  items.push([t('Refresh storage list'), () => loadStorages().then(() => { render(); toast(t('Storage list refreshed')); })]);
   const f = S.storages[S.hfocus];
-  items.push(['Export Report', () => openExport(f ? f.path : '')]);
-  if (S.clip) items.push([`Cancel ${S.clipMode === 'move' ? 'move' : 'cut'} (${fmtCount(S.clip.length)} items)`, cancelCut]);
-  items.push(['Settings', openSettings], ['About', openAbout], ['Close', null]);
+  items.push([t('Export Report'), () => openExport(f ? f.path : '')]);
+  if (S.clip) {
+    const n = S.clip.length;
+    items.push([S.clipMode === 'move' ? tn(n, 'Cancel move ({n} item)', 'Cancel move ({n} items)') : tn(n, 'Cancel cut ({n} item)', 'Cancel cut ({n} items)'), cancelCut]);
+  }
+  items.push([t('Settings'), openSettings], [t('About'), openAbout], [t('Close'), null]);
   showDialog({
-    title: 'Menu',
+    title: t('Menu'),
     vertical: true,
     buttons: items.map((x) => x[0]),
     cancel: items.length - 1,
@@ -1839,22 +1987,23 @@ function leaveScan() {
   const n = S.marked.size;
   if (!n) { go(); return; }
   showDialog({
-    title: 'Leave this scan?',
-    lines: ['You will return to the storage list.', `Your selection of ${fmtCount(n)} items will be cleared.`],
-    buttons: ['Stay', 'Leave'], cancel: 0,
+    title: t('Leave this scan?'),
+    lines: [t('You will return to the storage list.'), tn(n, 'Your selection of {n} item will be cleared.', 'Your selection of {n} items will be cleared.')],
+    buttons: [t('Stay'), t('Leave')], cancel: 0,
     onChoose: (i) => { if (i === 1) go(); },
   });
 }
 
 function stopPayload() {
   showDialog({
-    title: 'Stop Disk Space Analyzer?',
-    lines: ['The background payload stops. Send disk-space-analyzer.elf again to use the app.'],
-    buttons: ['Cancel', 'Stop'], cancel: 0,
+    title: t('Stop Disk Space Analyzer?'),
+    lines: [t('The background payload stops. Send disk-space-analyzer.elf again to use the app.')],
+    buttons: [t('Cancel'), t('Stop')], cancel: 0,
     onChoose: (i) => {
       if (i !== 1) return;
       api('/api/quit', 'POST').catch(() => {});
-      document.body.innerHTML = '<p style="font:32px Lato,sans-serif;color:#eaf2ff;text-align:center;margin-top:40vh">Disk Space Analyzer stopped.</p>';
+      document.body.innerHTML = '<p style="font:32px Lato,sans-serif;color:#eaf2ff;text-align:center;margin-top:40vh">' +
+        esc(t('Disk Space Analyzer stopped.')) + '</p>';
     },
   });
 }
@@ -1867,9 +2016,9 @@ function stopPayload() {
 // onChoose gets the dialog too, to read input.value.
 let dialogSeq = 0;
 function showDialog(d) {
-  d = Object.assign({ lines: [], warning: '', buttons: ['OK'], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
+  d = Object.assign({ lines: [], warning: '', buttons: [t('OK')], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
   d.id = ++dialogSeq;
-  d.shown = d.vertical && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
+  d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
   d.focus = Math.min(d.focus, d.shown - 1);
   if (d.focus < 0 && !d.input) d.focus = 0;
   S.dialog = d;
@@ -1879,9 +2028,9 @@ function showDialog(d) {
 // The hints bar while a dialog is open: above its shade, with the dialog's buttons.
 function dialogHints(d) {
   const n = d.shown;
-  const cross = d.focus < 0 ? 'Type' : d.focus === d.hold ? 'Hold to confirm' : d.vertical ? 'Choose' : n === 1 ? 'OK' : 'Select';
-  const circle = d.about || d.shown < d.buttons.length ? 'Close' : 'Back';
-  return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', 'Move') : '');
+  const cross = d.focus < 0 ? t('keyboard|Type') : d.focus === d.hold ? t('Hold to confirm') : d.vertical || d.cols ? t('Choose') : n === 1 ? t('OK') : t('Select');
+  const circle = d.about || d.shown < d.buttons.length ? t('Close') : t('Back');
+  return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', t('navigate|Move')) : '');
 }
 function closeDialog(choice) {
   const d = S.dialog;
@@ -2002,7 +2151,16 @@ function dialogInput(a) {
   }
   const prev = d.vertical ? a === 'up' : a === 'left';
   const next = d.vertical ? a === 'down' : a === 'right';
-  if (prev || next) {
+  // A grid (cols): Left and Right go along a row, Up and Down a column. The
+  // first `lead` buttons each fill a row of their own above the grid.
+  if (d.cols && (a === 'up' || a === 'down')) {
+    const lead = d.lead || 0, down = a === 'down';
+    let k;
+    if (d.focus < lead) k = down ? d.focus + 1 : d.focus - 1;
+    else if (!down && d.focus - lead < d.cols) k = lead - 1;
+    else k = d.focus + (down ? d.cols : -d.cols);
+    if (k >= 0 && k < n) { d.focus = k; render(); }
+  } else if (prev || next) {
     d.focus = Math.max(0, Math.min(n - 1, d.focus + (next ? 1 : -1)));
     stopHold();
     render();
@@ -2044,27 +2202,28 @@ function input(a, src) {
 // Home focus: a storage card, -1 for the update card above them, -3 for the
 // buttons in the top right corner or -2 for the cards in the Other section
 // below the storages (S.hbtn picks the button or card in that row).
+// Labels in English (HOME_TOOLS is keyed by them), translated where shown.
 const HOME_BTNS = {
-  '-3': [['Update', 'warn', () => explainUpdatesOff(), 'warn'],
-    ['Settings', 'gear', () => openSettings()], ['About', 'info', () => openAbout()]],
-  '-2': [['Export Report', 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
+  '-3': [[N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
+    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()]],
+  '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
 // The buttons of a row shown now: Update only for a copy Payload Manager
 // cannot update (update.js).
 const homeRow = (row) => HOME_BTNS[row].filter((b) => b[1] !== 'warn' || updatesOff());
 
 // Other section: what each card says under its name.
-const HOME_TOOLS = { 'Export Report': 'An HTML file listing every folder and file, to keep or share' };
+const HOME_TOOLS = { 'Export Report': N_('An HTML file listing every folder and file, to keep or share') };
 
 function homeBtns(row) {
   if (row === -2) {
     return homeRow(row).map((b, i) =>
       `<div class="card tool${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">
-        <div class="ico">${ICON[b[1]]}</div><div class="name ellipsis">${b[0]}</div>
-        <div class="path">${esc(HOME_TOOLS[b[0]] || '')}</div></div>`).join('');
+        <div class="ico">${ICON[b[1]]}</div><div class="name ellipsis">${esc(t(b[0]))}</div>
+        <div class="path">${esc(HOME_TOOLS[b[0]] ? t(HOME_TOOLS[b[0]]) : '')}</div></div>`).join('');
   }
   return homeRow(row).map((b, i) =>
-    `<div class="home-btn${b[3] ? ` ${b[3]}` : ''}${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${b[0]}</span></div>`).join('');
+    `<div class="home-btn${b[3] ? ` ${b[3]}` : ''}${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${esc(t(b[0]))}</span></div>`).join('');
 }
 
 // Drives plugged into the console (M.2 slot, USB) rather than its own SSD.
@@ -2124,8 +2283,8 @@ function homeInput(a) {
 
 function browseInput(a) {
   if (a === 'tabprev' || a === 'tabnext') {
-    const t = shownTabs(), n = t.length;
-    setTab(t[(t.indexOf(S.tab) + (a === 'tabnext' ? 1 : n - 1)) % n]);
+    const tabs = shownTabs(), n = tabs.length;
+    setTab(tabs[(tabs.indexOf(S.tab) + (a === 'tabnext' ? 1 : n - 1)) % n]);
     S.hover = null; render(); return;
   }
   if (a === 'menu') { openMenu(); return; }
@@ -2161,8 +2320,8 @@ function browseInput(a) {
   else if (a === 'pagedown') S.focus += VIS;
   else if (a === 'confirm' || a === 'right') {
     if (f && f.dir && !f.mount) enter(f);
-    else if (f && a === 'confirm') toast(f.mount ? 'Separate volume: scan it from the storage list'
-                                                 : 'Press Square to select this file for cleanup');
+    else if (f && a === 'confirm') toast(f.mount ? t('Separate volume: scan it from the storage list')
+                                                 : t('Press Square to select this file for cleanup'));
     return;
   } else if (a === 'left') { goUp(); return; }
   else if (a === 'back') { if (S.node.parent >= 0) goUp(); else leaveScan(); return; }
@@ -2180,8 +2339,8 @@ function gamesInput(a) {
     else if (a === 'pagedown') S.nfocus += VIS;
     else if (a === 'confirm' || a === 'right') {
       if (f && f.dir && !f.mount) openGameNode(f.id);
-      else if (f && a === 'confirm') toast(f.mount ? 'Separate volume: scan it from the storage list'
-                                                   : 'Press Square to select this file for cleanup');
+      else if (f && a === 'confirm') toast(f.mount ? t('Separate volume: scan it from the storage list')
+                                                   : t('Press Square to select this file for cleanup'));
       return;
     } else if (a === 'left' || a === 'back') { gameUp(); return; }
     else if (a === 'mark') { toggleMark(f); return; }
@@ -2215,7 +2374,7 @@ function clearSelection() {
   S.marked.clear();
   S.screen = 'browse';
   render();
-  toast('Selection cleared');
+  toast(t('Selection cleared'));
 }
 
 // Focus moves from the list to the buttons on the right:
@@ -2247,7 +2406,7 @@ function reviewInput(a) {
 function revealPath(item) {
   if (item.parentId != null && item.parentId >= 0 && item.id != null) reveal(item.id, item.parentId);
   else if (item.parent != null) reveal(item.id, item.parent);
-  else if (item.volume) toast(`On ${item.volume}: scan that storage to browse this folder`);
+  else if (item.volume) toast(t('On {drive}: scan that storage to browse this folder', { drive: ts(item.volume) }));
 }
 
 // ---------------------------------------------------------------- pointer actions
@@ -2619,7 +2778,7 @@ function buildChart(root, flat) {
       let r0 = R0;
       for (let i = 0; i < depth; i++) r0 += RING[i];
       const ch = chain.concat(c.id);
-      chart.segs.push({ id: c.id, name: c.name, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
+      chart.segs.push({ id: c.id, name: c.name, cat: c.cat, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
                         a0: a, a1: a + span, r0, r1: r0 + RING[depth], color, chain: ch });
       if (c.kids) lay(c.kids, a, a + span, depth + 1, h, ch, c.size);
       a += span;
@@ -2692,7 +2851,7 @@ function buildMap(root, flat) {
       const hh = depth === 0 ? hueAt(starts.get(c)) : hue;
       const hsl = segHsl(hh, depth, c.dir || flat);
       const ch = chain.concat(c.id), i = chart.segs.length;
-      const seg = { id: c.id, name: c.name, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
+      const seg = { id: c.id, name: c.name, cat: c.cat, title: c.title, size: c.size, dir: c.dir, hasKids: !!(c.kids && c.kids.length),
                     color: hslCss(hsl), chain: ch };
       chart.segs.push(seg);
       const [pw, ph] = [r[2], r[3]];
@@ -2700,7 +2859,7 @@ function buildMap(root, flat) {
       // A big enough folder shows what it holds under a one-line label.
       const open = depth === 0 && seg.hasKids && named && pw >= 130 * fs && ph >= 120 * fs;
       const tall = !open && ph >= 66 * fs && pw >= 100 * fs;
-      const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(c.title || c.name)}</span><span class="ts">${fmtSize(c.size)}</span></div>` : '';
+      const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(c.title || itemName(c))}</span><span class="ts">${fmtSize(c.size)}</span></div>` : '';
       const inner = open ? `<div class="tk" style="top:${labelH}px">${tiles(c.kids, c.size, pw - 8, ph - labelH - 4, depth + 1, hh, ch)}</div>` : '';
       const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
       html += `<div class="tile d${depth}" data-act="seg" data-i="${i}" style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${seg.color};color:${inkOn(hsl)}">${label}${inner}</div>`;
@@ -2801,14 +2960,14 @@ function header(title, sub, tabs) {
     <div class="abs hdr-title ellipsis">${esc(title)}</div>
     <div class="abs hdr-sub ellipsis">${esc(sub)}</div>`;
   if (tabs) {
-    const names = ['Folders', 'Biggest Files', 'Games', 'Apps', 'Clean Up'];
+    const names = [t('Folders'), t('Biggest Files'), t('Games'), t('Apps'), t('Clean Up')];
     h += `<div class="abs tabs">${GLYPH.l1}<div class="track">
-      ${shownTabs().map((t) => `<div class="tab${S.tab === t ? ' on' : ''}" data-act="tab" data-i="${t}">${names[t]}</div>`).join('')}
+      ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
   if (st && st.total) {
     const used = 1 - st.free / st.total;
-    h += `<div class="abs space">${fmtSize(st.free)} available of ${fmtSize(st.total)}
+    h += `<div class="abs space">${esc(t('{free} available of {total}', { free: fmtSize(st.free), total: fmtSize(st.total) }))}
       <div class="bar"><i class="${used > 0.9 ? 'full' : ''}" style="width:${(used * 100).toFixed(1)}%"></i></div></div>`;
   }
   return h;
@@ -2823,33 +2982,36 @@ function renderHome() {
   if (upd) {
     h += `<div class="card update${S.hfocus === -1 ? ' focus' : ''}" data-act="update">
       <div class="ico">${ICON.update}</div>
-      <div class="name ellipsis">Update to v${esc(S.update.latest)}</div>
-      <div class="path ellipsis">${S.update.state === 'failed' ? 'The last try failed. Try again' : `You have v${esc(S.update.current)}`} &middot; from Payload Manager</div>
+      <div class="name ellipsis">${esc(t('Update to v{version}', { version: S.update.latest }))}</div>
+      <div class="path ellipsis">${esc(S.update.state === 'failed' ? t('The last try failed. Try again · from Payload Manager')
+                                                                : t('You have v{version} · from Payload Manager', { version: S.update.current }))}</div>
     </div>`;
   }
   const card = (s, i) => {
     const used = s.total ? 1 - s.free / s.total : 0;
     return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}">
       <div class="ico">${driveIcon(s.kind)}</div>
-      <div class="name ellipsis">${esc(s.name)}</div>
+      <div class="name ellipsis">${esc(ts(s.name))}</div>
       <div class="path ellipsis">${esc(s.path)}</div>
       <div class="bar"><i class="${used > 0.9 ? 'full' : ''}" style="width:${(used * 100).toFixed(1)}%"></i></div>
-      <div class="info ellipsis">${fmtSize(s.free)} free of ${fmtSize(s.total)} &middot; ${fmtSize(s.total - s.free)} used</div>
+      <div class="info ellipsis">${esc(t('{free} free of {total} · {used} used', { free: fmtSize(s.free), total: fmtSize(s.total), used: fmtSize(s.total - s.free) }))}</div>
     </div>`;
   };
   // Two sections alike: the storages (internal drives first), then the app's other actions.
-  h += '<div class="group-title with-desc">Analyze storage</div>' +
-       '<div class="group-desc">Choose a storage to scan</div>';
+  h += `<div class="group-title with-desc">${esc(t('Analyze storage'))}</div>` +
+       `<div class="group-desc">${esc(t('Choose a storage to scan'))}</div>`;
   h += S.storages.length ? `<div class="grid">${S.storages.map(card).join('')}</div>`
-    : '<div class="group-empty">No storage found</div>';
-  h += `<div class="group-title">Other</div><div class="grid">${homeBtns(-2)}</div>`;
+    : `<div class="group-empty">${esc(t('No storage found'))}</div>`;
+  h += `<div class="group-title">${esc(t('section|Other'))}</div><div class="grid">${homeBtns(-2)}</div>`;
   if (S.clip) {
-    h += `<div class="group-note"><span class="pill move">${fmtCount(S.clip.length)} ${S.clipMode === 'move' ? 'to move' : 'cut'} &middot; ${fmtSize(clipBytes())}
-      &middot; scan a storage, open a folder</span></div>`;
+    const n = S.clip.length, size = fmtSize(clipBytes());
+    h += `<div class="group-note"><span class="pill move">${esc(S.clipMode === 'move'
+      ? tn(n, '{n} to move · {size} · scan a storage, open a folder', '{n} to move · {size} · scan a storage, open a folder', { size })
+      : tn(n, '{n} cut · {size} · scan a storage, open a folder', '{n} cut · {size} · scan a storage, open a folder', { size }))}</span></div>`;
   }
   h += '</div>';
-  const verb = S.hfocus >= 0 ? 'Scan' : S.hfocus === -1 ? 'Update' : 'Open';
-  return [h, hint('cross', verb, 'confirm') + hint('dpad', 'Move')];
+  const verb = S.hfocus >= 0 ? t('Scan') : S.hfocus === -1 ? t('verb|Update') : t('Open');
+  return [h, hint('cross', verb, 'confirm') + hint('dpad', t('navigate|Move'))];
 }
 
 // The storage list scrolls when it is taller than the screen (many drives, big
@@ -2880,44 +3042,48 @@ function renderProgress(op) {
     const frac = p.goal ? Math.min(1, (p.moved || 0) / p.goal) : 0;
     h = `<div class="abs spinner"></div>
       <div class="abs spin-label">${fmtSize(Math.min(p.moved || 0, p.goal || Infinity))}</div>
-      <div class="abs big-label">Moving to ${esc(S.moveTo || p.dest || '')}&hellip;</div>
-      <div class="abs mid-label">Item ${Math.min((p.index || 0) + 1, p.total || 1)} of ${p.total || 1} &middot; ${fmtSize(p.goal || 0)} in all</div>
+      <div class="abs big-label">${esc(t('Moving to {folder}…', { folder: S.moveTo || p.dest || '' }))}</div>
+      <div class="abs mid-label">${esc(t('Item {index} of {total} · {size} in all', { index: fmtNum(Math.min((p.index || 0) + 1, p.total || 1)), total: fmtNum(p.total || 1), size: fmtSize(p.goal || 0) }))}</div>
       <div class="abs progress"><i class="move" style="width:${(frac * 100).toFixed(1)}%"></i></div>
       <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
-    return [h, '<div class="muted">Please wait, do not turn off the console or unplug the drive.</div>'];
+    return [h, `<div class="muted">${esc(t('Please wait, do not turn off the console or unplug the drive.'))}</div>`];
   }
   if (op === 'report') {
     const many = p.total > 1;
-    const step = many ? `Drive ${Math.min(p.index || 1, p.total)} of ${p.total} · ` : '';
+    const items = p.items || 0;
+    const found = many
+      ? tn(items, 'Drive {index} of {total} · {n} item found', 'Drive {index} of {total} · {n} items found', { index: fmtNum(Math.min(p.index || 1, p.total)), total: fmtNum(p.total) })
+      : tn(items, '{n} item found', '{n} items found');
     if (p.state === 'games') {
       h = `<div class="abs spinner"></div>
-        <div class="abs big-label">Counting game data&hellip;</div>
-        <div class="abs mid-label">Almost done: then the report is ready</div>`;
+        <div class="abs big-label">${esc(t('Counting game data…'))}</div>
+        <div class="abs mid-label">${esc(t('Almost done: then the report is ready'))}</div>`;
     } else {
       h = `<div class="abs spinner"></div>
         <div class="abs spin-label">${fmtSize(p.bytes || 0)}</div>
-        <div class="abs big-label">Making a report: scanning ${esc(p.name || '')}</div>
-        <div class="abs mid-label">${step}${fmtCount(p.items || 0)} items found</div>
+        <div class="abs big-label">${esc(t('Making a report: scanning {drive}', { drive: ts(p.name || '') }))}</div>
+        <div class="abs mid-label">${esc(found)}</div>
         <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
     }
-    return [h, hint('circle', 'Cancel', 'back')];
+    return [h, hint('circle', t('Cancel'), 'back')];
   }
   if (op === 'scan') {
     h = `<div class="abs spinner"></div>
       <div class="abs spin-label">${fmtSize(p.bytes || 0)}</div>
-      <div class="abs big-label">Scanning ${esc(S.storage ? S.storage.name : '')}</div>
-      <div class="abs mid-label">${fmtCount(p.items || 0)} items found</div>
+      <div class="abs big-label">${esc(t('Scanning {drive}', { drive: S.storage ? ts(S.storage.name) : '' }))}</div>
+      <div class="abs mid-label">${esc(tn(p.items || 0, '{n} item found', '{n} items found'))}</div>
       <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
-    return [h, hint('circle', 'Cancel', 'back')];
+    return [h, hint('circle', t('Cancel'), 'back')];
   }
+  // current: the path being deleted, or the payload's words for an uninstall (ts).
   const frac = p.goal ? Math.min(1, (p.freed || 0) / p.goal) : 0;
   h = `<div class="abs spinner red"></div>
     <div class="abs spin-label">${fmtSize(p.freed || 0)}</div>
-    <div class="abs big-label">Cleaning up&hellip;</div>
-    <div class="abs mid-label">Item ${Math.min((p.index || 0) + 1, p.total || 1)} of ${p.total || 1}</div>
+    <div class="abs big-label">${esc(t('Cleaning up…'))}</div>
+    <div class="abs mid-label">${esc(t('Item {index} of {total}', { index: fmtNum(Math.min((p.index || 0) + 1, p.total || 1)), total: fmtNum(p.total || 1) }))}</div>
     <div class="abs progress"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
-    <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
-  return [h, '<div class="muted">Please wait, do not turn off the console.</div>'];
+    <div class="abs path-label ellipsis">${esc(ts(p.current) || '')}</div>`;
+  return [h, `<div class="muted">${esc(t('Please wait, do not turn off the console.'))}</div>`];
 }
 
 function checkbox(item, i) {
@@ -2942,18 +3108,24 @@ function iconHtml(item) {
 // Kinds of data in a game row, in a grid of two columns of three lines filled
 // column by column: game files first, then the player's own data and the rest.
 // The title's own install folder comes first, whatever its size.
-const MAIN_FILES = ['Game', 'Game (PS5)', 'Game (PS4)', 'App', 'App (PS5)', 'App (PS4)', 'App (Payload)'];
+// Names in English, as the payload's categories: kindName() shows them in the
+// language shown (these by t(), the payload's own by ts()).
+const MAIN_FILES = [N_('Game'), N_('Game (PS5)'), N_('Game (PS4)'), N_('App'), N_('App (PS5)'), N_('App (PS4)'), N_('App (Payload)')];
 const GAME_FILES = [...MAIN_FILES, 'Game dump', 'PS5 title', 'Update', 'Add-ons', 'Downloads', 'Install data'];
 const KIND_DOT = { Saves: '#5be0b5', Captures: '#f0a0d8', License: '#f2c46d', Metadata: '#8fa3bb', Other: '#8fa3bb' };
+// A game folder's kind of data ("Game (PS5)", "Saves") in the language shown.
+const kindName = (k) => (MAIN_FILES.includes(k) ? t(k) : ts(k));
+// The name shown for an item: a game's folder (cat) by its kind of data.
+const itemName = (x) => (x.cat ? kindName(x.name) : x.name);
 
 function kindGrid(kinds) {
   if (kinds.length > 6) {  // six lines at most: fold the smallest into the last
     const rest = kinds.slice(5);
-    kinds = kinds.slice(0, 5).concat([[`+${rest.length} more`, rest.reduce((t, k) => t + k[1], 0), true]]);
+    kinds = kinds.slice(0, 5).concat([[tn(rest.length, '+{n} more', '+{n} more'), rest.reduce((t, k) => t + k[1], 0), true]]);
   }
   const line = ([k, v, more]) =>
     `<div class="kind"><i class="dot" style="background:${more ? 'transparent' : KIND_DOT[k] || '#6fb1ff'}"></i>
-      <span class="k">${esc(k)}</span><span class="v">${fmtSize(v)}</span></div>`;
+      <span class="k">${esc(more ? k : kindName(k))}</span><span class="v">${fmtSize(v)}</span></div>`;
   return `<div class="kinds"><div class="kcol">${kinds.slice(0, 3).map(line).join('')}</div>
     <div class="kcol">${kinds.slice(3).map(line).join('')}</div></div>`;
 }
@@ -2970,7 +3142,7 @@ function gameRow(g, i, focused, total) {
   const color = focused ? '#fff' : chart.colors.get(g.cid) || '#6fb1ff';
   const cover = g.icon ? `<img src="/api/icon?id=${encodeURIComponent(g.gid)}" alt="">` : ICON.folder;
   const tid = g.sub ? `<span class="tid">${esc(g.sub)}</span>` : '';
-  const ago = g.played ? 'Saved ' + fmtAgo(g.played) : g.changed ? 'Changed ' + fmtAgo(g.changed) : '';
+  const ago = g.played ? t('Saved {when}', { when: fmtAgo(g.played) }) : g.changed ? t('Changed {when}', { when: fmtAgo(g.changed) }) : '';
   const when = fmtAgo(g.played || g.changed) ? `<div class="when">${esc(ago)}</div>` : '';
   return `<div class="row game-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
     ${checkbox(g, i)}<div class="cov">${cover}</div>
@@ -2989,7 +3161,7 @@ function fileRow(item, i, focused) {
   const game = item.title || item.ptitle;
   const all = S.rootNode ? S.rootNode.size : 0, frac = all ? item.size / all : 0;
   const color = focused ? '#fff' : chart.colors.get(item.id) || '#b9cce4';
-  const when = fmtAgo(item.mtime) ? `<div class="when">${esc('Changed ' + fmtAgo(item.mtime))}</div>` : '';
+  const when = fmtAgo(item.mtime) ? `<div class="when">${esc(t('Changed {when}', { when: fmtAgo(item.mtime) }))}</div>` : '';
   const tag = game ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
   return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
     ${checkbox(item, i)}<div class="fbody"><div class="cov">${cover}</div>
@@ -3015,9 +3187,9 @@ function cleanRow(item, i, focused) {
     ${checkbox(item, i)}<div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
-      <div class="reason${item.safe ? ' safe' : ''}">${esc(item.reason)}</div>
+      <div class="reason${item.safe ? ' safe' : ''}">${esc(ts(item.reason))}</div>
       <div class="meta">${tag}<div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
-        <div class="badge${item.safe ? ' safe' : ''}">${item.safe ? 'Safe' : 'Check'}</div></div></div>
+        <div class="badge${item.safe ? ' safe' : ''}">${esc(item.safe ? t('Safe') : t('Check'))}</div></div></div>
   </div>`;
 }
 
@@ -3030,10 +3202,10 @@ function row(item, i, focused, style, parentSize) {
     const frac = parentSize ? item.size / parentSize : 0;
     const color = focused ? '#fff' : chart.colors.get(item.cid) || '#6fb1ff';
     // Two lines of details: the folder's volume and path.
-    const info = `<div class="info ellipsis">${esc(item.volume)}</div><div class="info ellipsis">${esc(item.path)}</div>`;
-    mid = `<div class="name ellipsis">${esc(item.name)}</div>${info}
+    const info = `<div class="info ellipsis">${esc(ts(item.volume))}</div><div class="info ellipsis">${esc(item.path)}</div>`;
+    mid = `<div class="name ellipsis">${esc(itemName(item))}</div>${info}
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
-    sub = item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
+    sub = item.error ? t('partly unreadable') : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else if (style === 0) {
     const frac = parentSize ? item.size / parentSize : 0;
     const color = focused ? '#fff' : chart.colors.get(item.id) || (item.dir ? '#6fb1ff' : '#b9cce4');
@@ -3043,14 +3215,14 @@ function row(item, i, focused, style, parentSize) {
     const tag = item.title || (holds && item.ptitle);
     mid = `<div class="nline"><div class="name ellipsis">${esc(item.name)}</div>${tag ? `<div class="gtag ellipsis">${esc(tag)}</div>` : ''}</div>
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div>`;
-    sub = item.mount ? 'volume' : item.error ? 'partly unreadable' : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
+    sub = item.mount ? t('volume') : item.error ? t('partly unreadable') : sortByDate() ? fmtAgo(item.mtime, true) : fmtPct(frac);
   } else {
     const folder = item.path.replace(/\/[^/]*$/, '') || '/';
     // The game it is for, or the one whose folder it sits in.
     const game = item.title || item.ptitle;
     const where = (game ? game + ' · ' : '') + shortPath(folder);
-    mid = `<div class="name ellipsis">${esc(item.name)}</div><div class="folder ellipsis">${esc(where)}</div>`;
-    if (item.dir) sub = fmtCount(item.files) + ' files';
+    mid = `<div class="name ellipsis">${esc(itemName(item))}</div><div class="folder ellipsis">${esc(where)}</div>`;
+    if (item.dir) sub = tn(item.files, '{n} file', '{n} files');
   }
   const game = style === 4 ? ' tall' : '';
   return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
@@ -3063,7 +3235,7 @@ function row(item, i, focused, style, parentSize) {
 // Paths relative to the scanned storage read better.
 function shortPath(p) {
   const root = S.storage ? S.storage.path : '';
-  if (root && root !== '/' && p.startsWith(root)) return (S.storage.name || root) + p.slice(root.length);
+  if (root && root !== '/' && p.startsWith(root)) return (ts(S.storage.name) || root) + p.slice(root.length);
   return p;
 }
 
@@ -3085,14 +3257,14 @@ function scrollbar(first, total, vis = VIS, review = false) {
 
 function renderBrowse() {
   const st = S.storage || {};
-  let h = header(st.name || '', st.path || '', true) + '<div class="abs panel"></div>' + menuBar();
+  let h = header(ts(st.name || ''), st.path || '', true) + '<div class="abs panel"></div>' + menuBar();
   if (S.tab === 0 && S.node) {
     h += folderPanel(S.node, S.focus, S.scroll);
   } else if (S.tab === 1) {
-    h += `<div class="abs panel-title">Biggest files</div>
-      <div class="abs panel-meta">Top ${fmtCount(S.biggest.length)}${S.btype ? ' ' + esc(showWords()) : ''} on this storage${sortMeta()}</div>`;
+    h += `<div class="abs panel-title">${esc(t('Biggest files'))}</div>
+      <div class="abs panel-meta">${esc(topMeta(S.biggest.length))}${sortMeta()}</div>`;
     h += listRows(S.biggest, S.bscroll, BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
-    if (!S.biggest.length) h += `<div class="abs empty">${S.btype ? `No ${esc(showWords())}` : 'No files'}</div>`;
+    if (!S.biggest.length) h += `<div class="abs empty">${esc(noneMeta())}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length, BVIS);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
     buildChart({ id: -2, size: total, rings: S.biggest.map((b) => ({ id: b.id, name: b.name, size: b.size })) }, true);
@@ -3115,13 +3287,15 @@ function renderBrowse() {
     const name = nodeName(info);
     const g2 = info.sub || info.title || info.ptitle;
     const game = g2 ? `<div class="g ellipsis">${esc(g2)}</div>` : '';
-    const of = fileTab() ? ' of storage' : S.tab === 0 || S.gnode ? ' of folder' : S.game ? tabWord(' of game', ' of app') : tabWord(' of all games', ' of all apps');
     let p;
-    if (info !== croot && croot.size) p = fmtPct(info.size / croot.size) + of;
-    else p = fmtCount(croot.files) + ' files';
+    if (info !== croot && croot.size) {
+      const v = { percent: fmtPct(info.size / croot.size) };
+      p = fileTab() ? t('{percent} of storage', v) : S.tab === 0 || S.gnode ? t('{percent} of folder', v)
+        : S.game ? tabWord(t('{percent} of game', v), t('{percent} of app', v)) : tabWord(t('{percent} of all games', v), t('{percent} of all apps', v));
+    } else p = tn(croot.files, '{n} file', '{n} files');
     if (mapMode) info2 = `<b>${fmtSize(info.size)}</b> &middot; ${esc(p)}`;
     else h += `<div class="abs center" data-act="center"><div class="n ellipsis">${esc(name)}</div>${game}
-      <div class="s">${fmtSize(info.size)}</div><div class="p">${p}</div></div>`;
+      <div class="s">${fmtSize(info.size)}</div><div class="p">${esc(p)}</div></div>`;
   }
 
   // Above the chart: the whole name of what is in focus (or under the
@@ -3147,32 +3321,44 @@ function renderBrowse() {
       <div class="mapinfo">${info2}</div></div>`;
   } else if (ct) h += `<div class="abs ctitle">${ctHtml}</div>`;
 
-  let hints = hint('cross', fileTab() ? 'Show in folder' : 'Open', 'confirm') + hint('circle', 'Back', 'back') +
-    hint('square', 'Select', 'mark') + hint('dpad', 'Move') + hint('lstick', 'Cursor');
+  let hints = hint('cross', fileTab() ? t('Show in folder') : t('Open'), 'confirm') + hint('circle', t('Back'), 'back') +
+    hint('square', t('item|Select'), 'mark') + hint('dpad', t('navigate|Move')) + hint('lstick', t('Cursor'));
   if (S.clip) {
-    const n = S.clip.length;
-    const verb = S.clipMode === 'move' ? 'Move' : 'Paste';
-    const label = pasteFolder() ? `${verb} ${fmtCount(n)} ${n === 1 ? 'item' : 'items'} here`
-                                : `${fmtCount(n)} waiting · open a folder to ${verb.toLowerCase()}`;
-    const from = S.clipFrom && S.storage && S.clipFrom.path !== S.storage.path ? ` from ${S.clipFrom.name}` : '';
     hints += `<div class="hint-right"><div class="pill move" data-act="hint" data-a="review">${GLYPH.triangle}
-      ${esc(label + from)} &middot; ${fmtSize(clipBytes())}</div></div>`;
+      ${esc(clipLabel())} &middot; ${fmtSize(clipBytes())}</div></div>`;
   } else if (S.marked.size) {
     hints += `<div class="hint-right"><div class="pill" data-act="hint" data-a="review">${GLYPH.triangle}
-      ${fmtCount(S.marked.size)} selected &middot; ${fmtSize(markedBytes())} &nbsp; Review</div></div>`;
+      ${esc(tn(S.marked.size, '{n} selected · {size}', '{n} selected · {size}', { size: fmtSize(markedBytes()) }))} &nbsp; ${esc(t('Review'))}</div></div>`;
   } else {
     // A locked row in focus says why it has a lock instead.
     const lock = S.mfocus < 0 ? lockReason(focusedItem()) : null;
-    hints += `<div class="hint-right muted">${glyphText(lock ? lock[0] : 'Press Square to select items to delete or move')}</div>`;
+    hints += `<div class="hint-right muted">${glyphText(lock ? t(lock[0]) : t('Press Square to select items to delete or move'))}</div>`;
   }
   return [h, hints];
 }
 
-// A folder's name; the scanned root and a game folder go by friendlier names.
+// The waiting items' pill: what Triangle does with them, and the storage they
+// come from when it is another one.
+function clipLabel() {
+  const n = S.clip.length, move = S.clipMode === 'move';
+  const from = S.clipFrom && S.storage && S.clipFrom.path !== S.storage.path ? { drive: ts(S.clipFrom.name) } : null;
+  if (pasteFolder()) {
+    if (move) return from ? tn(n, 'Move {n} item here from {drive}', 'Move {n} items here from {drive}', from) : tn(n, 'Move {n} item here', 'Move {n} items here');
+    return from ? tn(n, 'Paste {n} item here from {drive}', 'Paste {n} items here from {drive}', from) : tn(n, 'Paste {n} item here', 'Paste {n} items here');
+  }
+  if (move) {
+    return from ? tn(n, '{n} waiting · open a folder to move from {drive}', '{n} waiting · open a folder to move from {drive}', from)
+                : tn(n, '{n} waiting · open a folder to move', '{n} waiting · open a folder to move');
+  }
+  return from ? tn(n, '{n} waiting · open a folder to paste from {drive}', '{n} waiting · open a folder to paste from {drive}', from)
+              : tn(n, '{n} waiting · open a folder to paste', '{n} waiting · open a folder to paste');
+}
+
+// A folder's name, as shown; the scanned root and a game folder go by friendlier names.
 function nodeName(n) {
-  if (n.id === S.rootId) return (S.storage || {}).name || n.name;
-  if (isGamesTab() && S.gpart && n.id === S.gpart.id) return S.gpart.name;
-  return n.name;
+  if (n.id === S.rootId) return ts((S.storage || {}).name) || n.name;
+  if (isGamesTab() && S.gpart && n.id === S.gpart.id) return itemName(S.gpart);
+  return itemName(n);
 }
 
 // Where a folder sits, as breadcrumb parts from the top down; the last is the folder itself.
@@ -3181,16 +3367,16 @@ function folderCrumbs(n) {
     return n.crumbs.map((c, i) => {
       // A game's folder above: its name, the title ID after it. The folder itself is named under the path.
       const last = i === n.crumbs.length - 1;
-      const label = i === 0 ? esc((S.storage || {}).name || c.name)
+      const label = i === 0 ? esc(ts((S.storage || {}).name) || c.name)
         : c.title && !last ? `${esc(c.title)} <span class="tid">${esc(c.name)}</span>` : esc(c.name);
       return last ? label : `<span data-act="crumb" data-i="${c.id}">${label}</span>`;
     });
   }
   // A game's folder: Games > game > the folder's own crumbs from the game folder down.
   const cr = n.crumbs.slice(Math.max(0, n.crumbs.findIndex((c) => c.id === S.gpart.id)));
-  return [`<span data-act="gcrumb">${tabWord('Games', 'Apps')}</span>`, `<span data-act="gpcrumb">${esc((S.game || {}).name || "")}</span>`]
+  return [`<span data-act="gcrumb">${esc(tabWord(t('Games'), t('Apps')))}</span>`, `<span data-act="gpcrumb">${esc((S.game || {}).name || "")}</span>`]
     .concat(cr.map((c, i) => {
-      const label = esc(i === 0 ? S.gpart.name : c.name);
+      const label = esc(i === 0 ? itemName(S.gpart) : c.name);
       return i === cr.length - 1 ? label : `<span data-act="gncrumb" data-i="${c.id}">${label}</span>`;
     }));
 }
@@ -3206,16 +3392,16 @@ function crumbTitle(parts, tid, meta) {
     const sep = '<i class="sep">&rsaquo;</i>';
     h = `<div class="abs pathline"><span class="up"><span>${parts.slice(0, -1).join(sep)}${sep}</span></span><b>${cur}</b></div>`;
   }
-  const t = tid ? `<span class="tid">${esc(tid)}</span>` : '';
-  return h + `<div class="abs ptrow"><div class="crumbs"><b>${cur.replace(/<[^>]*>/g, '')}</b>${t}</div>
+  const tidHtml = tid ? `<span class="tid">${esc(tid)}</span>` : '';
+  return h + `<div class="abs ptrow"><div class="crumbs"><b>${cur.replace(/<[^>]*>/g, '')}</b>${tidHtml}</div>
     <div class="meta">${meta}</div></div>`;
 }
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, focus, scroll) {
-  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${fmtCount(n.files)} files${sortMeta()}`);
+  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
   h += listRows(n.children, scroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === focus, 0, n.size));
-  if (!n.children.length) h += '<div class="abs empty">Empty folder</div>';
+  if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
   h += scrollbar(scroll, n.children.length);
   buildChart(n);
   return h;
@@ -3226,13 +3412,14 @@ function renderCleanup() {
   const counting = S.cstate !== 'ready';
   const safe = S.clean.filter((x) => x.safe).length;
   const meta = S.clean.length
-    ? [safe ? `${fmtSize(cleanBytes(true))} safe to delete` : '', safe < S.clean.length ? `${fmtSize(cleanBytes(false))} to check` : '']
-      .filter(Boolean).join(' &middot; ') + (counting ? ' &middot; still looking&hellip;' : sortMeta())
-    : counting ? 'Looking for leftovers&hellip;' : '';
-  let h = `<div class="abs panel-title">Clean up</div><div class="abs panel-meta">${meta}</div>`;
+    ? [safe ? esc(t('{size} safe to delete', { size: fmtSize(cleanBytes(true)) })) : '',
+       safe < S.clean.length ? esc(t('{size} to check', { size: fmtSize(cleanBytes(false)) })) : '']
+      .filter(Boolean).join(' &middot; ') + (counting ? ` &middot; ${esc(t('still looking…'))}` : sortMeta())
+    : counting ? esc(t('Looking for leftovers…')) : '';
+  let h = `<div class="abs panel-title">${esc(t('Clean up'))}</div><div class="abs panel-meta">${meta}</div>`;
   h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus));
   if (!S.clean.length) {
-    h += `<div class="abs empty">${counting ? 'Looking for leftovers&hellip;' : `No leftovers found on this storage<div class="empty-sub">Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.</div>`}</div>`;
+    h += `<div class="abs empty">${counting ? esc(t('Looking for leftovers…')) : `${esc(t('No leftovers found on this storage'))}<div class="empty-sub">${esc(t('Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.'))}</div>`}</div>`;
   }
   h += scrollbar(S.cscroll, S.clean.length, CVIS);
   if (S.clean.length) {
@@ -3249,29 +3436,31 @@ function renderCleanup() {
 function gamesRoot() {
   let size = 0, files = 0;
   for (const g of S.gameList) { size += g.size; files += g.files; }
-  return { id: 'games', cid: 'games', name: tabWord('All games', 'All apps'), size, files };
+  return { id: 'games', cid: 'games', name: tabWord(t('All games'), t('All apps')), size, files };
 }
 
 function renderGames() {
   let h;
   const g = S.game;
   if (g) {
-    h = crumbTitle([`<span data-act="gcrumb">${tabWord('Games', 'Apps')}</span>`, esc(g.name)], g.sub,
-      `${fmtSize(g.size)} &middot; ${fmtCount(g.files)} files`);
+    h = crumbTitle([`<span data-act="gcrumb">${esc(tabWord(t('Games'), t('Apps')))}</span>`, esc(g.name)], g.sub,
+      `${fmtSize(g.size)} &middot; ${esc(tn(g.files, '{n} file', '{n} files'))}`);
     h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.pfocus, 4, g.size)) + scrollbar(S.pscroll, g.parts.length, PVIS);
-    buildChart({ id: g.cid, size: g.size, rings: g.parts.map((p) => ({ id: p.cid, name: p.name, title: g.name, size: p.size, dir: true })) });
+    buildChart({ id: g.cid, size: g.size, rings: g.parts.map((p) => ({ id: p.cid, name: p.name, cat: true, title: g.name, size: p.size, dir: true })) });
     return h;
   }
   const all = gamesRoot();
   const counting = S.games === 'counting';
-  h = `<div class="abs panel-title">${tabWord('Games', 'Apps')}</div>
-    <div class="abs panel-meta">${counting ? 'Counting&hellip;' : `${fmtCount(S.gameList.length)} ${tabWord('games', 'apps')} &middot; ${fmtSize(all.size)}${sortMeta()}`}</div>`;
+  const n = S.gameList.length;
+  h = `<div class="abs panel-title">${esc(tabWord(t('Games'), t('Apps')))}</div>
+    <div class="abs panel-meta">${counting ? esc(t('Counting…'))
+      : `${esc(tabWord(tn(n, '{n} game', '{n} games'), tn(n, '{n} app', '{n} apps')))} &middot; ${fmtSize(all.size)}${sortMeta()}`}</div>`;
   h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.gfocus, 3, all.size)) + scrollbar(S.gscroll, S.gameList.length, GVIS);
-  if (!S.gameList.length) h += `<div class="abs empty">${counting ? 'Counting data on all storages&hellip;' : tabWord('No games found', 'No apps found')}</div>`;
+  if (!S.gameList.length) h += `<div class="abs empty">${esc(counting ? t('Counting data on all storages…') : tabWord(t('No games found'), t('No apps found')))}</div>`;
   if (S.gameList.length) {
     buildChart({ id: 'games', size: all.size, rings: S.gameList.map((x) => ({
       id: x.cid, name: x.name, title: x.sub, size: x.size, dir: true,
-      kids: x.parts.map((p) => ({ id: p.cid, name: p.name, title: x.name, size: p.size, dir: true })) })) });
+      kids: x.parts.map((p) => ({ id: p.cid, name: p.name, cat: true, title: x.name, size: p.size, dir: true })) })) });
   } else {
     chart.el = null;
     chart.key = '';
@@ -3282,10 +3471,10 @@ function renderGames() {
 function renderReview() {
   const st = S.storage || {};
   const list = markedList();
-  let h = header('Review & clean', (st.name || '') + ' · ' + (st.path || ''), false) +
+  let h = header(t('Review & clean'), ts(st.name || '') + ' · ' + (st.path || ''), false) +
     `<div class="abs panel"></div><div class="abs summary"></div>
-    <div class="abs panel-title">Selected items</div>
-    <div class="abs panel-meta">${fmtCount(list.length)} items</div>`;
+    <div class="abs panel-title">${esc(t('Selected items'))}</div>
+    <div class="abs panel-meta">${esc(tn(list.length, '{n} item', '{n} items'))}</div>`;
   h += listRows(list, S.rscroll, RVIS, (x, i) => row(x, i, S.rbtn < 0 && i === S.rfocus, 2, 0), false) + scrollbar(S.rscroll, list.length, RVIS, true);
 
   const bytes = markedBytes();
@@ -3299,23 +3488,24 @@ function renderReview() {
     const moot = !m.uninstall && m.removedWith && gone.has(m.removedWith);
     if (m.warn && !moot && !warns.includes(m.warn)) warns.push(m.warn);
   }
-  if (list.some((m) => m.save)) warns.unshift('Game saves are selected: they will be deleted for good.');
+  if (list.some((m) => m.save)) warns.unshift(t('Game saves are selected: they will be deleted for good.'));
   h += `<div class="abs sum-big">${fmtSize(bytes)}</div>
-    <div class="abs sum-label">will be freed</div>
-    <div class="abs sum-count">${fmtCount(list.length)} items &middot; ${fmtCount(files)} files</div>`;
+    <div class="abs sum-label">${esc(t('will be freed'))}</div>
+    <div class="abs sum-count">${esc(tn(list.length, '{n} item', '{n} items'))} &middot; ${esc(tn(files, '{n} file', '{n} files'))}</div>`;
   if (st.total) {
     const now = 1 - st.free / st.total, after = Math.max(0, now - bytes / st.total);
-    h += `<div class="abs sum-space">Storage after cleanup
+    h += `<div class="abs sum-space">${esc(t('Storage after cleanup'))}
       <div class="bar"><i class="now" style="width:${(now * 100).toFixed(1)}%"></i><i class="after" style="width:${(after * 100).toFixed(1)}%"></i></div>
-      <div class="row2"><b>${fmtSize(st.free + bytes)} available</b><span>now ${fmtSize(st.free)}</span></div></div>`;
+      <div class="row2"><b>${esc(t('{size} available', { size: fmtSize(st.free + bytes) }))}</b><span>${esc(t('now {size}', { size: fmtSize(st.free) }))}</span></div></div>`;
   }
-  if (warns.length) h += `<div class="abs warns">${warns.map((w) => `<div>${esc(w)}</div>`).join('')}</div>`;
+  // The payload's warnings in the language shown (the saves one is this page's own, translated above).
+  if (warns.length) h += `<div class="abs warns">${warns.map((w) => `<div>${esc(ts(w))}</div>`).join('')}</div>`;
   const rb = (b, cls, label, glyph) =>
-    `<div class="abs rbtn ${cls}${S.rbtn === b ? ' focus' : ''}" data-act="rbtn" data-i="${b}">${glyph || ''}<span>${label}</span></div>`;
-  h += rb(RBTN.cut, 'cutbtn', 'Cut') + rb(RBTN.move, 'movebtn', 'Move to&hellip;') + rb(RBTN.clear, 'clearbtn', 'Clear') +
-       rb(RBTN.del, 'delbtn', 'Delete permanently', GLYPH.triangle);
-  return [h, hint('cross', S.rbtn < 0 ? 'Show' : 'Choose', 'confirm') + hint('circle', 'Back', 'back') +
-             hint('square', 'Unselect', 'mark') + hint('triangle', 'Delete', 'review') + hint('dpad', 'Move')];
+    `<div class="abs rbtn ${cls}${S.rbtn === b ? ' focus' : ''}" data-act="rbtn" data-i="${b}">${glyph || ''}<span>${esc(label)}</span></div>`;
+  h += rb(RBTN.cut, 'cutbtn', t('Cut')) + rb(RBTN.move, 'movebtn', t('Move to…')) + rb(RBTN.clear, 'clearbtn', t('Clear')) +
+       rb(RBTN.del, 'delbtn', t('Delete permanently'), GLYPH.triangle);
+  return [h, hint('cross', S.rbtn < 0 ? t('Show') : t('Choose'), 'confirm') + hint('circle', t('Back'), 'back') +
+             hint('square', t('Unselect'), 'mark') + hint('triangle', t('Delete'), 'review') + hint('dpad', t('navigate|Move'))];
 }
 
 const CHECK = '<svg class="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3336,11 +3526,12 @@ function renderDialog() {
   const one = d.buttons.length === 1;
   // The current choice of a list has a check.
   const btn = (b, i) => {
-    const cls = `${i === d.focus ? ' focus' : ''}${i === d.hold && d.danger ? ' danger' : ''}${i === d.current ? ' cur' : ''}`;
+    const cls = `${d.lead && i < d.lead ? ' lead' : ''}${i === d.focus ? ' focus' : ''}${i === d.hold && d.danger ? ' danger' : ''}${i === d.current ? ' cur' : ''}`;
     const ico = i === d.hold ? `<i class="fill"></i><span class="btn-ico">${GLYPH.cross}</span>` : '';
-    return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
+    const icon = d.icons && d.icons[i] ? d.icons[i] : '';  // trusted markup (LANG_FLAGS), not text
+    return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}${icon}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
   };
-  box.innerHTML = `<div class="dlg"><h2>${esc(d.title)}</h2>
+  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}"><h2>${esc(d.title)}</h2>
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
@@ -3348,7 +3539,8 @@ function renderDialog() {
     ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="url" value="${esc(d.input.value)}"
       placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
       spellcheck="false" enterkeyhint="search" maxlength="200"></label>` : ''}
-    <div class="btns${d.vertical ? ' v' : ''}${one ? ' one' : ''}">
+    <div class="btns${d.vertical ? ' v' : ''}${d.cols ? ' grid' : ''}${d.list ? ' list' : ''}${one ? ' one' : ''}"${
+      d.cols ? ` style="grid-template-columns: repeat(${d.cols}, 1fr)"` : ''}>
       ${d.buttons.slice(0, d.shown).map(btn).join('')}
     </div></div>`;
   const input = box.querySelector('input');
@@ -3412,39 +3604,42 @@ function noteHtml(n) {
 function renderSettings() {
   const cards = SETTINGS.map((d, i) => {
     const v = settings[d.key], on = S.sfocus === i, sw = d.invert ? !v : v;
-    const desc = typeof d.desc === 'function' ? d.desc(v) : d.desc;
+    const desc = typeof d.desc === 'function' ? d.desc(v) : t(d.desc);
     const addr = d.addr && d.addr(v);
-    const text = `<div class="stext"><div class="name">${esc(d.label)}</div><div class="desc">${esc(desc)}</div>${
+    const text = `<div class="stext"><div class="name">${esc(t(d.label))}</div><div class="desc">${esc(desc)}</div>${
       addr ? `<div class="addr">${esc(addr)}</div>` : ''}</div>`;
     if (d.kind === 'switch') {
       return `<div class="card set switch${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}
-        <div class="sw-state">${sw ? 'On' : 'Off'}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
+        <div class="sw-state">${esc(sw ? t('On') : t('Off'))}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
     }
     const part = (p, label, cls) => `<div class="sbtn${cls}${on && S.spart === p ? ' focus' : ''}"
       data-act="spart" data-i="${i}" data-p="${p}">${label}</div>`;
     const k = d.values.indexOf(v);
-    const ctl = d.kind === 'choice'
+    const ctl = d.kind === 'list' ? part(0, langFlag(v) + `<span>${esc(d.show(v))}</span>`, ' list')
+      : d.kind === 'choice'
       ? d.values.map((x, p) => part(p, esc(d.show(x)), x === v ? ' sel' : '')).join('')
       : part(0, '&minus;', ' step' + (k <= 0 ? ' off' : '')) + `<div class="sval">${esc(d.show(v))}</div>` +
         part(1, '+', ' step' + (k >= d.values.length - 1 ? ' off' : ''));
     return `<div class="card set${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}<div class="sctl">${ctl}</div></div>`;
   }).join('');
-  const h = `<div class="abs home-title">Settings</div>
-    <div class="abs home-sub">Changes apply at once and are kept on the console for every device.</div>
+  const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
+    <div class="abs home-sub">${esc(t('Changes apply at once and are kept on the console for every device.'))}</div>
     <div class="abs cards set-cards"><div class="grid">${cards}</div></div>`;
   const d = SETTINGS[S.sfocus];
-  const verb = !d ? 'Change' : d.kind === 'switch' ? 'Turn on / off' : d.kind === 'choice' ? 'Choose' : S.spart ? 'Bigger' : 'Smaller';
-  return [h, hint('cross', verb, 'confirm') + hint('circle', 'Back', 'back') + hint('dpad', 'Move')];
+  const verb = !d ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
+    : S.spart ? t('Bigger') : t('Smaller');
+  return [h, hint('cross', verb, 'confirm') + hint('circle', t('Back'), 'back') + hint('dpad', t('navigate|Move'))];
 }
 
 function aboutHtml(d) {
   const ver = appVersion ? `<span class="ver">v${esc(appVersion)}</span>` : '';
-  const rows = ABOUT.map(([k, v, href]) => `<div class="k">${esc(k)}</div><div class="v">${
-    href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v)}</div>`).join('');
+  // Values without a link are names or N_ text (the license): t() leaves a name as it is.
+  const rows = ABOUT.map(([k, v, href]) => `<div class="k">${esc(t(k))}</div><div class="v">${
+    href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(t(v))}</div>`).join('');
   const btns = d.buttons.map((b, i) =>
     `<div class="btn${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(b)}</span></div>`).join('');
   return `<div class="dlg about"><h2>${esc(d.title)}${ver}</h2>
-    <p class="tagline">See what fills your PS5 storage and free up space safely.</p>
+    <p class="tagline">${esc(t('See what fills your PS5 storage and free up space safely.'))}</p>
     <div class="about-grid">${rows}</div>
     <div class="btns">${btns}</div></div>`;
 }
@@ -3476,9 +3671,10 @@ function renderStatus() {
   const info = serverInfo;
   if (!info) return;
   // The PS5 tile opens 127.0.0.1; any other device already is "in a browser".
-  const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : '<b>Off</b>';
+  const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : `<b>${esc(t('Off'))}</b>`;
+  // The address goes into the translated line already escaped, in bold.
   $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b></span>` +
-    (LOCAL ? `<span>Remote Management: ${remote}</span>` : '');
+    (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '');
 }
 
 // ================================================================ layout + start
@@ -3493,10 +3689,13 @@ window.addEventListener('resize', fit);
 // The first screen is drawn once, with everything it shows already loaded:
 // drawing home first and filling it in as answers came made the screen blink.
 async function start() {
+  // The language last shown here, for the offline screen; the setting once it is read.
+  await setLang(cachedLang() || resolveLang('auto'));
   if (!(await reachServer())) return;
   const status = api('/api/status').catch(() => null);  // the server just started
   const report = api('/api/report/status').catch(() => null);  // none
   await Promise.all([loadSettings(), loadStorages(), loadInfo()]);
+  await applyLang();
   applySettings();
   fit();
   applyFullscreen(true);
@@ -3556,10 +3755,10 @@ async function reachServer() {
 
 function renderOffline() {
   const [title, line] = S.offline === 'remote'
-    ? ['Remote Management is off', 'Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.']
-    : ['Disk Space Analyzer is not running', 'Start it from your payload manager, or send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021).'];
+    ? [t('Remote Management is off'), t('Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.')]
+    : [t('Disk Space Analyzer is not running'), t('Start it from your payload manager, or send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021).')];
   return [`<div class="abs offline"><div class="face">:(</div><h2>${esc(title)}</h2><p>${esc(line)}</p></div>`,
-          '<div class="muted">This screen opens the app by itself once it starts.</div>'];
+          `<div class="muted">${esc(t('This screen opens the app by itself once it starts.'))}</div>`];
 }
 
 // A new version's files arrived in the application cache: load them.

@@ -34,6 +34,11 @@ up space, so you can choose what to remove.
   opens in any browser.
 - 📱 **Remote Management:** the same app opens in any browser on your home
   network.
+- 🌐 **In 21 languages:** English, Arabic, Bengali, Chinese (Simplified and
+  Traditional), French, German, Hindi, Hungarian, Indonesian, Italian, Japanese,
+  Korean, Persian, Polish, Portuguese (Brazil), Russian, Spanish, Thai, Turkish
+  and Vietnamese. It follows the console's language, or the language of the
+  phone or PC showing it, and can be changed in Settings, Language.
 
 ![Folders, sorted by size](docs/screenshots/folders.png)
 
@@ -89,6 +94,17 @@ To try the app on your computer without a PS5:
 
 ```sh
 make run                    # then open http://localhost:8833/
+```
+
+### Translations
+
+The English text is the key: each other language has a file
+`web/i18n/<code>.json` (see the top of [web/i18n.js](web/i18n.js) for how text
+is written in the code). After changing text, check every language file:
+
+```sh
+node scripts/i18n.mjs check # missing texts, placeholders, plural forms
+node scripts/i18n.mjs keys  # every text with where it is used, as JSON
 ```
 
 To try uninstalls on a computer, point `DSA_CONSOLE_ROOT` at a folder laid out

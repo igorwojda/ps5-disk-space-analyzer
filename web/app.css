@@ -441,6 +441,18 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .btns { display: flex; gap: 30px; margin-top: 34px; justify-content: flex-end; }
 .dlg .btns.v { flex-direction: column; gap: 12px; }
 .dlg .btns.v .btn { flex: none; }
+.dlg.wide { width: 1500px; }
+.dlg .btns.grid { display: grid; gap: 12px; }
+.dlg .btns.grid .btn { flex: none; }
+/* A plain list in a grid (Language): no outlines, flag and name from the left;
+   only the focused choice is lit, the current one has its check. A lead button
+   (System) fills its own row, apart from the rest. */
+.dlg .btns.grid.list { gap: 6px 16px; }
+.dlg .btns.list .btn { justify-content: flex-start; padding: 0 28px; box-shadow: none; }
+.dlg .btns.list .btn.cur:not(.focus) { background: transparent; box-shadow: none; }
+.dlg .btns.list .btn.cur.focus { box-shadow: 0 0 0 4px #fff; }
+.dlg .btns.list .btn.lead { grid-column: 1 / -1; margin-bottom: 18px; background: rgba(255, 255, 255, .06); }
+.dlg .btns.list .btn.lead.focus { background: var(--accent); }
 /* A dialog's text field. */
 .dlg .field { display: block; margin-top: 26px; border-radius: 20px; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset; }
 .dlg .field.focus { box-shadow: 0 0 0 4px #fff; }
@@ -512,6 +524,11 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
         font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--dim);
         background: rgba(255, 255, 255, .06); box-shadow: 0 0 0 2px rgba(255, 255, 255, .22) inset; }
 .sbtn.sel { background: var(--accent); color: var(--text); box-shadow: none; }
+.sbtn.list { color: var(--text); gap: 16px; }
+/* A language's flag (LANG_FLAGS) before its name: in the Language list and on its Settings card. */
+.flag { flex: none; width: calc(42px * var(--fs)); height: calc(28px * var(--fs)); border-radius: 4px;
+        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .3); position: relative; }
+.flag.globe { width: calc(32px * var(--fs)); height: calc(32px * var(--fs)); border-radius: 50%; box-shadow: none; }
 .sbtn.focus { color: var(--text); box-shadow: 0 0 0 4px var(--focus-ring); }
 .sbtn.step { flex: 0 0 calc(96px * var(--fs)); font-size: calc(40px * var(--fs)); color: var(--text); }
 .sbtn.step.off { opacity: .35; }

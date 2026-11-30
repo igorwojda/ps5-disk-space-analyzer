@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <ctime>
 #include <functional>
@@ -227,7 +228,60 @@ void EmitCleanup(std::string& o, const ReportDrive& in) {
   o += ']';
 }
 
+// Every language of the web UI but English (web/i18n.js LANGS).
+const char* const kLangs[] = {"ar", "bn", "de", "es", "fa", "fr", "hi", "hu", "id", "it", "ja",
+                              "ko", "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-CN", "zh-TW"};
+
+// Script text safe inside a <script> element: no "</script" or "<!--" in it,
+// which would end the element early. Both only appear in strings, regular
+// expressions and comments, where "<\/" and "<\!" read the same.
+std::string ScriptSafe(const std::string& s) {
+  std::string o;
+  o.reserve(s.size() + 16);
+  for (size_t i = 0; i < s.size(); i++) {
+    o += s[i];
+    if (s[i] != '<' || i + 1 >= s.size()) continue;
+    if (s[i + 1] == '!' && s.compare(i + 1, 3, "!--") == 0) {
+      o += '\\';
+    } else if (s[i + 1] == '/' && i + 7 < s.size()) {
+      std::string tag = s.substr(i + 2, 6);
+      for (char& c : tag) c = (char)std::tolower((unsigned char)c);
+      if (tag == "script") o += '\\';
+    }
+  }
+  return o;
+}
+
+// The page's translations: the scripts, then the language and its file.
+// JSON has "<" only inside strings, where \u003c is the same text.
+std::string LangHtml(const ReportLang& lang) {
+  std::string o;
+  for (const std::string& js : lang.scripts) {
+    if (js.empty()) continue;
+    o += "<script>\n";
+    o += ScriptSafe(js);
+    o += "\n</script>\n";
+  }
+  if (lang.code == "en" || lang.dict.empty()) return o;
+  // A file that is not valid JS stops only this script: the page shows English.
+  o += "<script>DICT = ";
+  for (char c : lang.dict) {
+    if (c == '<') o += "\\u003c";
+    else o += c;
+  }
+  o += ";\nLANG = ";
+  JStr(o, lang.code);
+  o += ";</script>\n";
+  return o;
+}
+
 }  // namespace
+
+std::string ReportLangCode(const std::string& asked) {
+  for (const char* l : kLangs)
+    if (asked == l) return l;
+  return "en";
+}
 
 void AskReportNames(Node* n) {
   std::string gid = GameIdOf(n->name, n->isDir);
@@ -283,7 +337,8 @@ std::string ReportDriveJson(const ReportDrive& in) {
 }
 
 std::string ReportHtml(const std::string& tmpl, const std::string& title, const std::vector<std::string>& drives,
-                       const std::vector<Storage>& scope, const std::vector<GameTotal>& games, bool games_ready) {
+                       const std::vector<Storage>& scope, const std::vector<GameTotal>& games, bool games_ready,
+                       const ReportLang& lang) {
   size_t n = 4096;
   for (const std::string& dj : drives) n += dj.size() + 1;
   std::string d;
@@ -305,14 +360,24 @@ std::string ReportHtml(const std::string& tmpl, const std::string& title, const 
   }
   d += "]}";
 
+  // The translations go in first, at their mark after the data's, so the
+  // data's mark is still the first one.
+  std::string page = tmpl;
+  static const std::string kLangMark = "<!--REPORT_I18N-->";
+  size_t li = page.find(kLangMark);
+  if (li != std::string::npos) page.replace(li, kLangMark.size(), LangHtml(lang));
+  static const std::string kHtmlLang = "<html lang=\"en\"";
+  size_t hl = page.find(kHtmlLang);
+  if (hl != std::string::npos && hl < li) page.replace(hl, kHtmlLang.size(), "<html lang=\"" + lang.code + "\"");
+
   static const std::string kMark = "/*REPORT_DATA*/";
-  size_t at = tmpl.find(kMark);
-  if (at == std::string::npos) return tmpl;
+  size_t at = page.find(kMark);
+  if (at == std::string::npos) return page;
   std::string html;
-  html.reserve(tmpl.size() + d.size());
-  html.append(tmpl, 0, at);
+  html.reserve(page.size() + d.size());
+  html.append(page, 0, at);
   html += d;
-  html.append(tmpl, at + kMark.size(), std::string::npos);
+  html.append(page, at + kMark.size(), std::string::npos);
   return html;
 }
 

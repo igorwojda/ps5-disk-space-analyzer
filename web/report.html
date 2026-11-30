@@ -111,28 +111,52 @@ footer a { color: var(--accent); }
 <body>
 <main id="app"><noscript>This report needs JavaScript to show its contents.</noscript></main>
 <script id="data" type="application/json">/*REPORT_DATA*/</script>
+<!--REPORT_I18N-->
+<script>
+// Translations: the payload puts web/server_text.js, web/i18n.js and the
+// language's file (LANG, DICT) above. Without them (this file opened as it is
+// in the source): English, with the same functions.
+if (typeof window.t !== 'function') {
+  window.LANG = 'en';
+  // A key's context ("verb|Update") is not shown.
+  const put = (s, vars) => {
+    s = s.replace(/^[a-z][a-z ]*\|/, '');
+    return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
+  };
+  window.fmtNum = (v, digits = 0) => Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  window.t = put;
+  window.tn = (n, one, other, vars) => put(n === 1 ? one : other, Object.assign({ n: window.fmtNum(n) }, vars));
+  window.ts = (s) => s;
+  window.N_ = (s) => s;
+}
+</script>
 <script>
 'use strict';
 (function () {
   const app = document.getElementById('app');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Sizes, counts and dates as in web/app.js: keep the two in step.
+  const SIZE_UNITS = [N_('KB'), N_('MB'), N_('GB'), N_('TB'), N_('PB')];
   function fmtSize(b) {
-    if (!b) return '0 KB';
-    const u = ['bytes', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    if (!b) return t('Zero KB');
     let v = b, i = 0;
     while (v >= 1000 && i < 5) { v /= 1000; i++; }
-    if (i === 0) return b + ' bytes';
-    return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + ' ' + u[i];
+    if (i === 0) return tn(b, '{n} byte', '{n} bytes');
+    return t('{size} {unit}', { size: fmtNum(v, v >= 100 ? 0 : v >= 10 ? 1 : 2), unit: t(SIZE_UNITS[i - 1]) });
   }
-  const fmtCount = (n) => Number(n).toLocaleString();
-  const fmtPct = (f) => !isFinite(f) ? '' : f >= 0.1 ? (f * 100).toFixed(0) + '%' : f >= 0.001 ? (f * 100).toFixed(1) + '%' : '<0.1%';
-  const fmtDate = (t) => t ? new Date(t * 1000).toLocaleString() : 'unknown';
+  const fmtCount = (n) => fmtNum(Number(n));
+  const fmtPct = (f) => !isFinite(f) ? '' : f >= 0.1 ? fmtNum(f * 100) + '%' : f >= 0.001 ? fmtNum(f * 100, 1) + '%' : '<' + fmtNum(0.1, 1) + '%';
+  function fmtDate(at) {
+    if (!at) return t('unknown');
+    const d = new Date(at * 1000);
+    try { return d.toLocaleString(LANG + '-u-nu-latn'); } catch (e) { return d.toLocaleString(); }
+  }
 
   let D;
   try { D = JSON.parse(document.getElementById('data').textContent); } catch (e) { D = null; }
   if (!D || !D.drives || !D.drives.length) {
-    app.innerHTML = '<h1>Disk space report</h1><p class="sub">This file has no report data. Export a report from Disk Space Analyzer.</p>';
+    app.innerHTML = `<h1>${esc(t('Disk space report'))}</h1><p class="sub">${esc(t('This file has no report data. Export a report from Disk Space Analyzer.'))}</p>`;
     return;
   }
 
@@ -245,16 +269,18 @@ footer a { color: var(--accent); }
   const drives = D.drives;
   const multi = drives.length > 1;
   const driveOf = new Map();
+  // Drive names come from the payload in English ("Internal storage", "USB drive 1").
+  const driveName = (d) => ts(d.storage.name) || d.storage.path;
   for (const d of drives) {
-    const t = d.tree;
-    t[0] = d.storage.name || d.storage.path;
-    if (t.length < 5) t[4] = 0;
-    t[5] = d.storage.path;
-    driveOf.set(t, d);
+    const root = d.tree;
+    root[0] = driveName(d);
+    if (root.length < 5) root[4] = 0;
+    root[5] = d.storage.path;
+    driveOf.set(root, d);
   }
   const sum = (f) => drives.reduce((t, d) => t + f(d), 0);
   // The Folders tab lists this folder's contents: the drive, or every drive.
-  const top = multi ? ['All drives', sum((d) => d.tree[1]), sum((d) => d.tree[2]), drives.map((d) => d.tree)] : drives[0].tree;
+  const top = multi ? [t('All drives'), sum((d) => d.tree[1]), sum((d) => d.tree[2]), drives.map((d) => d.tree)] : drives[0].tree;
 
   // Parents of folders, for full paths.
   const parent = new Map();
@@ -279,18 +305,22 @@ footer a { color: var(--accent); }
   const usedOf = (d) => d.storage.total ? d.storage.total - d.storage.free : d.tree[1];
   const total = sum((d) => d.storage.total || 0), free = sum((d) => d.storage.free || 0);
   const scanned = top[1], grouped = sum((d) => d.grouped || 0);
-  const title = D.title || (multi ? 'All drives' : drives[0].storage.name || drives[0].storage.path);
-  const sub = multi ? drives.map((d) => d.storage.name).join(' · ')
-                    : drives[0].storage.path + ' · scanned ' + fmtDate(drives[0].scanned);
-  let h = `<header><h1>Disk space report: ${esc(title)}</h1><div class="sub">${esc(sub)}</div></header>
+  // The payload names the report "All drives" or by its drives' names, in English.
+  const allDrives = D.title === 'All drives';
+  const title = allDrives ? t('All drives') : drives.map(driveName).join(', ');
+  const scannedAt = (d) => t('scanned {date}', { date: fmtDate(d.scanned) });
+  const sub = multi ? drives.map(driveName).join(' · ')
+                    : drives[0].storage.path + ' · ' + scannedAt(drives[0]);
+  const nFolders = sum((d) => d.folders || 0);
+  let h = `<header><h1>${esc(t('Disk space report: {title}', { title }))}</h1><div class="sub">${esc(sub)}</div></header>
     <div class="cards">
-      ${card(fmtSize(sum(usedOf)), total ? `used of ${fmtSize(total)}` : 'used')}
-      ${total ? card(fmtSize(free), 'free') : ''}
-      ${card(fmtSize(scanned), 'found by the scan')}
-      ${card(fmtCount(top[2]), 'files')}
-      ${card(fmtCount(sum((d) => d.folders || 0)), 'folders')}
-      ${games.length ? card(fmtCount(games.length), games.length === 1 ? 'game' : 'games') : ''}
-      ${apps.length ? card(fmtCount(apps.length), apps.length === 1 ? 'app' : 'apps') : ''}
+      ${card(fmtSize(sum(usedOf)), total ? t('used of {size}', { size: fmtSize(total) }) : t('used'))}
+      ${total ? card(fmtSize(free), t('free')) : ''}
+      ${card(fmtSize(scanned), t('found by the scan'))}
+      ${card(fmtCount(top[2]), tn(top[2], 'file', 'files'))}
+      ${card(fmtCount(nFolders), tn(nFolders, 'folder', 'folders'))}
+      ${games.length ? card(fmtCount(games.length), tn(games.length, 'game', 'games')) : ''}
+      ${apps.length ? card(fmtCount(apps.length), tn(apps.length, 'app', 'apps')) : ''}
     </div>`;
 
   // Each drive's biggest top-level folders as parts of the whole drive.
@@ -301,36 +331,41 @@ footer a { color: var(--accent); }
     const rest = root[1] - shown.reduce((t, c) => t + c[1], 0);
     const whole = Math.max(st.total || 0, root[1]) || 1;
     const segs = shown.map((c) => ({ name: c[0], title: c[5], size: c[1], color: colors.get(c) }));
-    if (rest > whole * 0.005) segs.push({ name: 'Everything else', size: rest, color: '#8fa3bb' });
+    if (rest > whole * 0.005) segs.push({ name: t('Everything else'), size: rest, color: '#8fa3bb' });
     const other = st.total ? Math.max(0, used - root[1]) : 0;  // used, but outside what the scan could read
-    if (other > whole * 0.005) segs.push({ name: 'Used outside the scanned folders', size: other, color: '#64748b' });
-    const head = multi ? `<h3>${esc(st.name)} <span>${esc(st.path)} &middot; ${fmtSize(used)} used${st.total ? ` of ${fmtSize(st.total)}` : ''} &middot; scanned ${esc(fmtDate(d.scanned))}</span></h3>` : '';
+    if (other > whole * 0.005) segs.push({ name: t('Used outside the scanned folders'), size: other, color: '#64748b' });
+    const usedText = st.total ? t('{used} used of {total}', { used: fmtSize(used), total: fmtSize(st.total) }) : t('{used} used', { used: fmtSize(used) });
+    const head = multi ? `<h3>${esc(driveName(d))} <span>${esc([st.path, usedText, scannedAt(d)].join(' · '))}</span></h3>` : '';
     return `${head}<div class="stack">
-      ${segs.map((s) => `<i style="width:${(s.size / whole * 100).toFixed(3)}%;background:${s.color}" title="${esc(s.name)}: ${fmtSize(s.size)}"></i>`).join('')}
+      ${segs.map((s) => `<i style="width:${(s.size / whole * 100).toFixed(3)}%;background:${s.color}" title="${esc(t('{name}: {size}', { name: s.name, size: fmtSize(s.size) }))}"></i>`).join('')}
       </div><div class="legend">
       ${segs.map((s) => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.title || s.name)} <b>${fmtSize(s.size)}</b></span>`).join('')}
-      ${st.total ? `<span><i class="dot" style="background:var(--free)"></i>Free <b>${fmtSize(st.free)}</b></span>` : ''}
+      ${st.total ? `<span><i class="dot" style="background:var(--free)"></i>${esc(t('Free'))} <b>${fmtSize(st.free)}</b></span>` : ''}
       </div><div class="tmap" data-drive="${i}"></div>`;
   }
-  h += `<section class="box usage"><h2>Where the space goes</h2>${drives.map(usageHtml).join('')}</section>`;
+  h += `<section class="box usage"><h2>${esc(t('Where the space goes'))}</h2>${drives.map(usageHtml).join('')}</section>`;
 
-  const tabs = [['folders', multi ? 'Drives' : 'Folders'], ['files', 'Biggest files']];
-  if (games.length) tabs.push(['games', 'Games']);
-  if (apps.length) tabs.push(['apps', 'Apps']);
+  const tabs = [['folders', multi ? t('Drives') : t('Folders')], ['files', t('Biggest files')]];
+  if (games.length) tabs.push(['games', t('Games')]);
+  if (apps.length) tabs.push(['apps', t('Apps')]);
   // Clean Up: likely leftovers, safe first, from every drive.
-  const cleanup = drives.flatMap((d) => (d.cleanup || []).map((x) => ({ ...x, drive: d.storage.name })));
+  const cleanup = drives.flatMap((d) => (d.cleanup || []).map((x) => ({ ...x, drive: driveName(d) })));
   cleanup.sort((a, b) => (b.safe - a.safe) || (b.size - a.size));
-  if (drives.some((d) => d.cleanup)) tabs.push(['cleanup', 'Clean up']);
-  h += `<nav>${tabs.map(([k, l], i) => `<button type="button" data-tab="${k}"${i ? '' : ' class="on"'}>${l}</button>`).join('')}
-    <input type="search" id="q" placeholder="Search files and folders" aria-label="Search files and folders"></nav>
+  if (drives.some((d) => d.cleanup)) tabs.push(['cleanup', t('Clean up')]);
+  const searchText = esc(t('Search files and folders'));
+  h += `<nav>${tabs.map(([k, l], i) => `<button type="button" data-tab="${k}"${i ? '' : ' class="on"'}>${esc(l)}</button>`).join('')}
+    <input type="search" id="q" placeholder="${searchText}" aria-label="${searchText}"></nav>
     <section class="box list" id="view"></section>`;
 
-  h += `<footer><p>Made with ${esc(D.app)} ${esc(D.version)} on ${esc(fmtDate(D.created))}.</p>
-    <p>Found a problem or have an idea? <a href="https://github.com/igorwojda/ps5-disk-space-analyzer/issues" target="_blank" rel="noopener">Open an issue on GitHub</a>.</p>
-    ${grouped ? `<p>To keep this file small, the smallest ${fmtCount(grouped)} files are added up per folder as &ldquo;smaller files&rdquo;.</p>` : ''}
+  const issueLink = `<a href="https://github.com/igorwojda/ps5-disk-space-analyzer/issues" target="_blank" rel="noopener">${esc(t('Open an issue on GitHub'))}</a>`;
+  const groupedText = tn(grouped, 'To keep this file small, the smallest file is added up per folder as “smaller files”.',
+    'To keep this file small, the smallest {n} files are added up per folder as “smaller files”.');
+  h += `<footer><p>${esc(t('Made with {app} {version} on {date}.', { app: D.app, version: D.version, date: fmtDate(D.created) }))}</p>
+    <p>${esc(t('Found a problem or have an idea? {link}.')).replace('{link}', issueLink)}</p>
+    ${grouped ? `<p>${esc(groupedText)}</p>` : ''}
     </footer>`;
   app.innerHTML = h;
-  document.title = 'Disk space report: ' + title;
+  document.title = t('Disk space report: {title}', { title });
 
   // ---------------------------------------------------------------- map
   // Each drive as boxes sized by space, the biggest folders split into what
@@ -366,7 +401,7 @@ footer a { color: var(--accent); }
       const tall = !open && ph >= 46 && pw >= 80;
       const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(name)}</span><span class="ts">${fmtSize(c[1])}</span></div>` : '';
       const inner = open ? `<div class="tk">${mapTiles(c, pw - 6, ph - 26, depth + 1, hh, ch, out)}</div>` : '';
-      const tip = `${name}${name !== c[0] ? ` (${c[0]})` : ''}: ${fmtSize(c[1])}`;
+      const tip = t('{name}: {size}', { name: name !== c[0] ? `${name} (${c[0]})` : name, size: fmtSize(c[1]) });
       html += `<div class="tile d${depth}${isDir(c) && c[3].length ? ' dir' : ''}" data-k="${i}" title="${esc(tip)}" style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${hslCss(hsl)};color:${inkOn(hsl)}">${label}${inner}</div>`;
     });
     return html;
@@ -379,7 +414,7 @@ footer a { color: var(--accent); }
     const path = chain.map((n, i) => (i < chain.length - 1
       ? `<button type="button" data-up="${i}">${esc(n[0])}</button><span>/</span>`
       : `<b>${esc(i && titleOf(n) ? titleOf(n) : n[0])}</b> <span>${fmtSize(n[1])}</span>`)).join('');
-    el.innerHTML = `<div class="mpath">${path}</div><div class="mbox" style="height:${h}px">${tiles || '<div class="empty">Nothing to draw</div>'}</div>`;
+    el.innerHTML = `<div class="mpath">${path}</div><div class="mbox" style="height:${h}px">${tiles || `<div class="empty">${esc(t('Nothing to draw'))}</div>`}</div>`;
     el._chain = chain;
     el._out = out;
   }
@@ -397,10 +432,10 @@ footer a { color: var(--accent); }
   let mt = 0;
   window.addEventListener('resize', () => { clearTimeout(mt); mt = setTimeout(() => maps.forEach((el) => drawMap(el, el._chain)), 150); });
 
-  function card(big, label) { return `<div class="box card"><b>${big}</b><span>${label}</span></div>`; }
+  function card(big, label) { return `<div class="box card"><b>${esc(big)}</b><span>${esc(label)}</span></div>`; }
 
   const view = document.getElementById('view');
-  const HEAD = (c2, c3, c4) => `<div class="row head"><div>Name</div><div>${c2}</div><div class="num">${c3}</div><div class="num">${c4}</div></div>`;
+  const HEAD = (c2, c3, c4) => `<div class="row head"><div>${esc(t('Name'))}</div><div>${esc(c2)}</div><div class="num">${esc(c3)}</div><div class="num">${esc(c4)}</div></div>`;
 
   // ---------------------------------------------------------------- folders
   const PAGE = 300;
@@ -418,14 +453,14 @@ footer a { color: var(--accent); }
   function entryHtml(c, parentSize, dir) {
     const f = parentSize ? c[1] / parentSize : 0;
     if (isGroup(c)) {
-      return `<div class="item"><div class="row">${nameCell(ICON_MANY, `${fmtCount(c[0])} smaller files`, `each under ${fmtSize(c[2])}`)}
+      return `<div class="item"><div class="row">${nameCell(ICON_MANY, tn(c[0], '{n} smaller file', '{n} smaller files'), t('each under {size}', { size: fmtSize(c[2]) }))}
         ${pctCell(f)}${sizeCell(c[1])}<div class="num cnt">${fmtCount(c[0])}</div></div></div>`;
     }
     if (!isDir(c)) {
       return `<div class="item"><div class="row">${nameCell(fileIcon(c[0], pathOf(dir)), c[0], titleOf(c))}${pctCell(f)}${sizeCell(c[1])}<div class="num cnt"></div></div></div>`;
     }
     const flags = c[4] || 0;
-    const sub = [c[5], flags & 1 ? 'another drive' : '', flags & 2 ? 'partly unreadable' : ''].filter(Boolean).join(' · ');
+    const sub = [c[5], flags & 1 ? t('another drive') : '', flags & 2 ? t('partly unreadable') : ''].filter(Boolean).join(' · ');
     const open = c[3].length > 0;
     return `<div class="item"><div class="row${open ? ' dir' : ''}"${open ? ' tabindex="0" role="button" aria-expanded="false"' : ''}>
       ${nameCell(driveOf.has(c) ? ICON_DRIVE : ICON_DIR, c[0], sub, open)}${pctCell(f)}${sizeCell(c[1])}<div class="num cnt">${fmtCount(c[2])}</div></div>
@@ -451,7 +486,8 @@ footer a { color: var(--accent); }
       const more = document.createElement('div');
       more.className = 'more';
       more.style.paddingLeft = (40 + depth * 22) + 'px';
-      more.innerHTML = `<button type="button">Show ${fmtCount(Math.min(PAGE, kids.length - end))} more of ${fmtCount(kids.length - end)}</button>`;
+      const next = Math.min(PAGE, kids.length - end);
+      more.innerHTML = `<button type="button">${esc(tn(next, 'Show {n} more of {total}', 'Show {n} more of {total}', { total: fmtCount(kids.length - end) }))}</button>`;
       more.firstChild.onclick = () => fill(box, dir, end, depth);
       box.append(more);
     }
@@ -470,9 +506,9 @@ footer a { color: var(--accent); }
   }
 
   function showFolders() {
-    view.innerHTML = HEAD('Share of folder', 'Size', 'Files') + '<div class="kids"></div>';
+    view.innerHTML = HEAD(t('Share of folder'), t('Size'), t('Files')) + '<div class="kids"></div>';
     const box = view.lastElementChild;
-    if (!top[3].length) { box.outerHTML = '<div class="empty">This storage is empty.</div>'; return; }
+    if (!top[3].length) { box.outerHTML = `<div class="empty">${esc(t('This storage is empty.'))}</div>`; return; }
     fill(box, top, 0, 0);
   }
 
@@ -521,54 +557,68 @@ footer a { color: var(--accent); }
       all.sort((a, b) => b[0][1] - a[0][1]);
       biggest = all.slice(0, 200);
     }
-    view.innerHTML = HEAD('Share of storage', 'Size', '') +
-      (biggest.length ? biggest.map(([c, d]) => flatRow(c, d, scanned)).join('') : '<div class="empty">No files.</div>') +
-      `<div class="note">The ${fmtCount(biggest.length)} biggest files on ${esc(multi ? title.replace(/^All/, 'all') : title)}.</div>`;
+    const n = biggest.length;
+    const note = allDrives ? tn(n, 'The biggest file on all drives.', 'The {n} biggest files on all drives.')
+      : tn(n, 'The biggest file on {where}.', 'The {n} biggest files on {where}.', { where: title });
+    view.innerHTML = HEAD(t('Share of storage'), t('Size'), '') +
+      (n ? biggest.map(([c, d]) => flatRow(c, d, scanned)).join('') : `<div class="empty">${esc(t('No files.'))}</div>`) +
+      `<div class="note">${esc(note)}</div>`;
   }
 
-  // The Games or the Apps tab: `list` is the titles, `word` "game" or "app".
-  function showTitles(list, word) {
-    const all = list.reduce((t, g) => t + g.size, 0);
-    let s = HEAD(`Share of all ${word}s`, 'Size', 'Files') + '<div class="kids">';
+  // The Games or the Apps tab: `list` is the titles, `text` the tab's own texts.
+  function showTitles(list, text) {
+    const all = list.reduce((s, g) => s + g.size, 0);
+    let s = HEAD(text.share, t('Size'), t('Files')) + '<div class="kids">';
     for (const g of list) {
-      const what = g.kind === 'webapp' ? 'App (Payload)' : (g.kind === 'app' ? 'App' : 'Game') + (g.platform ? ` (${g.platform})` : '');
-      const cat = (p) => (p.cat === 'Game' ? what : p.cat);
+      const what = g.kind === 'webapp' ? t('App (Payload)')
+        : g.kind === 'app' ? (g.platform ? t('App ({platform})', { platform: g.platform }) : t('App'))
+        : (g.platform ? t('Game ({platform})', { platform: g.platform }) : t('Game'));
+      // The payload names each part in English: "Game", "Update", "Saves".
+      const cat = (p) => (p.cat === 'Game' ? what : ts(p.cat));
       const sub = (g.title ? g.id + ' · ' : '') + g.parts.map(cat).filter((v, i, a) => a.indexOf(v) === i).join(', ');
       s += `<div class="item"><div class="row dir" tabindex="0" role="button" aria-expanded="false">
         ${nameCell(ICON_DIR, g.title || g.id, sub, true)}${pctCell(all ? g.size / all : 0)}${sizeCell(g.size)}
         <div class="num cnt">${fmtCount(g.files)}</div></div><div class="kids" hidden>
         ${g.parts.map((p) => `<div class="item"><div class="row" style="padding-left:38px">
-          ${nameCell(ICON_DIR, cat(p), p.volume + ' · ' + p.path)}${pctCell(g.size ? p.size / g.size : 0)}${sizeCell(p.size)}
+          ${nameCell(ICON_DIR, cat(p), ts(p.volume) + ' · ' + p.path)}${pctCell(g.size ? p.size / g.size : 0)}${sizeCell(p.size)}
           <div class="num cnt">${fmtCount(p.files)}</div></div></div>`).join('')}</div></div>`;
     }
-    s += `</div><div class="note">Everything each ${word} uses on every storage: the ${word}, updates, add-ons, saves, captures and more.` +
-      (D.gamesReady ? '' : ` The ${word}s were still being counted when this report was made, so this list may be incomplete.`) + '</div>';
+    s += `</div><div class="note">${esc(text.note)}${D.gamesReady ? '' : ' ' + esc(text.partial)}</div>`;
     view.innerHTML = s;
   }
   function showCleanup() {
     const bytes = (safe) => cleanup.reduce((t, x) => t + (x.safe === safe ? x.size : 0), 0);
     const nSafe = cleanup.filter((x) => x.safe).length;
-    let s = HEAD('Status', 'Size', 'Files');
+    let s = HEAD(t('Status'), t('Size'), t('Files'));
     if (!cleanup.length) {
-      s += '<div class="empty">No leftovers found. Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.</div>';
+      s += `<div class="empty">${esc(t('No leftovers found. Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.'))}</div>`;
     } else {
       for (const x of cleanup) {
         const name = x.path.replace(/^.*\//, '');
         const folder = x.path.replace(/\/[^/]*$/, '') || '/';
         const where = (x.title ? x.title + ' · ' : '') + (multi ? x.drive + ' · ' : '') + folder;
         s += `<div class="row"><div class="name"><span class="caret"></span>${x.dir ? ICON_DIR : fileIcon(name, x.path)}
-          <span class="txt"><span class="n">${esc(name)}</span><span class="why${x.safe ? ' safe' : ''}">${esc(x.reason)}</span>
+          <span class="txt"><span class="n">${esc(name)}</span><span class="why${x.safe ? ' safe' : ''}">${esc(ts(x.reason))}</span>
           <span class="t">${esc(where)}</span></span></div>
-          <div class="tag${x.safe ? ' safe' : ''}">${x.safe ? 'Safe to delete' : 'Check first'}</div>${sizeCell(x.size)}
+          <div class="tag${x.safe ? ' safe' : ''}">${esc(x.safe ? t('Safe to delete') : t('Check first'))}</div>${sizeCell(x.size)}
           <div class="num cnt">${x.dir ? fmtCount(x.files) : ''}</div></div>`;
       }
-      s += `<div class="note">${[nSafe ? `${fmtSize(bytes(true))} safe to delete` : '', nSafe < cleanup.length ? `${fmtSize(bytes(false))} to check first` : ''].filter(Boolean).join(' · ')}. ` +
-        'Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.</div>';
+      const sizes = [nSafe ? t('{size} safe to delete', { size: fmtSize(bytes(true)) }) : '',
+        nSafe < cleanup.length ? t('{size} to check first', { size: fmtSize(bytes(false)) }) : ''].filter(Boolean).join(' · ');
+      s += `<div class="note">${esc(t('{sizes}. Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.', { sizes }))}</div>`;
     }
     view.innerHTML = s;
   }
-  const showGames = () => showTitles(games, 'game');
-  const showApps = () => showTitles(apps, 'app');
+  const showGames = () => showTitles(games, {
+    share: t('Share of all games'),
+    note: t('Everything each game uses on every storage: the game, updates, add-ons, saves, captures and more.'),
+    partial: t('The games were still being counted when this report was made, so this list may be incomplete.'),
+  });
+  const showApps = () => showTitles(apps, {
+    share: t('Share of all apps'),
+    note: t('Everything each app uses on every storage: the app, updates, add-ons, saves, captures and more.'),
+    partial: t('The apps were still being counted when this report was made, so this list may be incomplete.'),
+  });
 
   function showSearch(q) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -579,9 +629,9 @@ footer a { color: var(--accent); }
     });
     hits.sort((a, b) => b[0][1] - a[0][1]);
     const list = hits.slice(0, 300);
-    view.innerHTML = HEAD('Share of storage', 'Size', 'Files') +
-      (list.length ? list.map(([c, d]) => flatRow(c, d, scanned)).join('') : '<div class="empty">Nothing matches.</div>') +
-      (hits.length > list.length ? `<div class="note">The ${fmtCount(list.length)} biggest of ${fmtCount(hits.length)} matches.</div>` : '');
+    view.innerHTML = HEAD(t('Share of storage'), t('Size'), t('Files')) +
+      (list.length ? list.map(([c, d]) => flatRow(c, d, scanned)).join('') : `<div class="empty">${esc(t('Nothing matches.'))}</div>`) +
+      (hits.length > list.length ? `<div class="note">${esc(tn(hits.length, 'The {count} biggest of {n} match.', 'The {count} biggest of {n} matches.', { count: fmtCount(list.length) }))}</div>` : '');
   }
 
   // ---------------------------------------------------------------- tabs
