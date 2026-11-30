@@ -3557,7 +3557,7 @@ async function reachServer() {
 function renderOffline() {
   const [title, line] = S.offline === 'remote'
     ? ['Remote Management is off', 'Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.']
-    : ['Disk Space Analyzer is not running', 'Send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021), or load it with your payload manager.'];
+    : ['Disk Space Analyzer is not running', 'Start it from your payload manager, or send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021).'];
   return [`<div class="abs offline"><div class="face">:(</div><h2>${esc(title)}</h2><p>${esc(line)}</p></div>`,
           '<div class="muted">This screen opens the app by itself once it starts.</div>'];
 }

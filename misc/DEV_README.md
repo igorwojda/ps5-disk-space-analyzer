@@ -130,7 +130,8 @@ What this project does about it:
 
 - **Readable message instead of a network error:** opening the tile (or a
   bookmark) while the payload is not running shows "Disk Space Analyzer is
-  not running" and how to load the ELF, not the browser's "Can't connect to
+  not running" and how to start it (from the payload manager, or by sending
+  the ELF to the loader on port 9021), not the browser's "Can't connect to
   the internet" page.
 - **Opens by itself:** the screen checks every 2 s and loads the app once the
   payload answers.
