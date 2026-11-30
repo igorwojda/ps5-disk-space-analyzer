@@ -507,7 +507,8 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 /* ---------------------------------------------------------------- settings */
 /* Cards as on home, sized to their text; the list stops above the hints bar. */
 .set-cards { top: calc(84px + 120px * var(--fs)); bottom: calc(42px + 64px + 16px); }
-.set-cards .grid { align-items: stretch; }
+/* Every row as tall as the tallest, so all cards are one height. */
+.set-cards .grid { align-items: stretch; grid-auto-rows: 1fr; }
 .card.set { height: auto; min-height: 0; padding: calc(26px * var(--fs)) 34px calc(28px * var(--fs));
             display: flex; flex-direction: column; gap: calc(20px * var(--fs)); }
 .card.set .name { font-size: calc(32px * var(--fs)); }
@@ -520,7 +521,8 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 
 /* On/off switch: the whole card is the control. */
 .card.set.switch { flex-direction: row; align-items: center; gap: 24px; }
-.card.set .stext { flex: 1; min-width: 0; }
+/* Text from the top, so titles line up with the other card in the row. */
+.card.set .stext { flex: 1; min-width: 0; align-self: flex-start; }
 .sw-state { flex: none; font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--dim); }
 .card.set.focus .sw-state { color: var(--text); }
 .sw { flex: none; position: relative; width: calc(104px * var(--fs)); height: calc(56px * var(--fs));
