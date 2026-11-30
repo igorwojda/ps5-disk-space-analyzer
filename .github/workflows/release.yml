@@ -1,0 +1,115 @@
+name: Release
+
+# Run from the Actions tab, or: gh workflow run release.yml -f bump=minor [-f notes="$(cat notes.md)"]
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version increase (semantic versioning)"
+        type: choice
+        options: [patch, minor, major]
+        required: true
+      notes:
+        description: "Release notes (Markdown). Empty: generated from commits"
+        type: string
+        required: false
+
+# Drafts while the workflow is being tested. A draft creates no tag, so the next
+# run starts from the same released version again. Set to false to publish.
+env:
+  DRAFT: true
+
+concurrency:
+  group: release
+
+jobs:
+  bump:
+    name: Bump version
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the release from main, not ${{ github.ref_name }}"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          last=${last#v}
+          last=${last:-0.0.0}
+          IFS=. read -r major minor patch <<< "$last"
+          case "$BUMP" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            patch) version="$major.$minor.$((patch + 1))" ;;
+          esac
+          echo "Last release: $last, new version: $version ($BUMP)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Commit version
+        id: commit
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          sed -i -E "s/^(project\(disk-space-analyzer VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1$VERSION/" CMakeLists.txt
+          grep -q "^project(disk-space-analyzer VERSION $VERSION " CMakeLists.txt \
+            || { echo "::error::Version line not found in CMakeLists.txt"; exit 1; }
+          if git diff --quiet; then
+            echo "CMakeLists.txt already at $VERSION"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Bump version to $VERSION"
+            git push origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: bump
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.bump.outputs.sha }}
+
+  release:
+    name: Create release
+    needs: [bump, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: disk-space-analyzer-elf
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.bump.outputs.version }}
+          SHA: ${{ needs.bump.outputs.sha }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          tag="v$VERSION"
+          elf="disk-space-analyzer-$tag.elf"
+          mv disk-space-analyzer.elf "$elf"
+          args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$tag")
+          [ "$DRAFT" = "true" ] && args+=(--draft)
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" > notes.md
+            args+=(--notes-file notes.md)
+          else
+            args+=(--generate-notes)
+          fi
+          gh release create "$tag" "$elf" "${args[@]}"
