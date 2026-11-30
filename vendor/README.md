@@ -18,6 +18,10 @@ replaced on update.
 | Local patch  | `patches/browser-fullscreen-embed.patch`, applied by `CMakeLists.txt`             |
 | Used for     | Only `src/*.c` and `src/*.h`. The upstream `hermes` submodule is not needed.      |
 
+The upstream `src/vendor/hermes` submodule pointer is removed from the copy:
+with no `.gitmodules` entry for it, `actions/checkout` fails with
+`No url found for submodule path`.
+
 Added with `git subtree --squash`. To update to a newer upstream tag:
 
 ```sh
@@ -29,6 +33,7 @@ git subtree pull --prefix=vendor/browser-fullscreen \
 Then:
 
 1. Update the version row above.
+1. If the pull brought the submodule pointer back, remove it: `git rm --cached vendor/browser-fullscreen/src/vendor/hermes`
 2. Check the patch still applies: `patch --dry-run -p1 -d vendor/browser-fullscreen/src -i "$PWD/patches/browser-fullscreen-embed.patch"`
 3. Rebuild with `make package`, then test full screen on the console.
 
