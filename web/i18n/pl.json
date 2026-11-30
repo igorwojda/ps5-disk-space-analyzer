@@ -411,8 +411,6 @@
   "Apps": "Aplikacje",
   "Clean Up": "Sprzątanie",
   "{free} available of {total}": "Dostępne {free} z {total}",
-  "The last try failed. Try again · from Payload Manager": "Ostatnia próba nie powiodła się. Spróbuj ponownie · przez Payload Manager",
-  "You have v{version} · from Payload Manager": "Masz v{version} · przez Payload Manager",
   "{free} free of {total} · {used} used": "Wolne {free} z {total} · zajęte {used}",
   "Analyze storage": "Analizuj pamięć masową",
   "Choose a storage to scan": "Wybierz pamięć masową do skanowania",

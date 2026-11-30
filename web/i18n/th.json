@@ -306,8 +306,6 @@
   "Apps": "แอป",
   "Clean Up": "ทำความสะอาด",
   "{free} available of {total}": "ว่าง {free} จาก {total}",
-  "The last try failed. Try again · from Payload Manager": "ครั้งที่แล้วล้มเหลว ลองอีกครั้ง · จาก Payload Manager",
-  "You have v{version} · from Payload Manager": "เวอร์ชันของคุณ v{version} · จาก Payload Manager",
   "{free} free of {total} · {used} used": "ว่าง {free} จาก {total} · ใช้ไป {used}",
   "Analyze storage": "วิเคราะห์ที่เก็บข้อมูล",
   "Choose a storage to scan": "เลือกที่เก็บข้อมูลที่จะสแกน",

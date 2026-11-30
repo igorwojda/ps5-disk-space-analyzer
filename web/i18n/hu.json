@@ -341,8 +341,6 @@
   "Apps": "Alkalmazások",
   "Clean Up": "Takarítás",
   "{free} available of {total}": "{free} érhető el, összesen {total}",
-  "The last try failed. Try again · from Payload Manager": "Az utolsó próbálkozás sikertelen. Próbáld újra · a Payload Managerből",
-  "You have v{version} · from Payload Manager": "Jelenleg: v{version} · a Payload Managerből",
   "{free} free of {total} · {used} used": "{free} szabad / {total} · {used} foglalt",
   "Analyze storage": "Tárhely elemzése",
   "Choose a storage to scan": "Válassz beolvasandó tárhelyet",

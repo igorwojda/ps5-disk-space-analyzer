@@ -481,8 +481,6 @@
   "Apps": "التطبيقات",
   "Clean Up": "التنظيف",
   "{free} available of {total}": "{free} متاح من {total}",
-  "The last try failed. Try again · from Payload Manager": "فشلت المحاولة الأخيرة. حاول مجددًا · من Payload Manager",
-  "You have v{version} · from Payload Manager": "لديك v{version} · من Payload Manager",
   "{free} free of {total} · {used} used": "{free} متاح من {total} · {used} مستخدم",
   "Analyze storage": "تحليل وحدة التخزين",
   "Choose a storage to scan": "اختر وحدة تخزين لفحصها",

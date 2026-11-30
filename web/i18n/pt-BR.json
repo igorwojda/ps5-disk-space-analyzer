@@ -376,8 +376,6 @@
   "Apps": "Aplicativos",
   "Clean Up": "Limpeza",
   "{free} available of {total}": "{free} disponíveis de {total}",
-  "The last try failed. Try again · from Payload Manager": "A última tentativa falhou. Tente novamente · pelo Payload Manager",
-  "You have v{version} · from Payload Manager": "Você tem a v{version} · pelo Payload Manager",
   "{free} free of {total} · {used} used": "{free} livres de {total} · {used} usados",
   "Analyze storage": "Analisar armazenamento",
   "Choose a storage to scan": "Escolha um armazenamento para analisar",

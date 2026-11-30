@@ -2223,18 +2223,17 @@ function input(a, src) {
   }
 }
 
-// Home focus: a storage card, -1 for the update card above them, -3 for the
-// buttons in the top right corner or -2 for the cards in the Other section
+// Home focus: a storage card, -3 for the buttons in the top right corner or -2 for the cards in the Other section
 // below the storages (S.hbtn picks the button or card in that row).
 // Labels in English (HOME_TOOLS is keyed by them), translated where shown.
 const HOME_BTNS = {
-  '-3': [[N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
+  '-3': [[N_('verb|Update'), 'update', () => askUpdate(), 'good'], [N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
     [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()]],
   '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
-// The buttons of a row shown now: Update only for a copy Payload Manager
-// cannot update (update.js).
-const homeRow = (row) => HOME_BTNS[row].filter((b) => b[1] !== 'warn' || updatesOff());
+// The buttons of a row shown now: the green Update when a newer version is
+// ready, the yellow one for a copy Payload Manager cannot update (update.js).
+const homeRow = (row) => HOME_BTNS[row].filter((b) => (b[3] !== 'good' || updateReady()) && (b[3] !== 'warn' || updatesOff()));
 
 // Other section: what each card says under its name.
 const HOME_TOOLS = { 'Export Report': N_('An HTML file listing every folder and file, to keep or share') };
@@ -2270,9 +2269,8 @@ function homeRows() {
 }
 
 function homeInput(a) {
-  const n = S.storages.length, upd = updateReady();
+  const n = S.storages.length;
   const rows = homeRows();
-  if (S.hfocus === -1 && !upd) S.hfocus = n ? 0 : -2;
   const prev = S.hfocus;
   S.hreveal = true;
   if (S.hfocus <= -2) {
@@ -2280,20 +2278,15 @@ function homeInput(a) {
     S.hbtn = Math.min(S.hbtn, btns.length - 1);
     if (a === 'left' && S.hbtn > 0) S.hbtn--;
     else if (a === 'right' && S.hbtn < btns.length - 1) S.hbtn++;
-    else if (a === 'down' && S.hfocus === -3) S.hfocus = upd ? -1 : n ? 0 : -2;
-    else if (a === 'up' && S.hfocus === -2) S.hfocus = n ? rows[rows.length - 1][0] : upd ? -1 : -3;
+    else if (a === 'down' && S.hfocus === -3) S.hfocus = n ? 0 : -2;
+    else if (a === 'up' && S.hfocus === -2) S.hfocus = n ? rows[rows.length - 1][0] : -3;
     else if (a === 'confirm') { btns[S.hbtn][2](); return; }
-    else if (a === 'menu') { openHomeMenu(); return; }
-  } else if (S.hfocus === -1) {
-    if (a === 'up') S.hfocus = -3;
-    else if (a === 'down') S.hfocus = n ? 0 : -2;
-    else if (a === 'confirm') { askUpdate(); return; }
     else if (a === 'menu') { openHomeMenu(); return; }
   } else if (['up', 'down', 'left', 'right'].includes(a)) {
     const r = rows.findIndex((row) => row.includes(S.hfocus));
     const c = r < 0 ? 0 : rows[r].indexOf(S.hfocus);
     const to = (row) => row[Math.min(c, row.length - 1)];
-    if (a === 'up') S.hfocus = r > 0 ? to(rows[r - 1]) : upd ? -1 : -3;
+    if (a === 'up') S.hfocus = r > 0 ? to(rows[r - 1]) : -3;
     else if (a === 'down') S.hfocus = r >= 0 && r < rows.length - 1 ? to(rows[r + 1]) : -2;
     else if (a === 'left' && c > 0) S.hfocus = rows[r][c - 1];
     else if (a === 'right' && r >= 0 && c + 1 < rows[r].length) S.hfocus = rows[r][c + 1];
@@ -2439,7 +2432,6 @@ function act(el) {
   const k = el.dataset.act, i = Number(el.dataset.i);
   switch (k) {
     case 'storage': S.hfocus = i; startScan(S.storages[i]); break;
-    case 'update': S.hfocus = -1; askUpdate(); break;
     case 'hbtn': S.hfocus = Number(el.dataset.r); S.hbtn = i; homeRow(S.hfocus)[i][2](); break;
     case 'tab': setTab(i); S.hover = null; render(); break;
     case 'crumb': S.tab = 0; openNode(i); break;
@@ -2522,7 +2514,6 @@ function hover(el) {
   let i = Number(el.dataset.i);
   let changed = false;
   if (k === 'storage' && S.hfocus !== i) { S.hfocus = i; changed = true; }
-  if (k === 'update' && S.hfocus !== -1) { S.hfocus = -1; changed = true; }
   if (k === 'hbtn' && (S.hfocus !== Number(el.dataset.r) || S.hbtn !== i)) { S.hfocus = Number(el.dataset.r); S.hbtn = i; changed = true; }
   if ((k === 'row' || k === 'check') && S.screen === 'browse' && S.mfocus >= 0) { S.mfocus = -1; changed = true; }
   if (k === 'mbtn' && S.mfocus !== i) { S.mfocus = i; changed = true; }
@@ -3097,16 +3088,6 @@ function renderHome() {
   let h = `<div class="abs home-title">Disk Space Analyzer</div>
     <div class="abs home-actions">${homeBtns(-3)}</div>
     <div class="abs cards">`;
-  const upd = updateReady();
-  if (S.hfocus === -1 && !upd) S.hfocus = S.storages.length ? 0 : -2;
-  if (upd) {
-    h += `<div class="card update${S.hfocus === -1 ? ' focus' : ''}" data-act="update">
-      <div class="ico">${ICON.update}</div>
-      <div class="name ellipsis">${esc(t('Update to v{version}', { version: S.update.latest }))}</div>
-      <div class="path ellipsis">${esc(S.update.state === 'failed' ? t('The last try failed. Try again · from Payload Manager')
-                                                                : t('You have v{version} · from Payload Manager', { version: S.update.current }))}</div>
-    </div>`;
-  }
   const card = (s, i) => {
     const used = s.total ? 1 - s.free / s.total : 0;
     return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}">
@@ -3130,7 +3111,7 @@ function renderHome() {
       : tn(n, '{n} cut · {size} · scan a storage, open a folder', '{n} cut · {size} · scan a storage, open a folder', { size }))}</span></div>`;
   }
   h += '</div>';
-  const verb = S.hfocus >= 0 ? t('Scan') : S.hfocus === -1 ? t('verb|Update') : t('Open');
+  const verb = S.hfocus >= 0 ? t('Scan') : t('Open');
   return [h, hint('cross', verb, 'confirm') + hint('dpad', t('navigate|Move'))];
 }
 

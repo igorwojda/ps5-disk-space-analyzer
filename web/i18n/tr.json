@@ -341,8 +341,6 @@
   "Apps": "Uygulamalar",
   "Clean Up": "Temizlik",
   "{free} available of {total}": "{total} içinden {free} kullanılabilir",
-  "The last try failed. Try again · from Payload Manager": "Son deneme başarısız oldu. Yeniden deneyin · Payload Manager üzerinden",
-  "You have v{version} · from Payload Manager": "Sürümünüz v{version} · Payload Manager üzerinden",
   "{free} free of {total} · {used} used": "{free} boş / {total} · {used} dolu",
   "Analyze storage": "Depolama alanını analiz et",
   "Choose a storage to scan": "Taranacak bir depolama alanı seçin",

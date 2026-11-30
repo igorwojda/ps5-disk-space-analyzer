@@ -341,8 +341,6 @@
   "Apps": "অ্যাপ",
   "Clean Up": "পরিষ্কার",
   "{free} available of {total}": "{total}-এর মধ্যে {free} উপলব্ধ",
-  "The last try failed. Try again · from Payload Manager": "শেষ চেষ্টা ব্যর্থ হয়েছে। আবার চেষ্টা করুন · Payload Manager থেকে",
-  "You have v{version} · from Payload Manager": "আপনার আছে v{version} · Payload Manager থেকে",
   "{free} free of {total} · {used} used": "{total}-এর মধ্যে {free} খালি · {used} ব্যবহৃত",
   "Analyze storage": "স্টোরেজ বিশ্লেষণ করুন",
   "Choose a storage to scan": "স্ক্যান করতে একটি স্টোরেজ বাছুন",

@@ -341,8 +341,6 @@
   "Apps": "ऐप",
   "Clean Up": "सफ़ाई",
   "{free} available of {total}": "{total} में से {free} उपलब्ध",
-  "The last try failed. Try again · from Payload Manager": "पिछली कोशिश विफल रही। फिर कोशिश करें · Payload Manager से",
-  "You have v{version} · from Payload Manager": "आपके पास v{version} है · Payload Manager से",
   "{free} free of {total} · {used} used": "{total} में से {free} खाली · {used} इस्तेमाल",
   "Analyze storage": "स्टोरेज का विश्लेषण करें",
   "Choose a storage to scan": "स्कैन करने के लिए स्टोरेज चुनें",

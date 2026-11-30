@@ -341,8 +341,6 @@
   "Apps": "Ứng dụng",
   "Clean Up": "Dọn dẹp",
   "{free} available of {total}": "Còn trống {free} trên {total}",
-  "The last try failed. Try again · from Payload Manager": "Lần thử trước thất bại. Thử lại · từ Payload Manager",
-  "You have v{version} · from Payload Manager": "Bạn đang dùng v{version} · từ Payload Manager",
   "{free} free of {total} · {used} used": "Trống {free} trên {total} · đã dùng {used}",
   "Analyze storage": "Phân tích bộ nhớ",
   "Choose a storage to scan": "Chọn bộ nhớ để quét",

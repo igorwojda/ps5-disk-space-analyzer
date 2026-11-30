@@ -4,7 +4,8 @@
 // The server (src/update/) asks Payload Manager for a newer version. Only a
 // copy Payload Manager installed from a catalog gets updates: Payload Manager
 // stores the new version and starts it, so autoload starts the new one too.
-// Home shows an Update card (also first in the Options menu). While the update
+// Home shows a green Update button in the top right corner (also first in the
+// Options menu). While the update
 // runs, the updating screen shows a spinning circle; the new copy replaces this
 // one and the page reloads. When Payload Manager runs but cannot update this
 // copy (API off, too old, or not installed from its catalog), home shows a
@@ -31,10 +32,10 @@ async function loadUpdate() {
       try { u = await api(path); } catch (e) { return; }
       path = '/api/update';
       if (S.screen === 'updating') return;
-      const was = updateReady() ? S.update.latest : '', off = updatesOff();
+      const was = updateReady() ? S.update.latest : '', off = updatesOff(), btn = updateReady() || off;
       if (u.state !== 'checking') S.update = u;
       // The Update button is first in its row: keep the same button focused.
-      if (updatesOff() !== off && S.hfocus === -3) S.hbtn = Math.max(0, S.hbtn + (off ? -1 : 1));
+      if ((updateReady() || updatesOff()) !== btn && S.hfocus === -3) S.hbtn = Math.max(0, S.hbtn + (btn ? -1 : 1));
       if (((updateReady() ? S.update.latest : '') !== was || updatesOff() !== off) && S.screen === 'home') render();
       if (!u.checking && u.state !== 'checking') return;
       await new Promise((r) => setTimeout(r, 1500));

@@ -306,8 +306,6 @@
   "Apps": "Aplikasi",
   "Clean Up": "Bersihkan",
   "{free} available of {total}": "{free} tersedia dari {total}",
-  "The last try failed. Try again · from Payload Manager": "Percobaan terakhir gagal. Coba lagi · dari Payload Manager",
-  "You have v{version} · from Payload Manager": "Versi Anda v{version} · dari Payload Manager",
   "{free} free of {total} · {used} used": "{free} kosong dari {total} · {used} terpakai",
   "Analyze storage": "Analisis penyimpanan",
   "Choose a storage to scan": "Pilih penyimpanan untuk dipindai",

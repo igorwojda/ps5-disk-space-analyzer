@@ -370,10 +370,13 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .home-btn.focus .gear { color: var(--text); }
 .home-btn .gear { width: calc(34px * var(--fs)); height: calc(34px * var(--fs)); color: var(--dim); }
 [data-compact="1"] .home-btn .gear { display: none; }
-.home-btn.warn, .home-btn.warn .gear { color: var(--warn); }
-.home-btn.warn { box-shadow: inset 0 0 0 2px var(--warn); }
-.home-btn.warn.focus { background: var(--warn); color: #1a1300; box-shadow: var(--btn-ring); }
-.home-btn.warn.focus .gear { color: #1a1300; }
+/* Update buttons, filled: green when a newer version is ready, yellow when
+   updates are off. Focused, the ring. */
+.home-btn.good { background: var(--good); color: #06210f; box-shadow: none; }
+.home-btn.good .gear { color: #06210f; }
+.home-btn.warn { background: var(--warn); color: #1a1300; box-shadow: none; }
+.home-btn.warn .gear { color: #1a1300; }
+.home-btn.good.focus, .home-btn.warn.focus { box-shadow: var(--btn-ring); }
 /* The storage list: internal drives, then external ones, each under a title.
    It scrolls above the hints bar; the padding keeps the focus ring inside it. */
 .cards {
@@ -382,7 +385,6 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 }
 .cards::-webkit-scrollbar { display: none; }
 .cards .grid { display: grid; grid-template-columns: 800px 800px; gap: 24px 40px; }
-.cards > .card.update { margin-bottom: 24px; }
 .group-title {
   font-size: calc(26px * var(--fs)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: var(--text); padding: 4px 4px calc(12px * var(--fs));
@@ -412,12 +414,6 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .card.focus .bar > i:not(.full) { background: #fff; }
 .card .bar > i { background: #6fb1ff; }
 .card .info { font-size: calc(30px * var(--fs)); color: var(--dim); margin-top: 12px; }
-.card.update { grid-column: 1 / -1; height: auto; min-height: 0; padding-bottom: calc(26px * var(--fs));
-               box-shadow: 0 0 0 2px var(--good); }
-.card.update.focus { box-shadow: 0 0 0 4px var(--focus-ring); }
-.card.update .ico { width: 70px; height: 70px; margin-top: -35px; left: 46px; color: var(--good); }
-.card.update .ico svg { width: 100%; height: 100%; }
-.card.update.focus .ico { color: #fff; }
 
 /* ---------------------------------------------------------------- scanning / deleting */
 .spinner {

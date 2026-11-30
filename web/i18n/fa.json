@@ -341,8 +341,6 @@
   "Apps": "برنامه‌ها",
   "Clean Up": "پاک‌سازی",
   "{free} available of {total}": "{free} آزاد از {total}",
-  "The last try failed. Try again · from Payload Manager": "تلاش قبلی ناموفق بود. دوباره امتحان کنید · از Payload Manager",
-  "You have v{version} · from Payload Manager": "نسخهٔ شما v{version} است · از Payload Manager",
   "{free} free of {total} · {used} used": "{free} آزاد از {total} · {used} استفاده‌شده",
   "Analyze storage": "تحلیل حافظه",
   "Choose a storage to scan": "یک حافظه را برای اسکن انتخاب کنید",

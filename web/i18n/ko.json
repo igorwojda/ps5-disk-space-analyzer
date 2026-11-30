@@ -306,8 +306,6 @@
   "Apps": "앱",
   "Clean Up": "정리",
   "{free} available of {total}": "{total} 중 {free} 사용 가능",
-  "The last try failed. Try again · from Payload Manager": "지난번 시도가 실패했습니다. 다시 시도하세요 · Payload Manager에서 제공",
-  "You have v{version} · from Payload Manager": "현재 v{version} · Payload Manager에서 제공",
   "{free} free of {total} · {used} used": "{total} 중 {free} 남음 · {used} 사용",
   "Analyze storage": "저장 공간 분석",
   "Choose a storage to scan": "스캔할 저장 공간을 선택하세요",

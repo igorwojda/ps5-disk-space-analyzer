@@ -411,8 +411,6 @@
   "Apps": "Приложения",
   "Clean Up": "Очистка",
   "{free} available of {total}": "Доступно {free} из {total}",
-  "The last try failed. Try again · from Payload Manager": "Последняя попытка не удалась. Повторите · через Payload Manager",
-  "You have v{version} · from Payload Manager": "У вас v{version} · через Payload Manager",
   "{free} free of {total} · {used} used": "{free} из {total} своб. · {used} занято",
   "Analyze storage": "Анализ хранилища",
   "Choose a storage to scan": "Выберите хранилище для сканирования",

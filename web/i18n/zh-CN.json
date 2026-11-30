@@ -306,8 +306,6 @@
   "Apps": "应用",
   "Clean Up": "清理",
   "{free} available of {total}": "可用 {free}，共 {total}",
-  "The last try failed. Try again · from Payload Manager": "上次尝试失败。请重试 · 通过 Payload Manager",
-  "You have v{version} · from Payload Manager": "当前为 v{version} · 通过 Payload Manager",
   "{free} free of {total} · {used} used": "可用 {free}，共 {total} · 已用 {used}",
   "Analyze storage": "分析存储空间",
   "Choose a storage to scan": "选择要扫描的存储空间",
