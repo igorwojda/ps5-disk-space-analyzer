@@ -2156,10 +2156,12 @@ function showDialog(d) {
   d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
   d.focus = Math.min(d.focus, d.shown - 1);
   if (d.focus < 0 && !d.input) d.focus = 0;
-  // Opened by a Cross press (another dialog's button): the PS5 turns its
-  // release into a click, which would focus the field without the console's
-  // keyboard, and then Cross on the field does nothing. That click is dropped.
-  if (d.input && !S.cursor) holdFinished = true;
+  // Opened while Cross is still down (another dialog's button, on keydown):
+  // the PS5 turns its release into a click, which would focus the field
+  // without the console's keyboard, and then Cross on the field does nothing.
+  // That click is dropped. Opened by a click (a Settings card), Cross is
+  // already up: nothing to drop, or the next press would be lost.
+  if (d.input && !S.cursor && crossHeld) holdFinished = true;
   S.dialog = d;
   render();
 }
@@ -2189,6 +2191,8 @@ let hold = null;
 // The PS5 browser turns a Cross release into a click: after a finished hold
 // that click would land on whatever screen comes next.
 let holdFinished = false;
+// Cross is down now, as a key, a pad button or the mouse press the PS5 makes of it.
+let crossHeld = false;
 function releaseHold() {
   if (!holdFinished) return;
   holdFinished = false;
@@ -2735,7 +2739,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (a === 'back' && homeIdle()) return;
   if (BROWSER_KEYS.has(e.keyCode) || /^F\d$/.test(e.key)) lastFnKey = now;
-  if (a === 'confirm') startHold('key');
+  if (a === 'confirm') { crossHeld = true; startHold('key'); }
   if (repeat && !REPEATS.has(a)) return;
   input(a, 'key');
 });
@@ -2745,7 +2749,7 @@ document.addEventListener('keyup', (e) => {
   const a = KEYS[e.key] || KEYCODES[e.keyCode];
   if (!a) return;
   e.preventDefault();
-  if (a === 'confirm') { endHold('key'); releaseHold(); }
+  if (a === 'confirm') { crossHeld = false; endHold('key'); releaseHold(); }
 });
 
 let lastPointer = { x: -1, y: -1 };
@@ -2777,6 +2781,7 @@ document.addEventListener('click', (e) => {
 // The PS5 browser turns Cross into a mouse press wherever its pointer rests,
 // so with the pointer unused a press anywhere holds the focused button.
 const pointerDown = (e) => {
+  crossHeld = true;
   const d = S.dialog;
   if (!d || d.hold < 0) return;
   const el = e.target.closest('[data-act="dlg"]');
@@ -2786,7 +2791,7 @@ const pointerDown = (e) => {
     startHold('ptr');
   }
 };
-const pointerUp = () => { endHold('ptr'); releaseHold(); };
+const pointerUp = () => { crossHeld = false; endHold('ptr'); releaseHold(); };
 document.addEventListener('mousedown', pointerDown);
 document.addEventListener('mouseup', pointerUp);
 document.addEventListener('touchstart', pointerDown, { passive: true });
@@ -2846,7 +2851,7 @@ function pollPad(t) {
       const down = b.pressed || b.value > 0.5, was = padPrev[i];
       if (down && !was) { padNext[i] = t + 380; padPress(a); }
       else if (down && REPEATS.has(a) && t >= padNext[i]) { padNext[i] = t + 65; input(a, 'pad'); }
-      else if (!down && was && a === 'confirm') { endHold('pad'); releaseHold(); }
+      else if (!down && was && a === 'confirm') { crossHeld = false; endHold('pad'); releaseHold(); }
       padPrev[i] = down;
     });
     // Right stick: scroll, faster the further it is pushed.
@@ -2865,6 +2870,7 @@ function pollPad(t) {
 function padPress(a) {
   if (a === 'confirm') {
     if (S.cursor) return;  // the browser turns Cross into a click under the cursor
+    crossHeld = true;
     clickSuppressUntil = performance.now() + 300;
     startHold('pad');
   }
