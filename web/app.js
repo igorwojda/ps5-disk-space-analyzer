@@ -200,9 +200,9 @@ const SETTINGS = [
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
                                        : fullscreenUnsupportedText()) },
   { key: 'remote', label: N_('Remote Management'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
-    desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
+    desc: (v) => (v ? t('Phones and computers on your network can open the app.')
                     : t('Turn on to let phones and computers on your network open the app.')),
-    addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
+    addr: (v) => (v ? t('Address: {address}', { address: remoteUrl() }) : '') },  // none while off, as in the status bar
   // Password: other devices type it once, then their browser keeps them signed
   // in. Shown here, so it can be read out to whoever opens the app. Only while
   // Remote Management is on: with it off, no other device gets in anyway.
