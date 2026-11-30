@@ -506,6 +506,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .btns.v { flex-direction: column; gap: 12px; }
 .dlg .btns.v .btn { flex: none; }
 .dlg.wide { width: 1500px; }
+.dlg.narrow { width: 686px; } /* Sort and Show: 30% narrower than 980px */
 .dlg .btns.grid { display: grid; gap: 12px; }
 .dlg .btns.grid .btn { flex: none; }
 /* A plain list in a grid (Language): no outlines, flag and name from the left;
@@ -518,6 +519,8 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .btns.list .btn.cur.focus { box-shadow: var(--btn-ring); }
 .dlg .btns.list .btn.lead { grid-column: 1 / -1; margin-bottom: 18px; background: var(--btn-bg); }
 .dlg .btns.list .btn.lead.focus { background: var(--focus-bg); }
+/* A list's check follows its name, not the far end of the button. */
+.dlg .btns.list .btn .chk { position: static; flex: none; margin-left: 16px; }
 /* A dialog's text field. */
 .dlg .field { display: block; margin-top: 26px; border-radius: 999px; background: var(--btn-bg); box-shadow: var(--btn-line); }
 .dlg .field.focus { box-shadow: var(--btn-ring); }

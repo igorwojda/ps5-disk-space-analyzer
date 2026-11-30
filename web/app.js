@@ -1982,7 +1982,7 @@ function openMenu() {
 function choose(title, values, current, onPick, again) {
   const keys = Object.keys(values);
   showDialog({
-    title, vertical: true,
+    title, vertical: true, narrow: true,
     buttons: keys.map((k) => values[k]).concat(t('Close')),
     focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
     onChoose: (i) => { if (i < keys.length && (keys[i] !== current || keys[i] === again)) onPick(keys[i]); },
@@ -3978,7 +3978,7 @@ function renderDialog() {
     const icon = d.icons && d.icons[i] ? d.icons[i] : '';  // trusted markup (LANG_FLAGS), not text
     return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}${icon}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
   };
-  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}"><h2>${esc(d.title)}</h2>
+  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}${d.narrow ? ' narrow' : ''}"><h2>${esc(d.title)}</h2>
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
