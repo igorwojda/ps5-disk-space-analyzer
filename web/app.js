@@ -960,7 +960,7 @@ function gameItem(g) {
   const parts = g.parts.map((p) => ({
     id: p.node != null ? p.node : null, parentId: p.parent != null ? p.parent : -1,
     cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, cat: true, title, volume: p.volume,
-    size: p.size, files: p.files, mtime: p.mtime, dir: true, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
+    size: p.size, files: p.files, mtime: p.mtime, dir: p.dir !== false, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
     uninstall: p.uninstall, removedWith: p.removedWith,
   }));
   // The install folder first, then the rest biggest first (as sent).
@@ -1473,6 +1473,7 @@ function closeGame() {
 // Games tab: browse inside one of a game's folders without leaving the tab.
 function openPart(p) {
   if (!p) return;
+  if (!p.dir) { toast(t('Press Square to select this file for cleanup')); return; }
   if (p.id == null) { toast(t('On {drive}: scan that storage to browse this folder', { drive: ts(p.volume) })); return; }
   S.gpart = p;
   openGameNode(p.id);
@@ -2593,7 +2594,7 @@ function act(el) {
           const c = S.gnode.children[i];
           S.nfocus = i;
           if (c.dir && !c.mount) openGameNode(c.id); else toggleMark(c);
-        } else if (S.game) { S.pfocus = i; openPart(S.game.parts[i]); } else { S.gfocus = i; openGame(S.gameList[i]); }
+        } else if (S.game) { S.pfocus = i; const p = S.game.parts[i]; if (p.dir) openPart(p); else toggleMark(p); } else { S.gfocus = i; openGame(S.gameList[i]); }
         break;
       }
       S.focus = i;
@@ -3492,7 +3493,9 @@ function checkHtml(st, i) {
 // title ID in its name (PPSA24913-app0.pkg).
 function iconHtml(item) {
   if (item.icon && item.dir) return `<img src="/api/icon?id=${encodeURIComponent(item.gid || item.name)}" alt="">`;
-  return item.dir ? ICON.folder : fileIcon(item.name, item.path, item.save);
+  if (item.dir) return ICON.folder;
+  // A game's file (a .pkg dump) is named by its kind of data: its icon goes by its own name.
+  return fileIcon(item.cat ? item.path.replace(/^.*\//, '') : item.name, item.path, item.save);
 }
 
 // Kinds of data in a game row, in a grid of two columns of three lines filled

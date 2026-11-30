@@ -676,6 +676,7 @@ std::string GamesJson() {
         << ",\"volume\":" << Str(part.volume) << ",\"size\":" << part.size << ",\"files\":" << part.files
         << ",\"mtime\":" << part.mtime
         << ",\"error\":" << Bool(part.error) << ",\"protected\":" << Bool(IsProtected(part.path));
+      if (!part.dir) o << ",\"dir\":false";
       if (IsSavePath(part.path)) o << ",\"save\":true";
       // In the scanned tree: the Folders tab can show it.
       if (n && n->parent) o << ",\"node\":" << n->id << ",\"parent\":" << n->parent->id;

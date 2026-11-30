@@ -421,6 +421,7 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       part.volume = root.volume;
       part.size = DiskBytes(st);
       part.mtime = (int64_t)st.st_mtime;
+      part.dir = dir;
       if (dir) Measure(path, dev, &part);
       else part.files = 1;
       found_.emplace_back(id, std::move(part));

@@ -63,6 +63,7 @@ struct GamePart {
   uint64_t files = 0;
   int64_t mtime = 0;     // newest modification time inside (Unix seconds)
   bool error = false;    // could not be read completely
+  bool dir = true;       // a folder; false for a file (a .pkg or disk image dump)
 };
 
 struct GameTotal {
