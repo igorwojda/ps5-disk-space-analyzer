@@ -179,7 +179,7 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // device: deleting the file brings back the defaults. route: Remote Management
 // has its own, which only the PS5 may use.
 // The Settings screen shows them as cards, two per row, in this order, under
-// the title of their section (SET_SECTIONS; general unless set). kind:
+// the title of their section (SET_SECTIONS; display unless set). kind:
 // switch (on/off), choice (one button per value) or stepper (- value +).
 // when: shown only while it returns true.
 const SETTINGS = [
@@ -199,13 +199,6 @@ const SETTINGS = [
     locked: () => !fullscreenSupported(),
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
                                        : fullscreenUnsupportedText()) },
-  // Shown as Protect game saves, so its switch is the opposite of the stored
-  // deleteSaves (invert). Protected: save folders can't be selected, and a
-  // delete keeps every save folder, even inside a selected folder (the payload
-  // checks too).
-  { key: 'deleteSaves', label: N_('Protect game saves'), kind: 'switch', invert: true, values: [false, true], def: false,
-    desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
-                    : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
   { key: 'remote', label: N_('Remote Management'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
     desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
                     : t('Turn on to let phones and computers on your network open the app.')),
@@ -219,8 +212,15 @@ const SETTINGS = [
     desc: (v) => (v ? t('Phones and computers type this password once, and their browser remembers it:')
                     : t('Turn on to ask phones and computers for a password before they open the app.')),
     addr: (v) => (v && serverInfo ? serverInfo.password : '') },
+  // Shown as Protect game saves, so its switch is the opposite of the stored
+  // deleteSaves (invert). Protected: save folders can't be selected, and a
+  // delete keeps every save folder, even inside a selected folder (the payload
+  // checks too).
+  { key: 'deleteSaves', label: N_('Protect game saves'), section: 'danger', kind: 'switch', invert: true, values: [false, true], def: false,
+    desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
+                    : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
-const SET_SECTIONS = [['general', N_('section|General')], ['remote', N_('Remote Management')]];
+const SET_SECTIONS = [['display', N_('section|Display')], ['remote', N_('Remote Management')], ['danger', N_('section|Danger')]];
 
 // The cards Settings shows now; S.sfocus is an index into it.
 const shownSettings = () => SETTINGS.filter((d) => !d.when || d.when());
@@ -4064,7 +4064,7 @@ function renderSettings() {
   };
   // Sections as on home: a title, then its cards.
   const sections = SET_SECTIONS.map(([key, title]) => {
-    const cards = list.map((d, i) => ((d.section || 'general') === key ? card(d, i) : '')).join('');
+    const cards = list.map((d, i) => ((d.section || 'display') === key ? card(d, i) : '')).join('');
     return cards ? `<div class="group-title">${esc(t(title))}</div><div class="grid">${cards}</div>` : '';
   }).join('');
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
