@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "games.h"
 #include "launcher.h"
 #include "uninstall.h"
 
@@ -304,6 +305,7 @@ bool IsLocked(const std::string& p) { return IsProtected(p) || (!SavesDeletable(
 std::string DeleteWarning(const std::string& p) {
   std::string w = UninstallWarning(p);
   if (!w.empty()) return w;
+  if (!GameRunsFrom(p).empty()) return "The game runs from this. Deleting it breaks the game.";
 #if defined(__PROSPERO__)
   // Part of an installed game, here or on extended storage: the game itself
   // is uninstalled through the console (UninstallWarning), these are not.

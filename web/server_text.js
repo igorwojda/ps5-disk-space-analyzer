@@ -89,7 +89,11 @@ const SERVER_TEXT = [
   'License',
   // Data the console keeps while installing a game (PlayGo).
   'Install data',
-  // A copy of a game's files, or a disk image of it, run by a homebrew loader.
+  // A disk image (or folder) of a game that the game runs from right now (ShadowMountPlus).
+  'Game image',
+  // A game's .pkg file: what installs it.
+  'Installer',
+  // A copy of a game's files, or a disk image of it, not in use.
   'Game dump',
   // The console title Playden adds to start one of its (PC) games.
   'PS5 title',
@@ -111,6 +115,8 @@ const SERVER_TEXT = [
   // Playden runs PC games: each has a folder that stands in for Windows.
   'A Playden game\'s Windows folder: its saves are in it.',
   'Deleting part of a game can stop it from starting. Delete the whole game to uninstall it.',
+  // A game's disk image or folder that the game runs from.
+  'The game runs from this. Deleting it breaks the game.',
   'The game\'s home screen info: its tile can lose its name or picture.',
   'Contains user profile data such as saves.',
   'Contains user profile data. Game saves in it are kept.',

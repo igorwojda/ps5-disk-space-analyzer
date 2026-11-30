@@ -3526,7 +3526,7 @@ function iconHtml(item) {
 // Names in English, as the payload's categories: kindName() shows them in the
 // language shown (these by t(), the payload's own by ts()).
 const MAIN_FILES = [N_('Game'), N_('Game (PS5)'), N_('Game (PS4)'), N_('App'), N_('App (PS5)'), N_('App (PS4)'), N_('App (Payload)')];
-const GAME_FILES = [...MAIN_FILES, 'Game dump', 'PS5 title', 'Update', 'Add-ons', 'Downloads', 'Install data'];
+const GAME_FILES = [...MAIN_FILES, 'Game image', 'Installer', 'Game dump', 'PS5 title', 'Update', 'Add-ons', 'Downloads', 'Install data'];
 const KIND_DOT = { Saves: '#5be0b5', Captures: '#f0a0d8', License: '#f2c46d', Metadata: '#8fa3bb', Other: '#8fa3bb' };
 // A game folder's kind of data ("Game (PS5)", "Saves") in the language shown.
 const kindName = (k) => (MAIN_FILES.includes(k) ? t(k) : ts(k));
