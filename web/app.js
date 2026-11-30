@@ -2958,9 +2958,34 @@ function slideMs(el) {
 // classes (a list at its end lines up from the bottom).
 const slideSlot = (el) => `${Array.prototype.indexOf.call(el.parentNode.children, el)}/${el.parentNode.className}`;
 
+// How far an element's fade has run, as the browser has it: the longest of
+// its transitions (its own or its parts', not those of a part that fades by
+// itself), as { ms: time into it, len: its length }. No transition left: it
+// is done. null when the browser cannot tell (no Web Animations): the clock
+// is used then. The clock is not enough on its own: the browser starts a
+// transition a frame or so after the class changes, so a fade turned back
+// by the clock would start from further along than the row got, and jump.
+function slideRun(el) {
+  if (!el.getAnimations) return null;
+  let run = { ms: 0, len: 0 };
+  for (const e of [el, ...el.querySelectorAll('*')]) {
+    if (e !== el && e.closest(SLIDE_SEL) !== el) continue;
+    for (const a of e.getAnimations()) {
+      if (!('transitionProperty' in a)) continue;  // a CSS transition, not an animation
+      const t = a.effect.getComputedTiming();
+      // Not started yet (the frame after the change): at its start, which the delay sets.
+      if (t.duration > run.len) run = { ms: (t.localTime || 0) - t.delay, len: t.duration };
+    }
+  }
+  return run;
+}
+
 function slideState(root) {
   const m = new Map();
-  for (const el of root.querySelectorAll(SLIDE_SEL)) m.set(slideKey(el), { cls: el.className, text: el.textContent, slot: slideSlot(el) });
+  for (const el of root.querySelectorAll(SLIDE_SEL)) {
+    const k = slideKey(el);
+    m.set(k, { cls: el.className, text: el.textContent, slot: slideSlot(el), run: slides.has(k) ? slideRun(el) : null });
+  }
   return m;
 }
 
@@ -2975,40 +3000,47 @@ function playSlides(root, before) {
     // place stays where it is instead of a lit row moving off and fading there.
     if (was && (was.text !== el.textContent || was.slot !== slideSlot(el))) { slides.delete(k); continue; }
     let s = slides.get(k);
+    let run = was && was.run;
+    const live = run ? run.ms < run.len : s && now - s.at < SLIDE_MS;
     if (was && was.cls !== to) {
       // Turned back before it got there (the focus passing over a row): it
       // goes back from where it got to, not from the far end, or the row
       // would light up fully again and fade from there.
-      if (s && s.from === to && s.to === was.cls && now - s.at < SLIDE_MS) back.push([el, (now - s.at) / s.k]);
+      if (s && s.from === to && s.to === was.cls && live) back.push([el, run ? run.ms / run.len : null, (now - s.at) / s.k]);
       slides.set(k, s = { from: was.cls, to, at: now, k: 1 });
-    }
-    if (!s || s.to !== to || now - s.at >= SLIDE_MS) continue;
-    el.style.setProperty('--slide-t0', `${Math.round(s.at - now)}ms`);
+      run = null;  // a new fade, from its start
+    } else if (!live) { slides.delete(k); continue; }
+    if (!s || s.to !== to) continue;
+    // Carried on from where it got to: as far as the browser had it, or by the clock.
+    el.style.setProperty('--slide-t0', `${run ? -Math.round(run.ms) : Math.round(s.at - now)}ms`);
     if (s.k < 1) el.style.setProperty('--slide-k', s.k.toFixed(4));
     el.className = s.from;
     play.push([el, to, s]);
   }
   // Only now, with every element on its old classes: reading a style before
   // would draw the others' new classes, and they would not fade.
-  for (const [el, done] of back) {
-    // `done` is how far along the way there got, in its own time. The way
-    // back starts at the point of its curve that is that far from its end,
-    // and, as the browser does, takes only as long as the way there got
+  for (const [el, q, done] of back) {
+    // `q` is how far along its curve the way there got, as the browser has
+    // it (`done` the clock's guess, in its own time, without Web Animations).
+    // The way back starts at the point of its curve that is that far from its
+    // end, and, as the browser does, takes only as long as the way there got
     // (the share of the change it made): k shortens the rest of its curve to that.
-    const d = slideMs(el), s = slides.get(slideKey(el)), got = d > done ? ease(done / d) : 1;
+    const d = slideMs(el), s = slides.get(slideKey(el));
+    const got = q != null ? (q < 1 ? ease(Math.max(0, q)) : 1) : d > done ? ease(done / d) : 1;
     const t = d * easeTime(1 - got), k = Math.min(1, Math.max(.05, got * d / Math.max(1, d - t)));
     s.at = now - t * k;
     s.k = k;
     el.style.setProperty('--slide-t0', `${-Math.round(t * k)}ms`);
     el.style.setProperty('--slide-k', k.toFixed(4));
   }
-  for (const [k, s] of slides) if (now - s.at >= SLIDE_MS) slides.delete(k);
+  // Long done by any reckoning (the browser may start a fade a frame late).
+  for (const [k, s] of slides) if (now - s.at >= SLIDE_MS * 2) slides.delete(k);
   return () => {
     if (!play.length) return;
     void root.offsetWidth;  // draw the old classes before the new ones
     for (const [el, to] of play) el.className = to;
-    // The transitions start on the next frame, not now: time them from it,
-    // or one turned back would be taken for further along than it is.
+    // The transitions start on the next frame, not now: the clock (used
+    // without Web Animations) times them from it.
     const off = play.map(([, , s]) => [s, now - s.at]);
     requestAnimationFrame((ts) => { for (const [s, o] of off) s.at = ts - o; });
   };
