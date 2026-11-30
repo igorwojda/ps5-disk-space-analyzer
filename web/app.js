@@ -2898,50 +2898,112 @@ function buildMap(root, flat) {
 }
 
 // Light up the focused item's branch, dim the rest.
+// The dimming and the outline fade (app.css): the chart stays on the page
+// between renders (placeChart), so its transitions run on.
 function lightChart(chain) {
   const fid = chain && chain.length ? chain[chain.length - 1] : null;
-  for (const s of chart.segs) {
-    const lit = fid == null || s.chain.includes(fid) || chain.includes(s.id);
-    s.el.classList.toggle('dim', !lit);
+  const s = fid == null ? null : chart.segs.find((x) => x.id === fid);
+  const lit = s && chart.hl !== s;
+  if (lit && !chart.map) {
+    // Moved last to draw on top, which drops its drawn state: draw it again
+    // before it changes, or it would light up at once.
+    s.el.parentNode.appendChild(s.el);
+    void s.el.getBoundingClientRect();
+  }
+  for (const x of chart.segs) {
+    const on = fid == null || x.chain.includes(fid) || chain.includes(x.id);
+    x.el.classList.toggle('dim', !on);
   }
   if (chart.hl && chart.hl.id !== fid) {
     if (!chart.map) chart.hl.el.setAttribute('d', chart.hl.d);
     chart.hl.el.classList.remove('hl');
     chart.hl = null;
   }
-  const s = fid == null ? null : chart.segs.find((x) => x.id === fid);
-  if (s && chart.hl !== s) {
+  if (lit) {
     s.el.classList.add('hl');
-    if (!chart.map) {
-      s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
-      s.el.parentNode.appendChild(s.el);  // draw on top
-    }
+    if (!chart.map) s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
     chart.hl = s;
   }
 }
 
 // ================================================================ render
 
-// render() rebuilds the screen from HTML, so a switch would jump to its new side.
-// Each [data-slide] element whose classes changed is first drawn with its old
-// classes, then given the new ones, so its CSS transition plays. A render in the
-// middle of a slide (setSetting renders again when the console answers) carries
-// it on from where it got to: the transition starts with a negative delay.
-const SLIDE_MS = 200;  // the longest [data-slide] transition in app.css
-const slides = new Map();  // data-slide key -> { from, to, at }
+// render() rebuilds the screen from HTML, so nothing would animate: the focus
+// would jump from row to row and a switch snap to its other side. An element
+// that is the same thing as before (the same data-slide, or the same data-act
+// key showing the same text) but has other classes is drawn with its old
+// classes first, then the new ones, so its CSS transitions play. A render in
+// the middle of one (setSetting renders again when the console answers)
+// carries it on from where it got to: the transition starts with a negative
+// delay (--slide-t0). A row showing another item, after opening a folder or
+// sorting, is new and is drawn at once.
+const SLIDE_MS = 200;  // the longest of those transitions in app.css
+const slides = new Map();  // key -> { from, to, at }
+const SLIDE_SEL = '[data-slide], [data-act]:not([data-act="seg"])';  // not the chart's thousands of segments
+const slideKey = (el) => el.dataset.slide ||
+  `${el.dataset.act}/${el.dataset.r || ''}/${el.dataset.i || ''}/${el.dataset.p || ''}/${el.dataset.v || ''}`;
 
-function playSlides(main, before) {
-  const now = performance.now();
-  for (const el of main.querySelectorAll('[data-slide]')) {
-    const k = el.dataset.slide, to = el.className;
+function slideState(root) {
+  const m = new Map();
+  for (const el of root.querySelectorAll(SLIDE_SEL)) m.set(slideKey(el), { cls: el.className, text: el.textContent });
+  return m;
+}
+
+// Gives the elements their old classes and returns what puts the new ones
+// back. Nothing may read layout in between except to draw the old classes:
+// placeChart reads the map's box, and moves elements, in between.
+function playSlides(root, before) {
+  const now = performance.now(), play = [];
+  for (const el of root.querySelectorAll(SLIDE_SEL)) {
+    const k = slideKey(el), to = el.className, was = before.get(k);
+    if (was && was.text !== el.textContent) { slides.delete(k); continue; }
     let s = slides.get(k);
-    if (before.has(k) && before.get(k) !== to) slides.set(k, s = { from: before.get(k), to, at: now });
+    if (was && was.cls !== to) slides.set(k, s = { from: was.cls, to, at: now });
     if (!s || s.to !== to || now - s.at >= SLIDE_MS) continue;
     el.style.setProperty('--slide-t0', `${Math.round(s.at - now)}ms`);
     el.className = s.from;
-    void el.offsetWidth;  // draw the old classes before the new ones
-    el.className = to;
+    play.push([el, to]);
   }
+  for (const [k, s] of slides) if (now - s.at >= SLIDE_MS) slides.delete(k);
+  return () => {
+    if (!play.length) return;
+    void root.offsetWidth;  // draw the old classes before the new ones
+    for (const [el, to] of play) el.className = to;
+  };
+}
+
+// Put the chart in its place among the screen's elements: the rings under the
+// centre disc, the map over its box (the column above and below it holds the
+// name and size). A chart left on the page (kept) is not moved: the elements
+// that go after it are.
+function placeChart(main, kept) {
+  const box = chart.map && main.querySelector('.mapbox');
+  if (chart.map && !box) { chart.el.remove(); return; }
+  const at = chart.map ? box.parentNode.nextSibling : main.querySelector('.center');
+  if (!kept) main.insertBefore(chart.el, at);
+  else if (at && at !== kept) {
+    const r = document.createRange();
+    r.setStartBefore(at);
+    r.setEndBefore(kept);
+    main.insertBefore(r.extractContents(), kept.nextSibling);
+  }
+  if (box) {
+    const col = box.parentNode, st = chart.el.style;
+    st.left = `${col.offsetLeft + box.offsetLeft}px`;
+    st.top = `${col.offsetTop + box.offsetTop}px`;
+    st.width = `${box.offsetWidth}px`;
+    st.height = `${box.offsetHeight}px`;
+  }
+}
+
+// Where the tabs' pill was last drawn (its style): tabs differ in width, so
+// it is measured from the lit tab once the screen is laid out.
+let tabPill = '';
+function placeTabPill(main) {
+  const pill = main.querySelector('.tpill'), on = pill && pill.parentNode.querySelector('.tab.on');
+  if (!on) return;
+  tabPill = `transform:translateX(${on.offsetLeft}px);width:${on.offsetWidth}px`;
+  if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
 }
 
 function render() {
@@ -2964,17 +3026,25 @@ function render() {
   }
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
-  const before = new Map([...main.querySelectorAll('[data-slide]')].map((el) => [el.dataset.slide, el.className]));
-  main.innerHTML = html;
-  playSlides(main, before);
+  const before = slideState(main);
+  // The chart stays on the page from render to render, and the screen is
+  // rebuilt around it: taken out and put back, it would cut its fades short
+  // (and lay out its thousands of segments again).
+  const kept = S.screen === 'browse' && chart.el && chart.el.parentNode === main ? chart.el : null;
+  if (kept) {
+    for (const n of [...main.childNodes]) if (n !== kept) main.removeChild(n);
+    kept.insertAdjacentHTML('beforebegin', html);
+  } else main.innerHTML = html;
+  const slide = playSlides(main, before);
+  if (S.screen === 'browse' && chart.el) placeChart(main, kept);
+  slide();
+  placeTabPill(main);
   $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse') fitMenuBar();
-  if (S.screen === 'browse' && chart.el) {
-    if (chart.map) { const box = main.querySelector('.mapbox'); if (box) box.appendChild(chart.el); }
-    else main.insertBefore(chart.el, main.querySelector('.center'));
+  if (S.screen === 'browse' && chart.el && chart.el.parentNode) {
     const f = focusedItem();
     let chain = null;
     if (S.hover) chain = S.hover.chain;
@@ -3009,7 +3079,9 @@ function header(title, sub, tabs) {
     <div class="abs hdr-sub ellipsis">${esc(sub)}</div>`;
   if (tabs) {
     const names = [t('Folders'), t('Biggest Files'), t('Games'), t('Apps'), t('Clean Up')];
-    h += `<div class="abs tabs">${GLYPH.l1}<div class="track">
+    // The lit tab's background: one pill, drawn where it last was, which
+    // placeTabPill then slides to the tab now lit.
+    h += `<div class="abs tabs">${GLYPH.l1}<div class="track"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
       ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
@@ -3138,12 +3210,17 @@ function checkbox(item, i) {
   if (item.kind === 'game') {
     const st = gameMarkState(item);
     if (st === 'locked') return `<div class="chk">${ICON.lock}</div>`;
-    const icon = st === 'all' ? ICON.checked : st === 'some' ? ICON.partial : ICON.box;
-    return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
+    return checkHtml(st === 'all' ? 'all' : st === 'some' ? 'some' : 'none', i);
   }
   if (isLocked(item)) return `<div class="chk">${ICON.lock}</div>`;
-  const icon = isMarked(item) ? ICON.checked : hasMarkedInside(item) ? ICON.partial : ICON.box;
-  return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
+  return checkHtml(isMarked(item) ? 'all' : hasMarkedInside(item) ? 'some' : 'none', i);
+}
+
+// The box carries its state (all, some, none) and its icon the state it
+// draws: drawn first with the old state (playSlides), the new icon grows in.
+const CHECK_ICON = { all: 'checked', some: 'partial', none: 'box' };
+function checkHtml(st, i) {
+  return `<div class="chk ${st}" data-act="check" data-i="${i}">${ICON[CHECK_ICON[st]].replace('<svg', `<svg class="s-${st}"`)}</div>`;
 }
 
 // A game's folder shows its cover; a file shows its type's icon, even with a
@@ -3570,6 +3647,8 @@ function renderDialog() {
     box.querySelectorAll('.btn').forEach((b, i) => b.classList.toggle('focus', i === d.focus));
     return;
   }
+  // The same dialog drawn again only moves its focus, which fades (playSlides).
+  const before = box.dataset.id === String(d.id) ? slideState(box) : new Map();
   box.dataset.id = d.id;
   const one = d.buttons.length === 1;
   // The current choice of a list has a check.
@@ -3591,6 +3670,7 @@ function renderDialog() {
       d.cols ? ` style="grid-template-columns: repeat(${d.cols}, 1fr)"` : ''}>
       ${d.buttons.slice(0, d.shown).map(btn).join('')}
     </div></div>`;
+  playSlides(box, before)();
   const input = box.querySelector('input');
   if (input) {
     // The text is never changed while typing: the console's keyboard keeps

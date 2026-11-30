@@ -60,6 +60,15 @@ html, body {
 /* Hidden until app.js draws the first screen (see reveal()). */
 :root:not([data-ready]) #stage { visibility: hidden; }
 .abs { position: absolute; }
+/* Focus and selection fade in and out, and so do the colours inside. render()
+   draws the screen afresh, so app.js plays these (playSlides); --slide-t0
+   resumes one that a render interrupted. Rules with a transition of their own
+   (.sw, .cpill, .cseg, the chart) come later and keep it. */
+.row, .card, .mbtn, .home-btn, .rbtn, .btn, .sbtn, .field,
+.row *, .card *, .mbtn *, .home-btn *, .rbtn *, .btn *, .sbtn * {
+  transition: background-color .15s ease, box-shadow .15s ease, color .15s ease;
+  transition-delay: var(--slide-t0, 0s);
+}
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 svg { display: block; }
 
@@ -70,10 +79,14 @@ svg { display: block; }
 .tabs {
   left: 50%; top: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px;
 }
-.tabs .track { display: flex; gap: 12px; padding: 6px; border-radius: 999px; background: var(--bar-bg); box-shadow: 0 0 0 2px var(--panel-line); }
-.tab { padding: 0 26px; height: 60px; line-height: 60px; border-radius: 999px; font-size: calc(28px * var(--fs));
-       font-weight: 700; color: var(--dim); }
-.tab.on { background: var(--accent); color: var(--text); }
+.tabs .track { position: relative; display: flex; gap: 12px; padding: 6px; border-radius: 999px; background: var(--bar-bg); box-shadow: 0 0 0 2px var(--panel-line); }
+.tab { position: relative; padding: 0 26px; height: 60px; line-height: 60px; border-radius: 999px; font-size: calc(28px * var(--fs));
+       font-weight: 700; color: var(--dim); transition: color .2s ease; }
+.tab.on { color: var(--text); }
+/* The lit tab's background, sliding from tab to tab (app.js placeTabPill). */
+.tpill { position: absolute; left: 0; top: 6px; height: 60px; border-radius: 999px; background: var(--accent);
+         transition: transform .2s ease, width .2s ease; }
+.tpill.now { transition: none; }  /* the first time, where it is */
 .space { right: 40px; top: 24px; text-align: right; font-size: calc(28px * var(--fs)); font-weight: 700; }
 .space .bar { width: 340px; margin: 14px 0 0 auto; }
 
@@ -96,6 +109,12 @@ svg { display: block; }
 }
 .row.focus { background: var(--focus-bg); }
 .row .chk { width: 30px; height: 30px; margin: 0 20px; flex: none; }
+/* Ticked or cleared, the new icon grows in (app.js checkHtml): it is hidden while
+   the box still has its old state, and nowhere else. */
+.row .chk svg { transition: transform .15s ease, opacity .15s ease; transition-delay: var(--slide-t0, 0s); }
+.chk.none .s-all, .chk.none .s-some, .chk.some .s-all, .chk.some .s-none, .chk.all .s-some, .chk.all .s-none {
+  opacity: 0; transform: scale(.5);
+}
 .row .ico { width: 56px; height: 56px; margin-right: 14px; flex: none; display: flex; align-items: center; justify-content: center; }
 .row .ico svg { width: 40px; height: 40px; }
 .row .ico img { display: block; width: 56px; height: 56px; border-radius: var(--r-sm); object-fit: cover; }
@@ -211,9 +230,11 @@ svg { display: block; }
 /* ---------------------------------------------------------------- chart */
 /* Sized so the outer ring ends above the full-width breadcrumb. */
 #chart { left: 1100px; top: 196px; width: 740px; height: 740px; }
-#chart path { transition: opacity .12s; }
+/* The focused branch's dimming and outline fade (lightChart). The outline is
+   there on every segment at no width, so it can grow from none. */
+#chart path { stroke: #fff; stroke-width: 0; paint-order: stroke; transition: opacity .15s ease, stroke-width .15s ease; }
 #chart path.dim { opacity: .38; }
-#chart path.hl { stroke: #fff; stroke-width: 4; paint-order: stroke; }
+#chart path.hl { stroke-width: 4; }
 .center {
   left: 1359px; top: 455px; width: 222px; height: 222px; border-radius: 50%;
   background: var(--center-bg);
@@ -235,9 +256,10 @@ svg { display: block; }
 .mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; background: var(--chart-bg); }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
 .mapinfo b { color: var(--text); }
-#tmap { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+/* Over .mapbox, not inside it: placeChart sets its box, and the screen is redrawn around it. */
+#tmap { position: absolute; border-radius: var(--r-md); overflow: hidden; }
 #tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--chart-bg); overflow: hidden;
-              transition: opacity .12s; }
+              transition: opacity .15s ease, box-shadow .15s ease; }
 #tmap .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .3); }
 #tmap .tile.dim { opacity: .38; }
 #tmap .tile.dim .tile.dim { opacity: 1; }  /* dimmed once, not again inside */
