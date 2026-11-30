@@ -2361,7 +2361,9 @@ function hover(el) {
     const s = chart.segs[i];
     if (S.hover !== s) {
       S.hover = s;
-      // A segment selects its list item (or the list item it lives in) and scrolls to it.
+      // A segment selects its list item (or the list item it lives in) and scrolls to it,
+      // taking focus from the menu bar (say, after a click on Map | Rings) so the row shows it.
+      if (s && S.screen === 'browse') S.mfocus = -1;
       if (s && S.tab === 0 && S.node) {
         const j = S.node.children.findIndex((c) => c.id === s.chain[0]);
         if (j >= 0) { S.focus = j; clampList('focus', 'scroll', S.node.children.length); }
