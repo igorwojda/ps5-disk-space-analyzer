@@ -41,7 +41,21 @@ up space, so you can choose what to remove.
 
 ## Get started
 
-You need a jailbroken PS5 with an ELF loader.
+You need a jailbroken PS5.
+
+### Recommended: Payload Manager (automatic updates)
+
+1. Set up [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on
+   your PS5.
+2. Find **Disk Space Analyzer** in its catalog (category **Files & Saves**)
+   and install it. Turn on autoload to have it start after every restart.
+3. Open the **Media** section on the PS5 home screen and start
+   **Disk Space Analyzer**.
+
+When a newer version is out, the app offers in-app updates. 
+Payload Manager downloads and starts the new version.
+
+### Manual: send the payload yourself (no automatic updates)
 
 1. Download `disk-space-analyzer.elf` from the
    [Releases](../../releases) page.
@@ -50,12 +64,10 @@ You need a jailbroken PS5 with an ELF loader.
    **Disk Space Analyzer**.
 
 The app runs until you restart the console. After a restart, send the file
-again (or add it to your autoload). The Media tile stays installed.
+again. The Media tile stays installed. This copy is not updated in the app: to
+get a new version, download it from Releases and send it again.
 
-**Updates** come through [Payload Manager](https://github.com/itsPLK/ps5-payload-manager):
-install the app from its catalog, and the app offers **Update** when a newer
-version is listed. Payload Manager stores and starts the new version, so autoload
-starts it too. A copy sent to the ELF loader by hand is not updated.
+### Use it from your phone or PC
 
 To use it from your phone or PC, turn on **Remote Management** in Settings on
 the PS5 (it is off by default). Then open the address shown at the bottom of the
