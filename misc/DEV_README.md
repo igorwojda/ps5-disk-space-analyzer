@@ -109,6 +109,60 @@ wall-clock check only matters on the console.
 On the console, test it for real: rest for at least 15 s, wake, then open
 the tile.
 
+## Offline screen when the payload is not running
+
+What this project does about it:
+
+- **Readable message instead of a network error:** opening the tile (or a
+  bookmark) while the payload is not running shows "Disk Space Analyzer is
+  not running" and how to load the ELF, not the browser's "Can't connect to
+  the internet" page.
+- **Opens by itself:** the screen checks every 2 s and loads the app once the
+  payload answers.
+
+### Symptom
+
+Without the payload, nothing listens on the port, so the PS5 browser shows
+its own network error page. The user gets no hint about what to do.
+
+### Cause
+
+The page and its scripts come from the payload's own HTTP server. When the
+server is down, the browser has nothing to show.
+
+### Fix: keep the page in the HTML5 application cache
+
+The PS5 browser supports the (deprecated) HTML5 application cache, so the
+page can live in the browser between runs.
+
+1. `web/index.html` declares `<html manifest="/app.appcache">`. The browser
+   keeps the page itself and the files listed in the manifest.
+2. The payload builds the manifest (`AppCache()` in
+   [src/api.cpp](../src/api.cpp)):
+   - `CACHE:` lists the script, styles, icon and fonts.
+   - `NETWORK: *` keeps every other request, including `/api/*`, live.
+   - A comment holds the version and an FNV-1a hash of every built-in web
+     file. Any UI change changes the manifest, so the browser fetches the
+     files again. It is served with `Cache-Control: no-cache`, so the browser
+     always asks for the latest manifest.
+3. On start, `reachServer()` in [web/app.js](../web/app.js) calls
+   `/api/info`:
+   - It answers: start the app as usual.
+   - No answer: show the offline screen (`renderOffline()`), then retry every
+     2 s and `location.reload()` once it answers.
+   - `403`: the page was opened on another device and Remote Management is
+     off. The screen says to turn it on, on the PS5.
+4. When a new version's files arrive (`updateready` event), the page reloads
+   to use them.
+
+Limits:
+
+- The cache fills only on the first visit **with the payload running**. A
+  console that never opened the app sees the browser error.
+- With `--web <dir>` (development) `/app.appcache` returns 404, so nothing
+  is cached and edits show on reload.
+- The page cannot start the payload itself (next section).
+
 ## A page cannot start the payload
 
 When the payload is not running (after a reboot), a cached page cannot start
