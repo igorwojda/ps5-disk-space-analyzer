@@ -195,10 +195,17 @@ svg { display: block; }
 /* Map | Rings, in the chart's top-right corner, level with the top of the list panel;
    the name beside it keeps clear of it. Above .mapcol, which would catch its clicks. */
 .chartsw { z-index: 2; right: 60px; top: calc(130px + var(--path-h)); padding: 0 calc(6px * var(--fs)); gap: calc(4px * var(--fs)); }
-.cseg { display: flex; align-items: center; justify-content: center; height: calc(var(--menu-h) - 12px * var(--fs));
-        padding: 0 calc(14px * var(--fs)); border-radius: 999px; color: var(--dim); }
+.cseg { position: relative; display: flex; align-items: center; justify-content: center;
+        width: calc(56px * var(--fs)); height: calc(var(--menu-h) - 12px * var(--fs)); border-radius: 999px; color: var(--dim);
+        transition: color .2s; }
 .cseg svg { width: calc(28px * var(--fs)); height: calc(28px * var(--fs)); }
-.cseg.on { background: rgba(255, 255, 255, .16); color: var(--text); }
+.cseg.on { color: var(--text); }
+/* The lit segment's background: one pill that slides from Map to Rings (segment width + gap). */
+.cpill { position: absolute; top: calc(6px * var(--fs)); left: calc(6px * var(--fs));
+         width: calc(56px * var(--fs)); height: calc(var(--menu-h) - 12px * var(--fs)); border-radius: 999px;
+         background: rgba(255, 255, 255, .16); pointer-events: none;
+         transition: transform .2s ease; transition-delay: var(--slide-t0, 0s); }
+.cpill.rings { transform: translateX(calc(60px * var(--fs))); }
 .scroll > i { position: absolute; left: 0; width: 6px; border-radius: 999px; background: rgba(255, 255, 255, .43); }
 
 /* ---------------------------------------------------------------- chart */
@@ -518,10 +525,11 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .card.set.focus .sw-state { color: var(--text); }
 .sw { flex: none; position: relative; width: calc(104px * var(--fs)); height: calc(56px * var(--fs));
       border-radius: 999px; background: rgba(255, 255, 255, .16); box-shadow: var(--btn-line);
-      transition: background .15s; }
+      transition: background .2s ease; transition-delay: var(--slide-t0, 0s); }
+/* --slide-t0 is set on .sw and inherited, so a slide carried over a render resumes in step. */
 .sw > i { position: absolute; top: calc(6px * var(--fs)); left: calc(6px * var(--fs));
           width: calc(44px * var(--fs)); height: calc(44px * var(--fs)); border-radius: 50%;
-          background: #c9d6e6; transition: left .15s; }
+          background: #c9d6e6; transition: left .2s ease, background .2s ease; transition-delay: var(--slide-t0, 0s); }
 .sw.on { background: var(--good); box-shadow: none; }
 .card.set.locked .sw, .card.set.locked .sw-state { opacity: .35; }
 .sw.on > i { left: calc(54px * var(--fs)); background: #fff; }

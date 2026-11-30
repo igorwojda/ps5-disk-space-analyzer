@@ -1257,7 +1257,9 @@ function menuBar() {
 // them; a click on one shows that one.
 function chartSwitch(i) {
   const seg = (v, name) => `<span class="cseg${S.chart === v || (v === 'map' && S.chart !== 'rings') ? ' on' : ''}" data-act="mbtn" data-i="${i}" data-v="${v}" title="${name}">${ICON[v]}</span>`;
-  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
+  // The lit background is one pill under both segments, which slides across.
+  const pill = `<i class="cpill${S.chart === 'rings' ? ' rings' : ''}" data-slide="chart"></i>`;
+  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${pill}${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
 }
 
 // Keep the menu bar inside its panel, as far from its right edge as from its left.
@@ -2920,6 +2922,28 @@ function lightChart(chain) {
 
 // ================================================================ render
 
+// render() rebuilds the screen from HTML, so a switch would jump to its new side.
+// Each [data-slide] element whose classes changed is first drawn with its old
+// classes, then given the new ones, so its CSS transition plays. A render in the
+// middle of a slide (setSetting renders again when the console answers) carries
+// it on from where it got to: the transition starts with a negative delay.
+const SLIDE_MS = 200;  // the longest [data-slide] transition in app.css
+const slides = new Map();  // data-slide key -> { from, to, at }
+
+function playSlides(main, before) {
+  const now = performance.now();
+  for (const el of main.querySelectorAll('[data-slide]')) {
+    const k = el.dataset.slide, to = el.className;
+    let s = slides.get(k);
+    if (before.has(k) && before.get(k) !== to) slides.set(k, s = { from: before.get(k), to, at: now });
+    if (!s || s.to !== to || now - s.at >= SLIDE_MS) continue;
+    el.style.setProperty('--slide-t0', `${Math.round(s.at - now)}ms`);
+    el.className = s.from;
+    void el.offsetWidth;  // draw the old classes before the new ones
+    el.className = to;
+  }
+}
+
 function render() {
   savePlace();
   const main = $('#main');
@@ -2940,7 +2964,9 @@ function render() {
   }
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
+  const before = new Map([...main.querySelectorAll('[data-slide]')].map((el) => [el.dataset.slide, el.className]));
   main.innerHTML = html;
+  playSlides(main, before);
   $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
@@ -3633,7 +3659,7 @@ function renderSettings() {
       addr ? `<div class="addr">${esc(addr)}</div>` : ''}</div>`;
     if (d.kind === 'switch') {
       return `<div class="card set switch${on ? ' focus' : ''}${locked ? ' locked' : ''}" data-act="scard" data-i="${i}">${text}
-        <div class="sw-state">${esc(sw ? t('On') : t('Off'))}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
+        <div class="sw-state">${esc(sw ? t('On') : t('Off'))}</div><div class="sw${sw ? ' on' : ''}" data-slide="sw-${d.key}"><i></i></div></div>`;
     }
     const part = (p, label, cls) => `<div class="sbtn${cls}${on && S.spart === p ? ' focus' : ''}"
       data-act="spart" data-i="${i}" data-p="${p}">${label}</div>`;
