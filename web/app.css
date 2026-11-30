@@ -59,6 +59,19 @@ html, body {
 }
 /* Hidden until app.js draws the first screen (see reveal()). */
 :root:not([data-ready]) #stage { visibility: hidden; }
+/* LAYERS: how #stage's parts stack. Dialogs always draw on top.
+   Bottom to top:
+     #main     the screen: isolated, so no z-index inside it (the lit map tile,
+               Map | Rings, anything new) can climb over the layers below
+     #hints    the button bar
+     #toast    --z-toast
+     #dialog   --z-dialog: the shade and the dialog, over everything else
+     #hints    --z-hints-top while a dialog is open, to show the dialog's buttons
+   A z-index inside #main only orders things within the screen: keep it small,
+   and never use one to put something over a dialog. Something new that must
+   float above the screen belongs here as its own layer, below --z-dialog. */
+:root { --z-toast: 10; --z-dialog: 20; --z-hints-top: 30; }
+#main { isolation: isolate; }
 .abs { position: absolute; }
 /* Focus and selection fade in and out, and so do the colours inside. render()
    draws the screen afresh, so app.js plays these (playSlides); --slide-t0
@@ -213,7 +226,7 @@ svg { display: block; }
 .mbtn.focus .mico { color: var(--text); }
 /* Map | Rings, in the chart's top-right corner, level with the top of the list panel;
    the name beside it keeps clear of it. Above .mapcol, which would catch its clicks. */
-.chartsw { z-index: 2; right: 60px; top: calc(130px + var(--path-h)); padding: 0 calc(6px * var(--fs)); gap: calc(4px * var(--fs)); }
+.chartsw { z-index: 2; /* within #main only: see LAYERS */ right: 60px; top: calc(130px + var(--path-h)); padding: 0 calc(6px * var(--fs)); gap: calc(4px * var(--fs)); }
 .cseg { position: relative; display: flex; align-items: center; justify-content: center;
         width: calc(56px * var(--fs)); height: calc(var(--menu-h) - 12px * var(--fs)); border-radius: 999px; color: var(--dim);
         transition: color .2s; }
@@ -263,7 +276,7 @@ svg { display: block; }
 #tmap .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .3); }
 #tmap .tile.dim { opacity: .38; }
 #tmap .tile.dim .tile.dim { opacity: 1; }  /* dimmed once, not again inside */
-#tmap .tile.hl { box-shadow: inset 0 0 0 4px #fff; z-index: 1; }
+#tmap .tile.hl { box-shadow: inset 0 0 0 4px #fff; z-index: 1; }  /* within #main only: see LAYERS */
 #tmap .tk { position: absolute; left: 4px; right: 4px; bottom: 4px; }
 #tmap .tl { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; font-size: calc(24px * var(--fs));
             line-height: 1.2; white-space: nowrap; }
@@ -319,7 +332,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 }
 #hints:empty { display: none; }
 /* With a dialog open the hints bar shows its buttons, above its shade. */
-:root[data-dialog="1"] #hints { z-index: 1; }
+:root[data-dialog="1"] #hints { z-index: var(--z-hints-top); }  /* see LAYERS */
 
 /* ---------------------------------------------------------------- status bar */
 #statusbar {
@@ -460,7 +473,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 
 /* ---------------------------------------------------------------- dialog */
 #dialog:empty { display: none; }
-#dialog { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; }
+#dialog { position: absolute; inset: 0; z-index: var(--z-dialog); background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; }
 .dlg { width: 980px; padding: 40px 50px 44px; border-radius: var(--r-lg); background: var(--dlg-bg); }
 .dlg h2 { margin: 0 0 22px; font-size: calc(40px * var(--fs)); }
 .dlg p { margin: 0 0 8px; font-size: calc(28px * var(--fs)); color: var(--dim); }
@@ -521,7 +534,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 /* ---------------------------------------------------------------- toast */
 #toast {
   position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); padding: 16px 36px;
-  border-radius: 999px; background: var(--toast-bg);
+  border-radius: 999px; background: var(--toast-bg); z-index: var(--z-toast);
   font-size: calc(28px * var(--fs)); white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none;
 }
 #toast.show { opacity: 1; }
