@@ -13,6 +13,14 @@ extern "C" {
 // Failures show a system notification.
 int BrowserPatch(int restore, const char* url);
 
+// The patch has offsets built in for this firmware (kernel_get_fw_version()),
+// so it is known to work there. Other firmwares are not offered full screen.
+int BrowserPatchSupports(unsigned firmware);
+
+// The newest firmware the patch has offsets for, as kernel_get_fw_version()
+// gives it.
+unsigned BrowserPatchNewestFirmware(void);
+
 #ifdef __cplusplus
 }
 #endif

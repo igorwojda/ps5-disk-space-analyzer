@@ -60,6 +60,19 @@ static void patch_clear_state(void) {
   anchor_report_code(0, NULL, NULL);
 }
 
+int BrowserPatchSupports(unsigned firmware) {
+  return reference_for_firmware(firmware) || jsc_profile_for_firmware(firmware);
+}
+
+unsigned BrowserPatchNewestFirmware(void) {
+  unsigned newest = 0;
+  for (size_t i = 0; i < sizeof reference_profiles / sizeof *reference_profiles; i++)
+    if (reference_profiles[i].firmware > newest) newest = reference_profiles[i].firmware;
+  for (size_t i = 0; i < sizeof jsc_reference_profiles / sizeof *jsc_reference_profiles; i++)
+    if (jsc_reference_profiles[i].firmware > newest) newest = jsc_reference_profiles[i].firmware;
+  return newest;
+}
+
 int BrowserPatch(int restore, const char* url) {
   size_t page = (size_t)getpagesize();
   size_t size = (sizeof(struct patch_workspace) + page - 1) / page * page;

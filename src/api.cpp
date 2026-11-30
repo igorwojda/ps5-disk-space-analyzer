@@ -1111,8 +1111,10 @@ void ApiHandle(const Request& req, Response& res) {
     // A request from another device arrived on the LAN address already. The
     // PS5 browser uses 127.0.0.1, so ask the routing table instead.
     std::string ip = IsLoopback(req.local_ip) ? LanAddress() : req.local_ip;
+    std::string full = BrowserFullscreenJson();  // "" when not on a PS5
+    if (!full.empty()) full = ",\"fullscreen\":" + full;
     Json(res, 200, "{\"version\":" + Str(APP_VERSION) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
-                      ",\"remote\":" + (g_remote ? "true" : "false") + "}");
+                      ",\"remote\":" + (g_remote ? "true" : "false") + full + "}");
     return;
   }
 

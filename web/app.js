@@ -185,8 +185,12 @@ const SETTINGS = [
   { key: 'theme', label: 'Theme', kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
     show: (v) => ({ blue: 'Blue', black: 'Pure black', contrast: 'High contrast' })[v],
     desc: 'Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.' },
+  // Locked off on a firmware the patch has no offsets for. The payload turns a
+  // saved "on" off when it starts there (TurnOffUnsupportedFullscreen).
   { key: 'fullscreen', label: 'Full screen', kind: 'switch', values: [false, true], def: false, ps5: true,
-    desc: 'Hides the browser address bar and toolbar, so the app fills the whole screen.' },
+    locked: () => !fullscreenSupported(),
+    desc: () => (fullscreenSupported() ? 'Hides the browser address bar and toolbar, so the app fills the whole screen.'
+                                       : fullscreenUnsupportedText()) },
   { key: 'remote', label: 'Remote Management', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
     desc: (v) => (v ? 'Phones and computers on your network can open the app at this address:'
                     : 'Turn on to let phones and computers on your network open the app.'),
@@ -292,6 +296,10 @@ function stepSetting(i, dir) {
 // Cross on a card's control (part): flip a switch, pick a value, or step.
 function activateSetting(i, part) {
   const d = SETTINGS[i], v = settings[d.key];
+  if (d.locked && d.locked()) {
+    toast(d.desc());
+    return;
+  }
   if (d.kind === 'switch') {
     if (d.key === 'deleteSaves' && !v) askUnprotectSaves(i);
     else setSetting(d, !v);
@@ -361,6 +369,19 @@ async function setSetting(d, v) {
 
 // ================================================================ full screen
 
+// False when the payload says the patch does not support this console's
+// firmware (/api/info fullscreen.supported). True until it answers.
+function fullscreenSupported() {
+  return !(serverInfo && serverInfo.fullscreen && serverInfo.fullscreen.supported === false);
+}
+
+function fullscreenUnsupportedText() {
+  const f = serverInfo.fullscreen;
+  return parseFloat(f.firmware) > parseFloat(f.newest)
+    ? `Not available on firmware ${f.firmware}. Full screen supports firmware up to ${f.newest}; a newer version of the app may add yours.`
+    : `Not available on firmware ${f.firmware}. A newer version of the app may add it.`;
+}
+
 // The patched browser gives the page the whole 1920x1080 screen.
 function browserFullscreen() {
   return window.innerWidth >= 1920 && window.innerHeight >= 1080;
@@ -371,7 +392,7 @@ function browserFullscreen() {
 // the payload and once after each wake from rest mode, so a patch that fails
 // does not reopen the browser in a loop.
 async function applyFullscreen(auto) {
-  if (!ON_PS5) return;
+  if (!ON_PS5 || !fullscreenSupported()) return;
   const full = settings.fullscreen;
   if (full === browserFullscreen() || (auto && !full)) return;
   let r;
@@ -389,7 +410,7 @@ async function applyFullscreen(auto) {
 // after an answer, so a browser closed on the question asks again.
 function askFullscreen() {
   if (!ON_PS5 || !settingsLoaded || savedSettings.fullscreenAsked || settings.fullscreen ||
-      browserFullscreen() || S.dialog) return;
+      browserFullscreen() || S.dialog || !fullscreenSupported()) return;
   showDialog({
     title: 'Use full screen?',
     lines: ['The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.',
@@ -3411,13 +3432,14 @@ function noteHtml(n) {
 // Settings screen: a card per setting, laid out like the storage cards on home.
 function renderSettings() {
   const cards = SETTINGS.map((d, i) => {
-    const v = settings[d.key], on = S.sfocus === i, sw = d.invert ? !v : v;
+    const locked = d.locked && d.locked();
+    const v = settings[d.key], on = S.sfocus === i, sw = !locked && (d.invert ? !v : v);
     const desc = typeof d.desc === 'function' ? d.desc(v) : d.desc;
     const addr = d.addr && d.addr(v);
     const text = `<div class="stext"><div class="name">${esc(d.label)}</div><div class="desc">${esc(desc)}</div>${
       addr ? `<div class="addr">${esc(addr)}</div>` : ''}</div>`;
     if (d.kind === 'switch') {
-      return `<div class="card set switch${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}
+      return `<div class="card set switch${on ? ' focus' : ''}${locked ? ' locked' : ''}" data-act="scard" data-i="${i}">${text}
         <div class="sw-state">${sw ? 'On' : 'Off'}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
     }
     const part = (p, label, cls) => `<div class="sbtn${cls}${on && S.spart === p ? ' focus' : ''}"

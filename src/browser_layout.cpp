@@ -4,6 +4,7 @@
 // changes how the browser opens next time, so go home, patch, and reopen.
 #include "browser_layout.h"
 
+#include "settings.h"
 #include "system.h"
 
 #if defined(__PROSPERO__)
@@ -26,6 +27,28 @@ int sceKernelLoadStartModule(const char*, size_t, const void*, uint32_t, void*, 
 int sceUserServiceInitialize(const int*);
 int sceUserServiceGetForegroundUser(int*);
 int sceSystemServiceLaunchWebBrowser(const char*, void*);
+}
+
+// "13.60" from 0x13600007.
+static std::string FirmwareText(uint32_t fw) {
+  char b[16];
+  std::snprintf(b, sizeof b, "%x.%02x", fw >> 24, (fw >> 16) & 0xff);
+  return b;
+}
+
+static bool Supported() { return BrowserPatchSupports(kernel_get_fw_version()); }
+
+std::string BrowserFullscreenJson() {
+  return std::string("{\"supported\":") + (Supported() ? "true" : "false") + ",\"firmware\":\"" +
+         FirmwareText(kernel_get_fw_version()) + "\",\"newest\":\"" +
+         FirmwareText(BrowserPatchNewestFirmware()) + "\"}";
+}
+
+void TurnOffUnsupportedFullscreen() {
+  if (Supported() || !SettingBool("fullscreen", false)) return;
+  SetSetting("fullscreen", false);
+  Log("browser layout: firmware %s has no full screen support, Full screen turned off",
+      FirmwareText(kernel_get_fw_version()).c_str());
 }
 
 static std::atomic<bool> g_busy{false};
@@ -92,6 +115,8 @@ static void* RunThread(void* arg) {
 }
 
 bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port) {
+  // The page does not offer it then; this covers an older page.
+  if (fullscreen && !Supported()) return false;
   if (auto_once && g_auto_done.exchange(true)) return false;
   if (g_busy.exchange(true)) return false;
   Log("browser layout: switching to %s", fullscreen ? "fullscreen" : "window");
@@ -122,6 +147,8 @@ void BrowserLayoutResumed() { g_auto_done = false; }
 #else
 
 bool StartBrowserLayout(bool, bool, unsigned short) { return false; }
+std::string BrowserFullscreenJson() { return ""; }
+void TurnOffUnsupportedFullscreen() {}
 void BrowserLayoutResumed() {}
 
 #endif

@@ -503,6 +503,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
           width: calc(44px * var(--fs)); height: calc(44px * var(--fs)); border-radius: 50%;
           background: #c9d6e6; transition: left .15s; }
 .sw.on { background: var(--good); box-shadow: none; }
+.card.set.locked .sw, .card.set.locked .sw-state { opacity: .35; }
 .sw.on > i { left: calc(54px * var(--fs)); background: #fff; }
 
 /* Choice buttons and the stepper. */

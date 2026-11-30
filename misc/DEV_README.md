@@ -31,9 +31,12 @@ how to deal with it.
   - [Installing](#installing)
   - [Testing](#testing)
 - [Full screen browser](#full-screen-browser)
+  - [Flows at a glance](#flows-at-a-glance)
+  - [First start: "Use full screen?"](#first-start-use-full-screen)
+  - [Every start](#every-start)
+  - [From Settings](#from-settings)
+  - [Firmwares without full screen](#firmwares-without-full-screen)
   - [How the patch works](#how-the-patch-works)
-  - [When it runs](#when-it-runs)
-  - [First start](#first-start)
 - [Settings: a file in the app's data folder](#settings-a-file-in-the-apps-data-folder)
 - [Keep data from outside the app up to date](#keep-data-from-outside-the-app-up-to-date)
 - [Logs: one file per day](#logs-one-file-per-day)
@@ -419,7 +422,91 @@ If something fails:
 
 The PS5 browser opens pages in a window with its own bar. It has no setting
 for full screen, so the payload patches the browser's layout code in ShellUI's
-memory.
+memory. The patch only lasts until the console reboots.
+
+### Flows at a glance
+
+| Situation | What happens |
+| --- | --- |
+| First start, supported firmware | The app asks "Use full screen?". |
+| Start with Full screen on, browser windowed | The app switches to full screen on its own, once per run. |
+| Full screen changed in Settings | The browser closes, is patched or restored, and opens again. |
+| Wake from rest mode | The browser opens windowed, so the app switches once more. |
+| Reboot | The patch is gone. The next start switches again. |
+| Firmware without support | Full screen is locked off in Settings, with the reason. The app never switches or asks. |
+| Firmware update to one without support | The payload turns Full screen off in `settings.json` when it starts, then as above. |
+
+### First start: "Use full screen?"
+
+1. The page loads its settings and `/api/info`. It shows "Use full screen?"
+   with "Not now" and "Full screen" only when all of these hold:
+   - it runs on a PS5 and the browser is windowed,
+   - the firmware is supported (see below),
+   - Full screen is off and `fullscreenAsked` is not set.
+2. Either answer saves `fullscreenAsked: true` in `settings.json`. Settings
+   does not show this key. It is saved only after an answer, so a browser
+   closed on the question asks again next time.
+3. "Full screen" turns the setting on, and the switch starts.
+4. The browser closes and opens again full screen. The question is not shown
+   again.
+
+### Every start
+
+- If Full screen is on, the firmware is supported and the browser is windowed,
+  the page asks for the switch with `auto=1`.
+- The payload runs an automatic switch at most once per run, so a patch that
+  fails does not reopen the browser in a loop.
+- Waking from rest mode opens the browser windowed again, so a wake allows one
+  more automatic switch (see the rest mode section).
+- A reboot undoes the patch: the next start switches again.
+
+### From Settings
+
+- The Full screen switch is shown on a PS5 only.
+- Changing it saves the setting first (the browser closes during the switch),
+  then switches. The page shows "Switching to full screen…" or "Switching back
+  to a window…".
+- Turning it off puts the normal window back.
+
+### Firmwares without full screen
+
+The patch is known to work only on firmwares it has offsets built in for:
+`reference_profiles` (Hermes) and `jsc_reference_profiles` (JavaScriptCore) in
+the submodule, 2.20 to 13.60 in v0.1b. The app reads those tables, so updating
+the submodule updates the list; nothing in the app needs a firmware number.
+The patch can also look for offsets on its own on other firmwares, but that is
+untested, so the app does not offer it there.
+
+- `/api/info` returns `fullscreen: {supported, firmware, newest}` on a PS5,
+  for example `{"supported":false,"firmware":"14.00","newest":"13.60"}`. It
+  comes from `BrowserPatchSupports()` and `BrowserPatchNewestFirmware()` in
+  [src/browser_patch.c](../src/browser_patch.c). It is checked on every start.
+- When the payload starts, `TurnOffUnsupportedFullscreen()` in
+  [src/browser_layout.cpp](../src/browser_layout.cpp) saves
+  `fullscreen: false` in `settings.json` if it was on, and logs it. Once per
+  start is enough: the firmware only changes across a reboot, and the payload
+  has to be started again after one.
+- In Settings, Full screen is shown off and greyed out, with the reason:
+  - firmware newer than the newest supported: "Not available on firmware
+    14.00. Full screen supports firmware up to 13.60; a newer version of the
+    app may add yours."
+  - another firmware without offsets: "Not available on firmware X. A newer
+    version of the app may add it."
+- Pressing it shows the same text as a toast.
+- The page does not switch on start and does not ask on the first start.
+  `StartBrowserLayout()` refuses too, in case an older page asks.
+
+**Full screen on, then a firmware update without support:**
+
+1. The update reboots the console, which undoes the patch. The browser opens
+   windowed.
+2. The payload starts, sees the firmware is not supported, and changes
+   `fullscreen: true` to `false` in `settings.json`.
+3. The page reads Full screen as off, so it does not try the patch: no failed
+   patch, no error notification.
+4. Settings shows Full screen locked off, with the reason.
+5. An app update that adds offsets for that firmware unlocks the switch. Full
+   screen stays off until the user turns it on again.
 
 ### How the patch works
 
@@ -446,29 +533,6 @@ memory.
 - The page tells whether it is full screen by its size: the patched browser
   gives it the whole 1920x1080 screen (`browserFullscreen()` in
   [web/app.js](../web/app.js)).
-
-### When it runs
-
-- **On start:** if the Full screen setting is on and the browser is windowed,
-  the page asks for the switch with `auto=1`. The payload runs an automatic
-  switch at most once per run, so a patch that fails does not reopen the
-  browser in a loop. Waking from rest mode opens the browser windowed again, so
-  it allows one more (see the rest mode section).
-- **From Settings:** changing Full screen saves the setting first (the browser
-  closes during the switch), then switches. Turning it off puts the normal
-  window back.
-
-### First start
-
-1. The page loads its settings. If it runs on a PS5, the browser is windowed,
-   Full screen is off and `fullscreenAsked` is not set, it shows "Use full
-   screen?" with "Not now" and "Full screen".
-2. Either answer saves `fullscreenAsked: true` in `settings.json`. Settings
-   does not show this key. It is saved only after an answer, so a browser closed
-   on the question asks again next time.
-3. "Full screen" turns the setting on, and the switch starts.
-4. The browser closes and opens again full screen. The question is not shown
-   again.
 
 ## Settings: a file in the app's data folder
 
