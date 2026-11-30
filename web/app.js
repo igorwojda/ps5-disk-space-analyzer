@@ -2941,7 +2941,7 @@ function buildChart(root, flat) {
   el.setAttribute('id', 'chart');
   el.setAttribute('class', 'abs');
   el.innerHTML = paths;
-  el.dataset.view = `${root.id}:rings`;
+  el.dataset.view = `${S.tab}:${root.id}:rings`;  // Games and Apps share the root id
   chart.el = el;
   chart.segs.forEach((s, i) => { s.el = el.childNodes[i]; });
 }
@@ -3019,7 +3019,7 @@ function buildMap(root, flat) {
   const el = document.createElement('div');
   el.id = 'tmap';
   el.innerHTML = tiles(root.rings, root.size, MAP_W, MAP_H, 0, 0, []);
-  el.dataset.view = `${root.id}:map`;
+  el.dataset.view = `${S.tab}:${root.id}:map`;
   chart.el = el;
   el.querySelectorAll('[data-act="seg"]').forEach((t) => { chart.segs[Number(t.dataset.i)].el = t; });
 }
@@ -3217,14 +3217,14 @@ function placeTabPill(main) {
   if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
 }
 
-// The lists of Folders and Biggest Files (wrapRows) and the chart fade over
+// The tabs' lists (Folders, Biggest Files, Games, Apps, Clean Up) and the chart fade over
 // when they show something else: the old one, left on the page as a ghost
 // (no clicks, no data-act), fades out over the new one, which fades in. A
 // list is drawn afresh by every render, so its fade-in is carried on from
 // where it got to (a negative animation-delay); the chart and the ghosts stay
 // on the page, so theirs just run. Moving the focus or scrolling fades nothing.
 const FADE_MS = 250;  // .fadein in app.css
-let rowsSig = null;   // what the list drawn by this render shows (wrapRows)
+let rowsSig = null;   // what the list drawn by this render shows (rowsFadeSig)
 let rowsFade = { sig: null, at: -1e9 };  // the list last drawn, and when it began to fade in
 
 function ghost(el) {
@@ -3274,7 +3274,7 @@ function render() {
   const now = performance.now();
   let chartFade = true;
   if (browse) {
-    const oldRows = main.querySelector('.rows.wrap:not(.ghost)');
+    const oldRows = main.querySelector('.rows.fades:not(.ghost)');
     if (rowsSig && rowsSig !== rowsFade.sig) {
       if (oldRows) ghost(oldRows);
       rowsFade.at = now;
@@ -3293,7 +3293,7 @@ function render() {
   }
   if (kept) kept.insertAdjacentHTML('beforebegin', html);
   else main.insertAdjacentHTML('afterbegin', html);
-  const rowsBox = rowsSig && main.querySelector('.rows.wrap:not(.ghost)');
+  const rowsBox = rowsSig && main.querySelector('.rows.fades:not(.ghost)');
   if (rowsBox && now - rowsFade.at < FADE_MS) {
     rowsBox.classList.add('fadein');
     rowsBox.style.animationDelay = `${Math.round(rowsFade.at - now)}ms`;
@@ -3623,10 +3623,12 @@ function shortPath(p) {
 
 // A list's rows: the vis that fit, plus the next one peeking in at the bottom.
 // At the end of a long list the rows sit at the bottom and the one before peeks in at the top.
-function listRows(list, scroll, vis, draw, menu = true) {
+// With an id (the tabs' lists), it fades over when it shows something else (rowsFadeSig).
+function listRows(list, scroll, vis, draw, menu = true, id = null) {
   const end = list.length > vis && scroll >= list.length - vis;
   const from = end ? scroll - 1 : scroll, to = Math.min(list.length, scroll + vis + 1);
-  let h = `<div class="abs rows${menu ? ' m' : ''}${end ? ' end' : ''}">`;
+  if (id) rowsSig = rowsFadeSig(id, list);
+  let h = `<div class="abs rows${menu ? ' m' : ''}${end ? ' end' : ''}${id ? ' fades' : ''}">`;
   for (let i = from; i < to; i++) h += draw(list[i], i);
   return h + '</div>';
 }
@@ -3635,11 +3637,16 @@ function listRows(list, scroll, vis, draw, menu = true) {
 // More are drawn than fit, in steps of vis around the scroll, so a row keeps
 // its place among them while the list scrolls; fitRows then moves them so the
 // first row is at the top (at the end, the last at the bottom).
+// What a tab's list shows, for render() to fade it over when that changes:
+// another folder, tab, game, sort or filter, or the list filling. Not items
+// added to a list already showing some (Clean Up as it looks), which appear at
+// once: the whole list fading each time would flicker.
+const rowsFadeSig = (id, list) => [id, S.sort, S.btype, list.length > 0].join('|');
+
 function wrapRows(list, fk, sk, vis, draw, id) {
-  // Another folder, tab, sort or filter, or items added or gone: render() fades the list over.
-  rowsSig = [id, S.sort, S.btype, list.length].join('|');
+  rowsSig = rowsFadeSig(id, list);
   const lo = Math.max(0, (Math.floor(S[sk] / vis) - 1) * vis), hi = Math.min(list.length, lo + 4 * vis);
-  let h = `<div class="abs rows m wrap" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
+  let h = `<div class="abs rows m wrap fades" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
   for (let i = lo; i < hi; i++) h += draw(list[i], i);
   return h + '</div></div>';
 }
@@ -3850,7 +3857,7 @@ function renderCleanup() {
       .filter(Boolean).join(' &middot; ') + (counting ? ` &middot; ${esc(t('still looking…'))}` : sortMeta())
     : counting ? esc(t('Looking for leftovers…')) : '';
   let h = `<div class="abs panel-title">${esc(t('Clean up'))}</div><div class="abs panel-meta">${meta}</div>`;
-  h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus));
+  h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus), true, 'clean');
   if (!S.clean.length) {
     h += `<div class="abs empty">${counting ? esc(t('Looking for leftovers…')) : `${esc(t('No leftovers found on this storage'))}<div class="empty-sub">${esc(t('Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.'))}</div>`}</div>`;
   }
@@ -3878,7 +3885,7 @@ function renderGames() {
   if (g) {
     h = crumbTitle([`<span data-act="gcrumb">${esc(tabWord(t('Games'), t('Apps')))}</span>`, esc(g.name)], g.sub,
       `${fmtSize(g.size)} &middot; ${esc(tn(g.files, '{n} file', '{n} files'))}`);
-    h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.pfocus, 4, g.size)) + scrollbar(S.pscroll, g.parts.length, PVIS);
+    h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.pfocus, 4, g.size), true, `game:${g.cid}`) + scrollbar(S.pscroll, g.parts.length, PVIS);
     buildChart({ id: g.cid, size: g.size, rings: g.parts.map((p) => ({ id: p.cid, name: p.name, cat: true, title: g.name, size: p.size, dir: true })) });
     return h;
   }
@@ -3888,7 +3895,7 @@ function renderGames() {
   h = `<div class="abs panel-title">${esc(tabWord(t('Games'), t('Apps')))}</div>
     <div class="abs panel-meta">${counting ? esc(t('Counting…'))
       : `${esc(tabWord(tn(n, '{n} game', '{n} games'), tn(n, '{n} app', '{n} apps')))} &middot; ${fmtSize(all.size)}${sortMeta()}`}</div>`;
-  h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.gfocus, 3, all.size)) + scrollbar(S.gscroll, S.gameList.length, GVIS);
+  h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.gfocus, 3, all.size), true, `games:${S.tab}`) + scrollbar(S.gscroll, S.gameList.length, GVIS);
   if (!S.gameList.length) h += `<div class="abs empty">${esc(counting ? t('Counting data on all storages…') : tabWord(t('No games found'), t('No apps found')))}</div>`;
   if (S.gameList.length) {
     buildChart({ id: 'games', size: all.size, rings: S.gameList.map((x) => ({
