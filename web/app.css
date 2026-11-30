@@ -77,9 +77,11 @@ html, body {
    draws the screen afresh, so app.js plays these (playSlides); --slide-t0
    resumes one that a render interrupted, and --slide-k shortens one turned
    back halfway, as the browser would. Rules with a transition of their own
-   (.sw, .cpill, .cseg, the chart) come later and keep it. */
-.row, .card, .mbtn, .home-btn, .rbtn, .btn, .sbtn, .field,
-.row *, .card *, .mbtn *, .home-btn *, .rbtn *, .btn *, .sbtn * {
+   (.sw, .cpill, .cseg, the chart) come later and keep it. List rows (files,
+   folders, games) do not fade: the focus moves from row to row at once,
+   however fast the d-pad is pressed. */
+.card, .mbtn, .home-btn, .rbtn, .btn, .sbtn, .field,
+.card *, .mbtn *, .home-btn *, .rbtn *, .btn *, .sbtn * {
   transition: background-color calc(.15s * var(--slide-k, 1)) ease, box-shadow calc(.15s * var(--slide-k, 1)) ease, color calc(.15s * var(--slide-k, 1)) ease;
   transition-delay: var(--slide-t0, 0s);
 }
