@@ -38,7 +38,7 @@ jobs:
           echo "::error::Run the release from main, not ${{ github.ref_name }}"
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -90,9 +90,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: disk-space-analyzer-elf
+          name: disk-space-analyzer.elf
 
       - name: Create release
         env:
