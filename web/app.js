@@ -423,6 +423,7 @@ const ABOUT = [
   ['Author', 'Igor Wojda'],
   ['License', 'GPL-3.0-or-later (free software)'],
   ['Source', 'github.com/igorwojda/ps5-disk-space-analyzer', 'https://github.com/igorwojda/ps5-disk-space-analyzer'],
+  ['Feedback', 'github.com/igorwojda/ps5-disk-space-analyzer/issues', 'https://github.com/igorwojda/ps5-disk-space-analyzer/issues'],
 ];
 
 function openAbout() {

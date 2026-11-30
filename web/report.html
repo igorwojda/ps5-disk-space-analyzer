@@ -94,6 +94,7 @@ nav input { margin-left: auto; min-width: 240px; flex: 0 1 320px; font: inherit;
 .empty { padding: 28px 16px; text-align: center; color: var(--dim); }
 footer { margin-top: 28px; color: var(--dim); font-size: 13px; }
 footer p { margin: 4px 0; }
+footer a { color: var(--accent); }
 @media (max-width: 720px) {
   main { padding: 20px 12px 48px; }
   h1 { font-size: 24px; }
@@ -325,6 +326,7 @@ footer p { margin: 4px 0; }
     <section class="box list" id="view"></section>`;
 
   h += `<footer><p>Made with ${esc(D.app)} ${esc(D.version)} on ${esc(fmtDate(D.created))}.</p>
+    <p>Found a problem or have an idea? <a href="https://github.com/igorwojda/ps5-disk-space-analyzer/issues" target="_blank" rel="noopener">Open an issue on GitHub</a>.</p>
     ${grouped ? `<p>To keep this file small, the smallest ${fmtCount(grouped)} files are added up per folder as &ldquo;smaller files&rdquo;.</p>` : ''}
     </footer>`;
   app.innerHTML = h;
