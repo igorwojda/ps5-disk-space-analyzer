@@ -16,6 +16,8 @@ set(WEB_ASSETS
   "/index.html|text/html|web/index.html"
   "/app.css|text/css|web/app.css"
   "/app.js|application/javascript|web/app.js"
+  "/i18n.js|application/javascript|web/i18n.js"
+  "/server_text.js|application/javascript|web/server_text.js"
   "/update.js|application/javascript|web/update.js"
   "/report.html|text/html|web/report.html"
   "/icon0.png|image/png|assets/icon.png"
@@ -23,6 +25,13 @@ set(WEB_ASSETS
   "/fonts/Lato-Regular.ttf|font/ttf|assets/fonts/LatoLatin-Regular.ttf"
   "/fonts/Lato-Bold.ttf|font/ttf|assets/fonts/LatoLatin-Bold.ttf"
 )
+# One file per language but English (web/i18n.js), served as /i18n/<code>.json.
+file(GLOB LANG_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS web/i18n/*.json)
+list(SORT LANG_FILES)
+foreach(f ${LANG_FILES})
+  get_filename_component(code ${f} NAME)
+  list(APPEND WEB_ASSETS "/i18n/${code}|application/json|${f}")
+endforeach()
 
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
 file(MAKE_DIRECTORY ${GEN})

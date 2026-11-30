@@ -80,6 +80,7 @@ struct State {
     size_t current = 0;               // the drive being scanned
     std::unique_ptr<Scanner> scanner;
     std::string title;                // "All drives", "Internal storage"
+    std::string lang = "en";          // the language the page is shown in
     std::string html, name;           // the page and its file name, when done
     // A drive scanned, written once its games' names are in (looked up
     // online), or after kReportNamesWait at most.
@@ -136,7 +137,34 @@ bool SettingValue(const std::string& key, const std::string& v, std::string& jso
     json = "\"" + v + "\"";
     return v == "blue" || v == "black" || v == "contrast";
   }
+  if (key == "lang") {  // auto: the language of the console, or of the device showing the page
+    static const char* const kLangs[] = {"auto", "en", "ar", "bn", "de", "es", "fa", "fr", "hi", "hu", "id", "it",
+                                         "ja", "ko", "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-CN", "zh-TW"};
+    json = "\"" + v + "\"";
+    for (const char* l : kLangs)
+      if (v == l) return true;
+    return false;
+  }
   return false;
+}
+
+#if defined(__PROSPERO__)
+extern "C" int sceSystemServiceParamGetInt(int param_id, int* value);
+#endif
+
+// The console's system language as a language tag ("pl", "pt-BR"), or "" when
+// it cannot be read (on a computer, the page asks the browser instead).
+// SCE_SYSTEM_SERVICE_PARAM_ID_LANG (1) gives SceSystemParamLang.
+std::string SystemLang() {
+#if defined(__PROSPERO__)
+  static const char* const kTags[] = {
+      "ja", "en-US", "fr", "es", "de", "it", "nl", "pt-PT", "ru", "ko", "zh-TW", "zh-CN", "fi", "sv", "da", "no",
+      "pl", "pt-BR", "en-GB", "tr", "es-419", "ar", "fr-CA", "cs", "hu", "el", "ro", "th", "vi", "id", "uk"};
+  int v = -1;
+  if (sceSystemServiceParamGetInt(1, &v) == 0 && v >= 0 && v < (int)(sizeof kTags / sizeof kTags[0]))
+    return kTags[v];
+#endif
+  return "";
 }
 
 // ---------------------------------------------------------------- json
@@ -914,6 +942,11 @@ void Error(Response& res, int status, const std::string& msg) {
 void Static(const Request& req, Response& res) {
   std::string p = req.path == "/" ? "/index.html" : req.path;
   const Asset* a = FindAsset(p.c_str());
+  // Development: a language file added since the build is read from the web folder.
+  static const Asset kNewLang = {"", "application/json", nullptr, 0};
+  if (!a && !g_web_dir.empty() && p.compare(0, 6, "/i18n/") == 0 && p.find("..") == std::string::npos &&
+      p.size() > 11 && p.compare(p.size() - 5, 5, ".json") == 0)
+    a = &kNewLang;
   if (!a) {
     Error(res, 404, "not found");
     return;
@@ -927,6 +960,10 @@ void Static(const Request& req, Response& res) {
       std::ostringstream ss;
       ss << f.rdbuf();
       res.body = ss.str();
+      return;
+    }
+    if (a == &kNewLang) {
+      Error(res, 404, "not found");
       return;
     }
   }
@@ -950,9 +987,13 @@ void AppCache(Response& res) {
       for (size_t k = 0; k < a->size; k++) h = (h ^ a->data[k]) * 1099511628211ULL;
     char tag[17];
     std::snprintf(tag, sizeof tag, "%016llx", (unsigned long long)h);
+    // Every language's file too: the offline screen shows in the language last used.
+    std::string langs;
+    for (size_t i = 0; const Asset* a = AssetAt(i); i++)
+      if (std::strncmp(a->path, "/i18n/", 6) == 0) langs += std::string(a->path) + "\n";
     return std::string("CACHE MANIFEST\n# " APP_VERSION " ") + tag +
-           "\nCACHE:\n/app.css\n/app.js\n/update.js\n/icon0.png\n/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n"
-           "NETWORK:\n*\n";
+           "\nCACHE:\n/app.css\n/i18n.js\n/server_text.js\n/app.js\n/update.js\n/icon0.png\n"
+           "/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n" + langs + "NETWORK:\n*\n";
   }();
   res.type = "text/cache-manifest";
   res.cache = "no-cache";
@@ -1021,7 +1062,12 @@ void PollReportLocked() {
     Log("report scan: %s", j->scope[j->current].path.c_str());
   }
   if (!j->scanner && j->todo.empty() && !g.game_scanner) {
-    j->html = ReportHtml(AssetText("/report.html"), j->title, j->drives, j->scope, g.games, g.games_ready);
+    // The page carries its translations: it is opened on a computer, without the app.
+    ReportLang lang;
+    lang.code = j->lang;
+    if (lang.code != "en") lang.dict = AssetText("/i18n/" + lang.code + ".json");
+    lang.scripts = {AssetText("/server_text.js"), AssetText("/i18n.js")};
+    j->html = ReportHtml(AssetText("/report.html"), j->title, j->drives, j->scope, g.games, g.games_ready, lang);
     j->name = ReportFileName(j->title, time(nullptr));
     Log("report ready: %zu drives, %zu bytes", j->scope.size(), j->html.size());
   }
@@ -1114,7 +1160,7 @@ void ApiHandle(const Request& req, Response& res) {
     std::string full = BrowserFullscreenJson();  // "" when not on a PS5
     if (!full.empty()) full = ",\"fullscreen\":" + full;
     Json(res, 200, "{\"version\":" + Str(APP_VERSION) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
-                      ",\"remote\":" + (g_remote ? "true" : "false") + full + "}");
+                      ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full + "}");
     return;
   }
 
@@ -1420,7 +1466,7 @@ void ApiHandle(const Request& req, Response& res) {
         return;
       }
       if (!SavesDeletable() && HasSavesInside(t)) {
-        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn on Delete game "
+        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn off Protect game "
                         "saves in Settings");
         return;
       }
@@ -1490,6 +1536,8 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "No drive to report on");
       return;
     }
+    auto lang = req.query.find("lang");  // the language the app shows
+    job->lang = ReportLangCode(lang == req.query.end() ? "" : lang->second);
     if (req.query.count("all")) job->title = "All drives";
     for (const Storage& st : job->scope)
       if (!req.query.count("all")) job->title += (job->title.empty() ? "" : ", ") + st.name;

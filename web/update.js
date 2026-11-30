@@ -45,16 +45,17 @@ async function loadUpdate() {
 }
 
 // Why Payload Manager could not be asked (the server's `pldmgr`).
+// In English: translated where shown.
 const PLDMGR_TEXT = {
-  down: 'Payload Manager did not answer. Is it running?',
-  off: "Payload Manager's API is turned off. Turn it on in Payload Manager's settings.",
-  no_api: 'This Payload Manager version cannot update apps. Update Payload Manager.',
+  down: N_('Payload Manager did not answer. Is it running?'),
+  off: N_('Payload Manager\'s API is turned off. Turn it on in Payload Manager\'s settings.'),
+  no_api: N_('This Payload Manager version cannot update apps. Update Payload Manager.'),
 };
 
 // About's Check for updates: always asks Payload Manager for a fresh catalog,
 // then tells what it found.
 async function checkUpdateManually() {
-  const wait = { title: 'Checking for updates…', lines: ['Asking Payload Manager for the latest version.'], buttons: ['Close'] };
+  const wait = { title: t('Checking for updates…'), lines: [t('Asking Payload Manager for the latest version.')], buttons: [t('Close')] };
   showDialog(wait);
   const d = S.dialog;
   let u, path = '/api/update?check=manual';
@@ -73,9 +74,9 @@ async function checkUpdateManually() {
   if (S.dialog !== d) return;  // closed while checking
   if (updatesOff(u)) explainUpdatesOff(u);
   else if (updateReady()) askUpdate();
-  else if (u.state === 'none' && u.pldmgr !== 'ok') showDialog({ title: 'Could not check for updates', lines: [PLDMGR_TEXT[u.pldmgr] || PLDMGR_TEXT.down] });
-  else if (u.state === 'none') showDialog({ title: 'No update', lines: [`v${u.current} is the latest version.`] });
-  else showDialog({ title: 'Could not check for updates', lines: [u.error || 'Try again in a moment.'] });
+  else if (u.state === 'none' && u.pldmgr !== 'ok') showDialog({ title: t('Could not check for updates'), lines: [t(PLDMGR_TEXT[u.pldmgr] || PLDMGR_TEXT.down)] });
+  else if (u.state === 'none') showDialog({ title: t('No update'), lines: [t('v{version} is the latest version.', { version: u.current })] });
+  else showDialog({ title: t('Could not check for updates'), lines: [u.error ? ts(u.error) : t('Try again in a moment.')] });
 }
 
 // Check again each time the app is brought back (PS button, then the app).
@@ -95,10 +96,10 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) updateOnRestore();
 function askUpdate() {
   const u = S.update;
   showDialog({
-    title: `Update to v${u.latest}?`,
-    lines: ['Payload Manager will install the new version and start it.'],
-    notes: u.notes || [], noteScroll: 0,
-    buttons: ['Not now', 'Update'], cancel: 0, focus: 1,
+    title: t('Update to v{version}?', { version: u.latest }),
+    lines: [t('Payload Manager will install the new version and start it.')],
+    notes: u.notes || [], noteScroll: 0,  // from GitHub, as written
+    buttons: [t('Not now'), t('verb|Update')], cancel: 0, focus: 1,
     onChoose: (i) => { if (i === 1) runUpdate(); },
   });
 }
@@ -106,18 +107,18 @@ function askUpdate() {
 // Home's yellow Update button (updatesOff): tells why there are no updates and
 // how to get them.
 function explainUpdatesOff(u = S.update) {
-  const how = u && (u.pldmgr === 'off' || u.pldmgr === 'no_api') ? PLDMGR_TEXT[u.pldmgr]
-    : 'To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog.';
+  const how = u && (u.pldmgr === 'off' || u.pldmgr === 'no_api') ? t(PLDMGR_TEXT[u.pldmgr])
+    : t('To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog.');
   showDialog({
-    title: 'Update',
-    lines: ['In-app updates are disabled.', how],
+    title: t('verb|Update'),
+    lines: [t('In-app updates are disabled.'), how],
     link: ['github.com/itsPLK/ps5-payload-manager', 'https://github.com/itsPLK/ps5-payload-manager'],
   });
 }
 
 async function runUpdate() {
   try { await api('/api/update/install', 'POST'); } catch (e) {
-    showDialog({ title: 'Could not update', lines: [e.message] });
+    showDialog({ title: t('Could not update'), lines: [ts(e.message)] });
     return;
   }
   S.update = Object.assign({}, S.update, { state: 'downloading', got: 0, error: '' });
@@ -135,7 +136,7 @@ async function pollUpdate() {
     S.update = u;
     if (u.state === 'failed') {
       S.screen = 'home';
-      showDialog({ title: 'Update failed', lines: [u.error || 'Unknown error', 'You can try again, or update the app in Payload Manager.'] });
+      showDialog({ title: t('Update failed'), lines: [u.error ? ts(u.error) : t('Unknown error'), t('You can try again, or update the app in Payload Manager.')] });
       return;
     }
     // Only the text changes: a full render would restart the spinner.
@@ -161,15 +162,14 @@ async function waitForRestart(old) {
     } catch (e) { /* restarting */ }
   }
   S.screen = 'home';
-  showDialog({ title: 'The new version did not start', lines: ['Start Disk Space Analyzer from Payload Manager.'] });
+  showDialog({ title: t('The new version did not start'), lines: [t('Start Disk Space Analyzer from Payload Manager.')] });
 }
 
-const updateTitle = (u) => `Updating to v${u.latest || ''}…`;
+const updateTitle = (u) => (u.latest ? t('Updating to v{version}…', { version: u.latest }) : t('Updating…'));
 
 function updateStep(u) {
-  const step = u.state === 'downloading' ? 'Payload Manager is downloading the new version'
-    : u.state === 'installing' ? 'Starting the new version' : 'Restarting';
-  return `${step}…`;
+  return u.state === 'downloading' ? t('Payload Manager is downloading the new version…')
+    : u.state === 'installing' ? t('Starting the new version…') : t('Restarting…');
 }
 
 // One spinning circle for the whole update: download, install and restart.
@@ -178,5 +178,5 @@ function renderUpdating() {
   const h = `<div class="abs spinner"></div>
     <div class="abs big-label update-title">${esc(updateTitle(u))}</div>
     <div class="abs mid-label update-step">${esc(updateStep(u))}</div>`;
-  return [h, '<div class="muted">The app reopens by itself in a few seconds.</div>'];
+  return [h, `<div class="muted">${esc(t('The app reopens by itself in a few seconds.'))}</div>`];
 }

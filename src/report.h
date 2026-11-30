@@ -29,11 +29,25 @@ std::string ReportDriveJson(const ReportDrive& d);
 // written (AppGameNames().Pending() says when they are in).
 void AskReportNames(Node* root);
 
+// The language a report is shown in. The page carries its own translations,
+// as it is opened on a computer without the app.
+struct ReportLang {
+  std::string code = "en";            // one of the web UI's languages (web/i18n.js)
+  std::string dict;                   // its file, web/i18n/<code>.json ("" for English)
+  std::vector<std::string> scripts;   // web/server_text.js and web/i18n.js, in that order
+};
+
+// The language code asked for ("pl", "pt-BR") when it is one of the web UI's,
+// else "en".
+std::string ReportLangCode(const std::string& asked);
+
 // The report page: `tmpl` (web/report.html) with the drives and the games
-// that have folders on them (`scope`: the drives, in the same order).
-// `title` names what it covers: "Internal storage", "All drives".
+// that have folders on them (`scope`: the drives, in the same order), in the
+// language `lang`. `title` names what it covers, in English: "Internal
+// storage", "All drives" (the page translates it).
 std::string ReportHtml(const std::string& tmpl, const std::string& title, const std::vector<std::string>& drives,
-                       const std::vector<Storage>& scope, const std::vector<GameTotal>& games, bool games_ready);
+                       const std::vector<Storage>& scope, const std::vector<GameTotal>& games, bool games_ready,
+                       const ReportLang& lang);
 
 // "disk-space-report-internal-storage-2026-11-27-1305.html" for the title "Internal storage"
 std::string ReportFileName(const std::string& title, time_t t);
