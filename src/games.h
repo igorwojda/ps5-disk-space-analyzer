@@ -19,7 +19,7 @@ struct GameInfo {
   // The title is from the name cache (a game seen before, or online), not the
   // game's own param.json: the game may not be installed.
   bool online = false;
-  std::string icon;   // path of icon0.png, "" when none
+  std::string icon;   // path of icon0.png (or of a cover read from a .pkg), "" when none
   std::string kind;   // AppKindFromParamJson(), "game" without a param.json
   std::string platform;  // "PS5" (param.json, PPSA), "PS4" (param.sfo, CUSA) or ""
 };
@@ -43,6 +43,15 @@ std::string GameIdOf(const std::string& name, bool dir);
 
 // Forget cached lookups, so a rescan sees newly installed games.
 void ClearGameCache();
+
+// True for a name ending in ".pkg", any case.
+bool IsPkgName(const std::string& name);
+
+// Reads a package dump of game `id` (PkgFile): its name goes to
+// AppGameNames() and its cover to the app's data folder, where
+// LookupGame() finds both, also after the package is deleted. A package
+// that holds another game than `id` is ignored.
+void LearnFromPkg(const std::string& id, const std::string& path);
 
 // Exposed for tests: the title in a param.json / param.sfo, or "".
 std::string TitleFromParamJson(const std::string& json);

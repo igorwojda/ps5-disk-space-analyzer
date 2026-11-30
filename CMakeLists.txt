@@ -99,6 +99,7 @@ add_executable(disk-space-analyzer
   src/https.cpp
   src/launcher.cpp
   src/password.cpp
+  src/pkg_file.cpp
   src/platform.cpp
   src/report.cpp
   src/settings.cpp

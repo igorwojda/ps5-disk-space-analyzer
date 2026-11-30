@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -14,12 +15,25 @@
 #include <vector>
 
 #include "game_names.h"
+#include "pkg_file.h"
 #include "platform.h"
 
 namespace {
 
 std::mutex g_mu;
 std::map<std::string, GameInfo> g_cache;
+
+// Covers read from .pkg files, kept so a game named by a package keeps its
+// cover after the package is deleted.
+#if defined(__PROSPERO__)
+const char* const kDataDir = "/data/disk-space-analyzer";
+const char* const kIconDir = "/data/disk-space-analyzer/icons";
+#else
+const char* const kDataDir = "/tmp/disk-space-analyzer";  // computer: development only
+const char* const kIconDir = "/tmp/disk-space-analyzer/icons";
+#endif
+
+std::string IconCachePath(const std::string& id) { return std::string(kIconDir) + "/" + id + ".png"; }
 
 std::string ReadSmallFile(const std::string& path, size_t limit = 256 * 1024) {
   std::string s;
@@ -229,6 +243,8 @@ GameInfo LookupGame(const std::string& id, const std::string& folder) {
     if (info.icon.empty() && IsFile(d + "/icon0.png")) info.icon = d + "/icon0.png";
     if (!info.title.empty() && !info.icon.empty()) break;
   }
+  // A cover read from a package (LearnFromPkg).
+  if (info.icon.empty() && IsFile(IconCachePath(id))) info.icon = IconCachePath(id);
   if (info.kind.empty()) info.kind = "game";
   // Kept, so its saves and updates are named after it is uninstalled;
   // without metadata, the name it had or the one found online.
@@ -248,6 +264,42 @@ GameInfo LookupGame(const std::string& id, const std::string& folder) {
 void ClearGameCache() {
   std::lock_guard<std::mutex> lock(g_mu);
   g_cache.clear();
+}
+
+bool IsPkgName(const std::string& name) {
+  if (name.size() < 4) return false;
+  std::string ext = name.substr(name.size() - 4);
+  for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+  return ext == ".pkg";
+}
+
+void LearnFromPkg(const std::string& id, const std::string& path) {
+  PkgFile pkg;
+  if (!pkg.Open(path)) return;
+  // Named after another game than it holds: trust neither.
+  if (!pkg.title_id().empty() && pkg.title_id() != id) return;
+  bool learned = false;
+  if (!pkg.title().empty()) {
+    AppGameNames().Remember(id, pkg.title());
+    learned = true;
+  }
+  std::string icon = IconCachePath(id), png;
+  if (pkg.has_icon() && !IsFile(icon) && pkg.ReadIcon(&png)) {
+    mkdir(kDataDir, 0755);
+    mkdir(kIconDir, 0755);
+    // A new file, then swapped in: a crash never leaves half a cover.
+    std::string tmp = icon + ".tmp";
+    FILE* f = std::fopen(tmp.c_str(), "wb");
+    bool ok = f && std::fwrite(png.data(), 1, png.size(), f) == png.size();
+    ok = f && std::fclose(f) == 0 && ok;
+    if (ok && std::rename(tmp.c_str(), icon.c_str()) == 0) learned = true;
+    else std::remove(tmp.c_str());
+  }
+  // Looked up before the package was read: look it up again.
+  if (learned) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    g_cache.erase(id);
+  }
 }
 
 // ---------------------------------------------------------------- game data
@@ -424,6 +476,8 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       part.dir = dir;
       if (dir) Measure(path, dev, &part);
       else part.files = 1;
+      // A package dump names the game and has its cover.
+      if (!dir && IsPkgName(nm)) LearnFromPkg(id, path);
       found_.emplace_back(id, std::move(part));
     } else if (dir && depth + 1 < kMaxDepth) {
       Find(path, root, depth + 1, dev);

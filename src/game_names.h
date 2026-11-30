@@ -3,9 +3,10 @@
 // saves, updates, add-ons and licenses are still named by title ID only.
 //
 // Where a name comes from, first found wins:
-//   1. an installed game's own metadata: LookupGame() passes every name it
-//      reads to Remember(), so a game seen once keeps its name after it is
-//      uninstalled
+//   1. a game's own metadata: LookupGame() passes every name it reads from
+//      an installed game, and LearnFromPkg() every name in a .pkg dump, to
+//      Remember(), so a game seen once keeps its name after it is
+//      uninstalled or its package deleted
 //   2. the cache file, /data/disk-space-analyzer/game-names.tsv
 //   3. online, on a worker thread: the title's page on prosperopatches.com
 //      (PS5) or orbispatches.com (PS4), and when that fails, the title list
@@ -44,7 +45,7 @@ class GameNames {
   // in which case it is looked up online.
   std::string Name(const std::string& id);
 
-  // A name read from a game's own param.json / param.sfo.
+  // A name read from a game's own param.json / param.sfo (installed or in a .pkg).
   void Remember(const std::string& id, const std::string& name);
 
   // Online lookups queued or running: names may still come in.
@@ -59,7 +60,7 @@ class GameNames {
  private:
   struct Entry {
     std::string name;    // "" when no source knows the title
-    std::string source;  // "game" (installed), "prosperopatches", "orbispatches", "playstation-titles", "none"
+    std::string source;  // "game" (its own metadata), "prosperopatches", "orbispatches", "playstation-titles", "none"
     int64_t time = 0;    // when it was found (Unix seconds)
   };
   struct Found {
