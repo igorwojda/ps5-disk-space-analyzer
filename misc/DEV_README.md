@@ -4,6 +4,21 @@ Notes for building PS5 payloads that serve something over the network (a web
 UI, an API, a file server). Each section is one problem, why it happens, and
 how to deal with it.
 
+## Contents
+
+- [Rest mode: the payload survives, its listening socket does not](#rest-mode-the-payload-survives-its-listening-socket-does-not)
+- [Offline screen when the payload is not running](#offline-screen-when-the-payload-is-not-running)
+- [A page cannot start the payload](#a-page-cannot-start-the-payload)
+- [Sending an ELF and reading its output](#sending-an-elf-and-reading-its-output)
+- [Process name: at most 19 characters, ending in `.elf`](#process-name-at-most-19-characters-ending-in-elf)
+- [Publishing: add the payload to the mirror](#publishing-add-the-payload-to-the-mirror)
+- [Updates through Payload Manager](#updates-through-payload-manager)
+- [Full screen browser](#full-screen-browser)
+- [Settings: a file in the app's data folder](#settings-a-file-in-the-apps-data-folder)
+- [Keep data from outside the app up to date](#keep-data-from-outside-the-app-up-to-date)
+- [Logs: one file per day](#logs-one-file-per-day)
+- [Home screen tile with the app icon (Media)](#home-screen-tile-with-the-app-icon-media)
+
 ## Rest mode: the payload survives, its listening socket does not
 
 What this project does about it:
@@ -253,6 +268,127 @@ This app is already listed (`ps5-disk-space-analyzer`, category
 `Files & Saves`). If a request is declined, the payload can still be offered
 through a
 [custom repository](https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md).
+
+## Updates through Payload Manager
+
+What this project does about it:
+
+- **Update card on Home:** when Payload Manager's catalog has a newer version,
+  Home shows an "Update to vX" card above the storage cards. The same item is
+  first in the Options menu.
+- **One button to update:** Payload Manager downloads the new version and
+  starts it. The page shows a spinner and reloads into the new version.
+- **Yellow Update button:** when Payload Manager is running but cannot update
+  this copy (API turned off, too old, or this copy not from its catalog), Home
+  shows a yellow **Update** button. Its dialog says why, and what to do.
+- **Check for updates in About:** checks right away, with a fresh catalog,
+  and says what it found. If Payload Manager could not be asked, it says why.
+- **Release notes:** the update dialog lists what changed in each version
+  between this one and the new one.
+
+### Why through Payload Manager
+
+Payload Manager keeps the file that autoload and its own list start. If the
+app downloaded the new ELF itself, Payload Manager would still start the old
+file after the next reboot. Updating through Payload Manager's
+[payload API](https://github.com/itsPLK/ps5-payload-manager/blob/feat/payload-api/PAYLOAD_API.md)
+replaces that file, so the new version is the one that starts from then on.
+
+Only the payload's own server calls the API
+([src/update/payload_manager.cpp](../src/update/payload_manager.cpp), at
+`127.0.0.1:8084/api/v1/`). Payload Manager rejects requests with an `Origin`
+or `Referer` from another site, and a page served on another port counts as
+another site. So the page calls `/api/update` on this payload, and the payload
+calls Payload Manager.
+
+### What the user sees
+
+A check calls `GET /api/v1/info`, then
+`GET /api/v1/status?id=ps5-disk-space-analyzer`. It then picks the newest
+copy with `kind: "repo"` and `updatable: true`. `/info` answers even when the
+API is turned off, so the app can tell "turned off" from "not running".
+
+| Payload Manager | `pldmgr` in `/api/update` | Home | About › Check for updates |
+| :--- | :--- | :--- | :--- |
+| Not running | `down` | Nothing | "Payload Manager did not answer. Is it running?" |
+| Too old (no `/api/v1/info`) | `no_api` | Yellow **Update** button | Same dialog as the yellow button |
+| API turned off | `off` | Yellow **Update** button | Same dialog as the yellow button |
+| API on, this copy not from its catalog | `ok`, `unmanaged: true` | Yellow **Update** button | Same dialog as the yellow button |
+| API on, catalog copy, up to date | `ok` | Nothing | "vX is the latest version." |
+| API on, catalog copy, newer version | `ok` | Update card | Update dialog with release notes |
+
+The yellow button's dialog (`explainUpdatesOff()` in
+[web/update.js](../web/update.js)) starts with "In-app updates are disabled.",
+then gives the reason, and links to Payload Manager:
+
+| Reason | Second line |
+| :--- | :--- |
+| API turned off | "Payload Manager's API is turned off. Turn it on in Payload Manager's settings." |
+| Too old | "This Payload Manager version cannot update apps. Update Payload Manager." |
+| Not from its catalog | "To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog." |
+
+"Not from its catalog" means the copy was sent to the ELF loader, uploaded by
+hand, or installed from a source that was removed later. With the API turned
+off, Payload Manager cannot list its copies, so the app cannot tell whether
+this copy came from the catalog. Turning the API on answers that at the next
+check.
+
+When Payload Manager is not running, Home shows nothing: the app may be loaded
+through the ELF loader by someone who doesn't use Payload Manager at all.
+
+Each case also writes one line to the log (see "Logs" below), starting with
+`update:`. For example, `update: Payload Manager's API is turned off, no
+updates`.
+
+### When the app checks
+
+- **On open, and each time the app is brought back** (PS button, then the
+  app: `visibilitychange`, `focus`, `pageshow`). The page calls
+  `/api/update?check=1`. The server skips the check if the last one is less
+  than 60 s old.
+- **Fresh catalog at most every 10 minutes** for these checks (`refresh=1`).
+  Payload Manager asks payloads not to refresh on every start, and limits
+  refreshes to one every 2 minutes. Otherwise it uses its cached catalog,
+  which it downloads again once it is 3 hours old.
+- **Check for updates in About** always asks for a fresh catalog
+  (`?check=manual`).
+- **On its own:** an hour after a check that worked, 5 minutes after one that
+  failed.
+
+The timings are in [src/update/update.cpp](../src/update/update.cpp).
+
+### Installing
+
+1. Update card (or Options menu): the dialog "Update to vX?" shows the release
+   notes, read from GitHub's releases API (up to 10 versions).
+2. The page calls `POST /api/update/install`. The server then:
+   1. Looks up the slot again, because the slot key can change while the app
+      runs (reinstalled from elsewhere).
+   2. Calls `POST /api/v1/update?slot=…` and waits for the download.
+   3. Refuses a version that is not newer: starting it would replace this copy
+      with an older one.
+   4. Calls `POST /api/v1/launch?slot=…`, then stops itself right away. The
+      new copy finds an older one by thread name, which can miss. If it
+      missed, it would take the next port instead of ours.
+3. The page shows the updating screen (spinner, then "downloading",
+   "starting", "restarting"). It polls `/api/update` every 400 ms, then waits
+   up to 60 s for `/api/info` to report a new version, and reloads.
+
+If something fails:
+
+- **The update fails:** the dialog "Update failed" shows Payload Manager's
+  error (`ErrorText()`: `busy`, `api_disabled`, `download_failed`, …). The
+  Update card then says "The last try failed. Try again".
+- **The new version does not answer within 60 s:** the page says to start
+  the app from Payload Manager.
+
+### Testing
+
+- `DSA_PLDMGR=host:port` points the app at another Payload Manager, or at a
+  fake one. For example, a small server whose `/api/v1/info` returns
+  `"enabled": false`, or 404.
+- `cmake -DAPP_VERSION=1.0.0 …` builds an "older" version, so a real update
+  can be tried on the console.
 
 ## Full screen browser
 
