@@ -72,6 +72,7 @@ bool SetWebPassword(const std::string& pw) {
     RemoveSetting("passwordToken");
     return true;
   }
+  if (pw == WebPassword()) return true;  // the same one: every device stays signed in
   SetSettingJson("passwordToken", JsonText(NewToken()));
   SetSettingJson("password", JsonText(pw));
   return true;

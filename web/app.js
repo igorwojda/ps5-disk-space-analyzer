@@ -211,7 +211,7 @@ const SETTINGS = [
     when: () => settings.remote,
     desc: (v) => (v ? t('Phones and computers type this password once, and their browser remembers it:')
                     : t('Turn on to ask phones and computers for a password before they open the app.')),
-    addr: (v) => (v && serverInfo ? serverInfo.password : '') },
+    addr: (v) => (v && serverInfo && serverInfo.password ? t('Password: {password}', { password: serverInfo.password }) : '') },
   // Shown as Protect game saves, so its switch is the opposite of the stored
   // deleteSaves (invert). Protected: save folders can't be selected, and a
   // delete keeps every save folder, even inside a selected folder (the payload
@@ -489,7 +489,7 @@ function askPassword(warning) {
   showDialog({
     title: t('Enter the password'),
     lines: [t('It is shown on the PS5: Disk Space Analyzer, Settings, Remote Management, Password.')],
-    warning,
+    warning, error: !!warning,  // a failed try: red, not a warning's yellow
     input: { value: '', placeholder: t('Password'), type: 'password' },
     buttons: [t('Open')], cancel: -1, focus: -1,
     onChoose: async (c, d) => {
@@ -2147,7 +2147,8 @@ function stopPayload() {
 // A list to choose from (vertical, more than one choice) whose last button
 // only closes it shows no such button: the hints bar has Circle for it.
 // input ({value, placeholder, type, max}): a text field above the buttons, focus -1;
-// onChoose gets the dialog too, to read input.value.
+// onChoose gets the dialog too, to read input.value. error: the warning is
+// an error, shown red.
 let dialogSeq = 0;
 function showDialog(d) {
   d = Object.assign({ lines: [], warning: '', buttons: [t('OK')], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
@@ -2155,6 +2156,10 @@ function showDialog(d) {
   d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
   d.focus = Math.min(d.focus, d.shown - 1);
   if (d.focus < 0 && !d.input) d.focus = 0;
+  // Opened by a Cross press (another dialog's button): the PS5 turns its
+  // release into a click, which would focus the field without the console's
+  // keyboard, and then Cross on the field does nothing. That click is dropped.
+  if (d.input && !S.cursor) holdFinished = true;
   S.dialog = d;
   render();
 }
@@ -3971,7 +3976,7 @@ function renderDialog() {
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
-    ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
+    ${d.warning ? `<div class="warn${d.error ? ' error' : ''}">${esc(d.warning)}</div>` : ''}
     ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="${d.input.type || 'url'}" value="${esc(d.input.value)}"
       placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
       spellcheck="false" enterkeyhint="search" maxlength="${d.input.max || 200}"></label>` : ''}
