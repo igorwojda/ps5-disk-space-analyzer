@@ -185,6 +185,13 @@ svg { display: block; }
 .mico { display: flex; color: var(--dim); }
 .mico svg { width: calc(28px * var(--fs)); height: calc(28px * var(--fs)); }
 .mbtn.focus .mico { color: var(--text); }
+/* Map | Rings, in the chart's top-right corner, level with the top of the list panel;
+   the name beside it keeps clear of it. Above .mapcol, which would catch its clicks. */
+.chartsw { z-index: 2; right: 60px; top: calc(130px + var(--path-h)); padding: 0 calc(6px * var(--fs)); gap: calc(4px * var(--fs)); }
+.cseg { display: flex; align-items: center; justify-content: center; height: calc(var(--menu-h) - 12px * var(--fs));
+        padding: 0 calc(14px * var(--fs)); border-radius: 999px; color: var(--dim); }
+.cseg svg { width: calc(28px * var(--fs)); height: calc(28px * var(--fs)); }
+.cseg.on { background: rgba(255, 255, 255, .16); color: var(--text); }
 .scroll > i { position: absolute; left: 0; width: 6px; border-radius: 3px; background: rgba(255, 255, 255, .43); }
 
 /* ---------------------------------------------------------------- chart */
@@ -208,8 +215,8 @@ svg { display: block; }
 .mapcol { left: 1080px; width: 780px; top: calc(132px + var(--path-h)); height: calc(806px - var(--path-h));
           display: flex; flex-direction: column; }
 /* A fixed height (two lines of name, one of game), so the boxes keep still as the focus moves. */
-.mapcol .ctitle { position: static; width: auto; flex: none; margin-bottom: 14px; height: calc(112px * var(--fs));
-                  display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.mapcol .ctitle { position: static; width: auto; flex: none; height: calc(126px * var(--fs));
+                  display: flex; flex-direction: column; overflow: hidden; }
 .mapcol .ctitle .ct-n { -webkit-line-clamp: 2; flex: none; }
 .mapbox { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--chart-bg); }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
@@ -233,8 +240,12 @@ svg { display: block; }
 
 /* Full name of the focused item above the chart. */
 .ctitle { left: 1080px; width: 780px; top: 116px; text-align: center; }
+/* Browse: from the left, its first line centred on the Map | Rings switch and clear of it. */
+html[data-screen="browse"] .ctitle { text-align: left; padding: calc(10px * var(--fs) - 2px) calc(150px * var(--fs)) 0 0; }
+/* File names often have no spaces (a_b_c.pak): break them anywhere rather than cut them off. */
 .ctitle .ct-n { font-size: calc(30px * var(--fs)); font-weight: 700; line-height: 1.2; display: -webkit-box;
-                -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+                -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+                overflow-wrap: break-word; word-break: break-word; }
 /* The game a file or folder belongs to, under its name. */
 .ctitle .ct-g { font-size: calc(24px * var(--fs)); color: var(--dim); margin-top: 4px; }
 .ctitle .tid { font-size: calc(22px * var(--fs)); font-weight: 400; color: var(--dim); margin-left: 12px; white-space: nowrap; }

@@ -23,8 +23,8 @@
 // Every screen lists its buttons in the hints bar at the bottom, in one order:
 // Cross, Circle, Square, Triangle, D-pad, left stick.
 // Browse lists have a menu bar above them (Select All, Sort, Show on Biggest
-// Files, Chart: the map or the rings, Rescan): Up from the first row moves focus into it, Down goes back
-// to the list.
+// Files, Rescan, then the Map | Rings switch in the chart's top-right corner):
+// Up from the first row moves focus into it, Down goes back to the list.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
 // The Gamepad API is used when the browser offers it; otherwise the PS5
 // browser's own key events and cursor clicks do the job. The PS5 browser
@@ -1102,9 +1102,9 @@ function menuItems() {
     { pre: 'Sort: ', label: () => SORT_SHORT[S.sort], icon: () => ICON.sort, run: chooseSort },
   ];
   if (S.tab === 1) items.push({ pre: 'Show: ', label: showLabel, icon: () => ICON.filter, run: chooseFileType });
-  items.push({ pre: 'Chart: ', label: () => (S.chart === 'rings' ? 'Rings' : 'Map'), opt: true,
-                icon: () => (S.chart === 'rings' ? ICON.rings : ICON.map), run: toggleChart });
   items.push({ label: () => 'Rescan', opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
+  // Last, so Right from Rescan reaches it, but drawn in the chart's top-right corner.
+  items.push({ corner: true, run: toggleChart });
   return items;
 }
 
@@ -1121,9 +1121,20 @@ function menuInput(a) {
 function menuBar() {
   const items = menuItems();
   S.mfocus = Math.min(S.mfocus, items.length - 1);  // Show is gone on another tab
-  return `<div class="abs menubar">${items.map((m, i) =>
-    `<div class="mbtn${m.opt ? ' opt' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
-      <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre)}</span>` : ''}${esc(m.label())}</span></div>`).join('')}</div>`;
+  let corner = '';
+  const bar = items.map((m, i) => {
+    if (m.corner) { corner = chartSwitch(i); return ''; }
+    return `<div class="mbtn${m.opt ? ' opt' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
+      <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre)}</span>` : ''}${esc(m.label())}</span></div>`;
+  }).join('');
+  return `<div class="abs menubar">${bar}</div>${corner}`;
+}
+
+// The chart's top-right corner: Map | Rings, the one shown lit. Cross swaps
+// them; a click on one shows that one.
+function chartSwitch(i) {
+  const seg = (v, name) => `<span class="cseg${S.chart === v || (v === 'map' && S.chart !== 'rings') ? ' on' : ''}" data-act="mbtn" data-i="${i}" data-v="${v}" title="${name}">${ICON[v]}</span>`;
+  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${seg('map', 'Map')}${seg('rings', 'Rings')}</div>`;
 }
 
 // Keep the menu bar inside its panel, as far from its right edge as from its left.
@@ -2304,7 +2315,14 @@ function act(el) {
     case 'gncrumb': openGameNode(i); break;
     case 'hint': input(el.dataset.a, 'click'); break;
     case 'rbtn': S.rbtn = i; reviewAction(i); break;
-    case 'mbtn': { const m = menuItems()[i]; S.mfocus = i; render(); if (m) m.run(); break; }
+    case 'mbtn': {
+      const m = menuItems()[i];
+      S.mfocus = i;
+      render();
+      // Chart switch: clicking the one already shown keeps it.
+      if (m && !(el.dataset.v && el.dataset.v === (S.chart === 'rings' ? 'rings' : 'map'))) m.run();
+      break;
+    }
     case 'dlg': if (S.dialog && i !== S.dialog.hold) closeDialog(i); break;
     // A switch card flips wherever it is clicked; the other cards act on their buttons.
     case 'scard':
