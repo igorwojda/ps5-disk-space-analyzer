@@ -2927,7 +2927,7 @@ function lightChart(chain) {
 // the middle of one (setSetting renders again when the console answers)
 // carries it on from where it got to: the transition starts with a negative
 // delay (--slide-t0). A row showing another item, after opening a folder or
-// sorting, is new and is drawn at once.
+// sorting, is new and is drawn at once, and so is one the list scrolled.
 const SLIDE_MS = 200;  // the longest of those transitions in app.css
 const slides = new Map();  // key -> { from, to, at }
 const SLIDE_SEL = '[data-slide], [data-act]:not([data-act="seg"])';  // not the chart's thousands of segments
@@ -2954,9 +2954,13 @@ function slideMs(el) {
   return Math.min(SLIDE_MS, Math.max(0, ...d));
 }
 
+// Where an element sits: its place among its siblings, and its parent's
+// classes (a list at its end lines up from the bottom).
+const slideSlot = (el) => `${Array.prototype.indexOf.call(el.parentNode.children, el)}/${el.parentNode.className}`;
+
 function slideState(root) {
   const m = new Map();
-  for (const el of root.querySelectorAll(SLIDE_SEL)) m.set(slideKey(el), { cls: el.className, text: el.textContent });
+  for (const el of root.querySelectorAll(SLIDE_SEL)) m.set(slideKey(el), { cls: el.className, text: el.textContent, slot: slideSlot(el) });
   return m;
 }
 
@@ -2967,34 +2971,46 @@ function playSlides(root, before) {
   const now = performance.now(), play = [], back = [];
   for (const el of root.querySelectorAll(SLIDE_SEL)) {
     const k = slideKey(el), to = el.className, was = before.get(k);
-    if (was && was.text !== el.textContent) { slides.delete(k); continue; }
+    // Moved, as rows do when the list scrolls: drawn at once, so the lit
+    // place stays where it is instead of a lit row moving off and fading there.
+    if (was && (was.text !== el.textContent || was.slot !== slideSlot(el))) { slides.delete(k); continue; }
     let s = slides.get(k);
     if (was && was.cls !== to) {
-      // Turned back before it got there (the focus passing over a row): the
-      // way back starts from where it got to, not from the far end, or the
-      // row would light up fully again and fade from there.
-      if (s && s.from === to && s.to === was.cls && now - s.at < SLIDE_MS) back.push([el, now - s.at]);
-      slides.set(k, s = { from: was.cls, to, at: now });
+      // Turned back before it got there (the focus passing over a row): it
+      // goes back from where it got to, not from the far end, or the row
+      // would light up fully again and fade from there.
+      if (s && s.from === to && s.to === was.cls && now - s.at < SLIDE_MS) back.push([el, (now - s.at) / s.k]);
+      slides.set(k, s = { from: was.cls, to, at: now, k: 1 });
     }
     if (!s || s.to !== to || now - s.at >= SLIDE_MS) continue;
     el.style.setProperty('--slide-t0', `${Math.round(s.at - now)}ms`);
+    if (s.k < 1) el.style.setProperty('--slide-k', s.k.toFixed(4));
     el.className = s.from;
-    play.push([el, to]);
+    play.push([el, to, s]);
   }
   // Only now, with every element on its old classes: reading a style before
-  // would draw the others' new classes, and they would not fade. The way back
-  // starts at the time it is as far from its end as the way there got.
+  // would draw the others' new classes, and they would not fade.
   for (const [el, done] of back) {
-    const d = slideMs(el), s = slides.get(slideKey(el));
-    const t = d > done ? d * easeTime(1 - ease(done / d)) : 0;
-    s.at = now - t;
-    el.style.setProperty('--slide-t0', `${-Math.round(t)}ms`);
+    // `done` is how far along the way there got, in its own time. The way
+    // back starts at the point of its curve that is that far from its end,
+    // and, as the browser does, takes only as long as the way there got
+    // (the share of the change it made): k shortens the rest of its curve to that.
+    const d = slideMs(el), s = slides.get(slideKey(el)), got = d > done ? ease(done / d) : 1;
+    const t = d * easeTime(1 - got), k = Math.min(1, Math.max(.05, got * d / Math.max(1, d - t)));
+    s.at = now - t * k;
+    s.k = k;
+    el.style.setProperty('--slide-t0', `${-Math.round(t * k)}ms`);
+    el.style.setProperty('--slide-k', k.toFixed(4));
   }
   for (const [k, s] of slides) if (now - s.at >= SLIDE_MS) slides.delete(k);
   return () => {
     if (!play.length) return;
     void root.offsetWidth;  // draw the old classes before the new ones
     for (const [el, to] of play) el.className = to;
+    // The transitions start on the next frame, not now: time them from it,
+    // or one turned back would be taken for further along than it is.
+    const off = play.map(([, , s]) => [s, now - s.at]);
+    requestAnimationFrame((ts) => { for (const [s, o] of off) s.at = ts - o; });
   };
 }
 
