@@ -131,7 +131,7 @@ removes the title's folders, as the console would.
   [ps5-web-browser-fullscreen](https://github.com/owendswang/ps5-web-browser-fullscreen)
   by owendswang (GPLv3). It is built into the payload with the embed patch
   and glue code from ps5-web-file-manager.
-- Font: [Lato](https://www.latofonts.com/) (SIL Open Font License).
+- Fonts: [Lato](https://www.latofonts.com/), and [Noto Sans Devanagari](https://github.com/notofonts/devanagari) and [Noto Sans Bengali](https://github.com/notofonts/bengali) for Hindi and Bengali (SIL Open Font License).
 
 ## License
 

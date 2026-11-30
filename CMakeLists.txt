@@ -24,6 +24,11 @@ set(WEB_ASSETS
   "/manifest.webmanifest|application/manifest+json|web/manifest.webmanifest"
   "/fonts/Lato-Regular.ttf|font/ttf|assets/fonts/LatoLatin-Regular.ttf"
   "/fonts/Lato-Bold.ttf|font/ttf|assets/fonts/LatoLatin-Bold.ttf"
+  # Scripts the PS5 has no font for: Hindi and Bengali.
+  "/fonts/NotoSansDevanagari-Regular.ttf|font/ttf|assets/fonts/NotoSansDevanagari-Regular.ttf"
+  "/fonts/NotoSansDevanagari-Bold.ttf|font/ttf|assets/fonts/NotoSansDevanagari-Bold.ttf"
+  "/fonts/NotoSansBengali-Regular.ttf|font/ttf|assets/fonts/NotoSansBengali-Regular.ttf"
+  "/fonts/NotoSansBengali-Bold.ttf|font/ttf|assets/fonts/NotoSansBengali-Bold.ttf"
 )
 # One file per language but English (web/i18n.js), served as /i18n/<code>.json.
 file(GLOB LANG_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS web/i18n/*.json)
