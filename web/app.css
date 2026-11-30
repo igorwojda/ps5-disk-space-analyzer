@@ -85,6 +85,11 @@ html, body {
   transition: background-color calc(.15s * var(--slide-k, 1)) ease, box-shadow calc(.15s * var(--slide-k, 1)) ease, color calc(.15s * var(--slide-k, 1)) ease;
   transition-delay: var(--slide-t0, 0s);
 }
+/* A list or chart showing something new fades in, the old one, a ghost, fades
+   out over it (app.js render, FADE_MS). */
+.fadein { animation: fadein .25s ease both; }
+@keyframes fadein { from { opacity: 0; } }
+.ghost { pointer-events: none; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 svg { display: block; }
 

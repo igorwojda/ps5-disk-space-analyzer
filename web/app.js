@@ -2941,6 +2941,7 @@ function buildChart(root, flat) {
   el.setAttribute('id', 'chart');
   el.setAttribute('class', 'abs');
   el.innerHTML = paths;
+  el.dataset.view = `${root.id}:rings`;
   chart.el = el;
   chart.segs.forEach((s, i) => { s.el = el.childNodes[i]; });
 }
@@ -3018,6 +3019,7 @@ function buildMap(root, flat) {
   const el = document.createElement('div');
   el.id = 'tmap';
   el.innerHTML = tiles(root.rings, root.size, MAP_W, MAP_H, 0, 0, []);
+  el.dataset.view = `${root.id}:map`;
   chart.el = el;
   el.querySelectorAll('[data-act="seg"]').forEach((t) => { chart.segs[Number(t.dataset.i)].el = t; });
 }
@@ -3184,11 +3186,12 @@ function playSlides(root, before) {
 // centre disc, the map over its box (the column above and below it holds the
 // name and size). A chart left on the page (kept) is not moved: the elements
 // that go after it are.
-function placeChart(main, kept) {
+function placeChart(main, kept, fade) {
   const box = chart.map && main.querySelector('.mapbox');
   if (chart.map && !box) { chart.el.remove(); return; }
   const at = chart.map ? box.parentNode.nextSibling : main.querySelector('.center');
-  if (!kept) main.insertBefore(chart.el, at);
+  // Put on the page (another folder or chart, or back on this screen): it fades in.
+  if (!kept) { chart.el.classList.toggle('fadein', !!fade); main.insertBefore(chart.el, at); }
   else if (at && at !== kept) {
     const r = document.createRange();
     r.setStartBefore(at);
@@ -3214,8 +3217,36 @@ function placeTabPill(main) {
   if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
 }
 
+// The lists of Folders and Biggest Files (wrapRows) and the chart fade over
+// when they show something else: the old one, left on the page as a ghost
+// (no clicks, no data-act), fades out over the new one, which fades in. A
+// list is drawn afresh by every render, so its fade-in is carried on from
+// where it got to (a negative animation-delay); the chart and the ghosts stay
+// on the page, so theirs just run. Moving the focus or scrolling fades nothing.
+const FADE_MS = 250;  // .fadein in app.css
+let rowsSig = null;   // what the list drawn by this render shows (wrapRows)
+let rowsFade = { sig: null, at: -1e9 };  // the list last drawn, and when it began to fade in
+
+function ghost(el) {
+  const o = Math.min(1, parseFloat(getComputedStyle(el).opacity) || 0);
+  el.classList.add('ghost');
+  el.classList.remove('fadein');
+  for (const e of [el, ...el.querySelectorAll('[data-slide], [data-act]:not([data-act="seg"])')]) {
+    delete e.dataset.slide;
+    delete e.dataset.act;
+  }
+  el.style.animation = 'none';
+  el.style.opacity = String(o);
+  void el.getBoundingClientRect();  // drawn at its opacity before it fades from there (the rings are an SVG: no offsetWidth)
+  const ms = Math.round(FADE_MS * o);
+  el.style.transition = `opacity ${ms}ms ease`;
+  el.style.opacity = '0';
+  setTimeout(() => el.remove(), ms + 50);
+}
+
 function render() {
   savePlace();
+  rowsSig = null;
   const main = $('#main');
   let html = '';
   let hints = '';
@@ -3238,13 +3269,37 @@ function render() {
   // The chart stays on the page from render to render, and the screen is
   // rebuilt around it: taken out and put back, it would cut its fades short
   // (and lay out its thousands of segments again).
-  const kept = S.screen === 'browse' && chart.el && chart.el.parentNode === main ? chart.el : null;
-  if (kept) {
-    for (const n of [...main.childNodes]) if (n !== kept) main.removeChild(n);
-    kept.insertAdjacentHTML('beforebegin', html);
-  } else main.innerHTML = html;
+  const browse = S.screen === 'browse';
+  const kept = browse && chart.el && chart.el.parentNode === main ? chart.el : null;
+  const now = performance.now();
+  let chartFade = true;
+  if (browse) {
+    const oldRows = main.querySelector('.rows.wrap:not(.ghost)');
+    if (rowsSig && rowsSig !== rowsFade.sig) {
+      if (oldRows) ghost(oldRows);
+      rowsFade.at = now;
+    }
+    // The same folder drawn again (its sizes changed, a rescan) swaps at once.
+    const oldChart = main.querySelector(':scope > #chart:not(.ghost), :scope > #tmap:not(.ghost)');
+    if (oldChart && oldChart !== chart.el) {
+      if (chart.el && oldChart.dataset.view === chart.el.dataset.view) chartFade = false;
+      else ghost(oldChart);
+    }
+  }
+  rowsFade.sig = rowsSig;
+  // Ghosts stay put while they fade (moved, they would start over), and only on this screen.
+  for (const n of [...main.childNodes]) {
+    if (n !== kept && !(browse && n.classList && n.classList.contains('ghost'))) main.removeChild(n);
+  }
+  if (kept) kept.insertAdjacentHTML('beforebegin', html);
+  else main.insertAdjacentHTML('afterbegin', html);
+  const rowsBox = rowsSig && main.querySelector('.rows.wrap:not(.ghost)');
+  if (rowsBox && now - rowsFade.at < FADE_MS) {
+    rowsBox.classList.add('fadein');
+    rowsBox.style.animationDelay = `${Math.round(rowsFade.at - now)}ms`;
+  }
   const slide = playSlides(main, before);
-  if (S.screen === 'browse' && chart.el) placeChart(main, kept);
+  if (browse && chart.el) placeChart(main, kept, chartFade);
   slide();
   if (S.screen === 'browse') fitRows(main);
   placeTabPill(main);
@@ -3581,6 +3636,8 @@ function listRows(list, scroll, vis, draw, menu = true) {
 // its place among them while the list scrolls; fitRows then moves them so the
 // first row is at the top (at the end, the last at the bottom).
 function wrapRows(list, fk, sk, vis, draw, id) {
+  // Another folder, tab, sort or filter, or items added or gone: render() fades the list over.
+  rowsSig = [id, S.sort, S.btype, list.length].join('|');
   const lo = Math.max(0, (Math.floor(S[sk] / vis) - 1) * vis), hi = Math.min(list.length, lo + 4 * vis);
   let h = `<div class="abs rows m wrap" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
   for (let i = lo; i < hi; i++) h += draw(list[i], i);
@@ -3595,7 +3652,7 @@ let rowsPlace = null;
 // bottom) and hides those outside. Rows that moved are drawn at once, as any
 // list's are when it scrolls, so the lit place stays where it is.
 function fitRows(main) {
-  const box = main.querySelector('.rows.wrap'), inner = box && box.firstElementChild;
+  const box = main.querySelector('.rows.wrap:not(.ghost)'), inner = box && box.firstElementChild;
   const rows = inner ? [...inner.children] : [];
   if (!rows.length) return;
   const { fk, sk, list: id } = box.dataset, n = +box.dataset.n, H = box.clientHeight;
