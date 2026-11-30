@@ -605,6 +605,10 @@ otherwise): with Remote Management off, no other device gets in anyway.
   the page opens, sets it again for another 400 days. So a device that keeps
   using the app stays signed in for good.
 - **A new password makes a new token**, so every device is signed out.
+- **Log out** (home, top right) shows only on another device while a password
+  is set (`locked` in `/api/info`). `/api/logout` takes that one device's
+  cookie off; the others stay signed in. The cookie is `HttpOnly`, so only the
+  server can remove it.
 - **Only `/api/` is locked.** The page's own files hold no data, and the page has
   to load to show the password prompt. A 401 from any call shows that prompt
   (`needPassword()` in [web/app.js](../web/app.js)).

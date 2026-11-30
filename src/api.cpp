@@ -1155,6 +1155,13 @@ void ApiHandle(const Request& req, Response& res) {
     }
   }
 
+  // Log out: this device forgets its cookie, and has to type the password again.
+  if (p == "/api/logout" && req.method == "POST") {
+    res.headers += SignOutCookie();
+    Json(res, 200, "{}");
+    return;
+  }
+
   // A password set on the PS5: another device types it once (/api/login),
   // then its cookie lets it in. The page's own files need none: they hold no data.
   if (!local && !WebPassword().empty()) {
@@ -1209,6 +1216,7 @@ void ApiHandle(const Request& req, Response& res) {
     if (!full.empty()) full = ",\"fullscreen\":" + full;
     Json(res, 200, "{\"version\":" + Str(APP_VERSION) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
                       ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full +
+                      ",\"locked\":" + (WebPassword().empty() ? "false" : "true") +
                       (local ? ",\"password\":" + Str(WebPassword()) : std::string()) + "}");
     return;
   }

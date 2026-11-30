@@ -31,3 +31,6 @@ bool CheckWebPassword(const std::string& pw);
 // another 400 days. Sent again on every visit, so it never runs out on a
 // device that keeps using the app.
 std::string SignInCookie();
+
+// The Set-Cookie line that takes the cookie off this device: Log out.
+std::string SignOutCookie();

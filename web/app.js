@@ -77,6 +77,7 @@ const ICON = {
   checked: '<svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#2fbf55"/><path d="M7 15.5l5.5 5.5L23.5 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   gear: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
   report: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h9l5 5v15H6zm8 1.5V8h4.5zM9 18h2v-5H9zm3.5 0h2v-8h-2zm3.5 0h2v-3h-2z" fill-rule="evenodd"/></svg>',
+  logout: '<svg class="gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',
   info: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 8h2.6v8h-2.6zm1.3-4.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>',
   warn: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2 1 21h22zm-1.3 7h2.6v6h-2.6zm0 7.5h2.6V19h-2.6z"/></svg>',
   update: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.5 3h3v8.2l3.1-3.1 2.1 2.1L12 16.9l-6.7-6.7 2.1-2.1 3.1 3.1zM4 18.5h16V21H4z"/></svg>',
@@ -2339,12 +2340,34 @@ function input(a, src) {
 // Labels in English (HOME_TOOLS is keyed by them), translated where shown.
 const HOME_BTNS = {
   '-3': [[N_('verb|Update'), 'update', () => askUpdate(), 'good'], [N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
-    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()]],
+    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()],
+    [N_('Log out'), 'logout', () => askLogout(), 'out']],
   '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
 // The buttons of a row shown now: the green Update when a newer version is
-// ready, the yellow one for a copy Payload Manager cannot update (update.js).
-const homeRow = (row) => HOME_BTNS[row].filter((b) => (b[3] !== 'good' || updateReady()) && (b[3] !== 'warn' || updatesOff()));
+// ready, the yellow one for a copy Payload Manager cannot update (update.js),
+// Log out on another device while a password is set.
+const homeRow = (row) => HOME_BTNS[row].filter((b) => (b[3] !== 'good' || updateReady()) && (b[3] !== 'warn' || updatesOff()) &&
+  (b[3] !== 'out' || canLogOut()));
+const canLogOut = () => !LOCAL && !!(serverInfo && serverInfo.locked);
+
+// This device forgets the password: the cookie goes, and the password prompt shows.
+function askLogout() {
+  showDialog({
+    title: t('Log out?'),
+    lines: [t('This device will need the password to open the app again. Other devices stay logged in.')],
+    buttons: [t('Cancel'), t('Log out')], cancel: 0,
+    onChoose: async (c) => {
+      if (c !== 1) return;
+      try {
+        await api('/api/logout', 'POST');
+        location.reload();
+      } catch (e) {
+        toast(t('Could not log out: {error}', { error: ts(e.message) }));
+      }
+    },
+  });
+}
 
 // Other section: what each card says under its name.
 const HOME_TOOLS = { 'Export Report': N_('An HTML file listing every folder and file, to keep or share') };

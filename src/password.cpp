@@ -95,3 +95,7 @@ std::string SignInCookie() {
   return std::string("Set-Cookie: ") + kCookie + "=" + SettingString("passwordToken") +
          "; Max-Age=" + std::to_string(kCookieDays * 86400) + "; Path=/; HttpOnly; SameSite=Strict\r\n";
 }
+
+std::string SignOutCookie() {
+  return std::string("Set-Cookie: ") + kCookie + "=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict\r\n";
+}
