@@ -2934,6 +2934,26 @@ const SLIDE_SEL = '[data-slide], [data-act]:not([data-act="seg"])';  // not the 
 const slideKey = (el) => el.dataset.slide ||
   `${el.dataset.act}/${el.dataset.r || ''}/${el.dataset.i || ''}/${el.dataset.p || ''}/${el.dataset.v || ''}`;
 
+// CSS `ease` (cubic-bezier(.25, .1, .25, 1)): how far along a transition is at
+// time p (0..1), and the time it is that far along.
+function ease(p) {
+  const bz = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 20; n++) { const t = (lo + hi) / 2; if (bz(t, .25, .25) < p) lo = t; else hi = t; }
+  return bz((lo + hi) / 2, .1, 1);
+}
+function easeTime(y) {
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 20; n++) { const p = (lo + hi) / 2; if (ease(p) < y) lo = p; else hi = p; }
+  return (lo + hi) / 2;
+}
+
+// How long the element's transitions run (the longest), in ms.
+function slideMs(el) {
+  const d = getComputedStyle(el).transitionDuration.split(',').map((x) => parseFloat(x) * (x.includes('ms') ? 1 : 1000));
+  return Math.min(SLIDE_MS, Math.max(0, ...d));
+}
+
 function slideState(root) {
   const m = new Map();
   for (const el of root.querySelectorAll(SLIDE_SEL)) m.set(slideKey(el), { cls: el.className, text: el.textContent });
@@ -2944,16 +2964,31 @@ function slideState(root) {
 // back. Nothing may read layout in between except to draw the old classes:
 // placeChart reads the map's box, and moves elements, in between.
 function playSlides(root, before) {
-  const now = performance.now(), play = [];
+  const now = performance.now(), play = [], back = [];
   for (const el of root.querySelectorAll(SLIDE_SEL)) {
     const k = slideKey(el), to = el.className, was = before.get(k);
     if (was && was.text !== el.textContent) { slides.delete(k); continue; }
     let s = slides.get(k);
-    if (was && was.cls !== to) slides.set(k, s = { from: was.cls, to, at: now });
+    if (was && was.cls !== to) {
+      // Turned back before it got there (the focus passing over a row): the
+      // way back starts from where it got to, not from the far end, or the
+      // row would light up fully again and fade from there.
+      if (s && s.from === to && s.to === was.cls && now - s.at < SLIDE_MS) back.push([el, now - s.at]);
+      slides.set(k, s = { from: was.cls, to, at: now });
+    }
     if (!s || s.to !== to || now - s.at >= SLIDE_MS) continue;
     el.style.setProperty('--slide-t0', `${Math.round(s.at - now)}ms`);
     el.className = s.from;
     play.push([el, to]);
+  }
+  // Only now, with every element on its old classes: reading a style before
+  // would draw the others' new classes, and they would not fade. The way back
+  // starts at the time it is as far from its end as the way there got.
+  for (const [el, done] of back) {
+    const d = slideMs(el), s = slides.get(slideKey(el));
+    const t = d > done ? d * easeTime(1 - ease(done / d)) : 0;
+    s.at = now - t;
+    el.style.setProperty('--slide-t0', `${-Math.round(t)}ms`);
   }
   for (const [k, s] of slides) if (now - s.at >= SLIDE_MS) slides.delete(k);
   return () => {
