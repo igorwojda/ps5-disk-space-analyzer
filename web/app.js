@@ -4070,7 +4070,8 @@ function renderSettings() {
   // Sections as on home: a title, then its cards.
   const sections = SET_SECTIONS.map(([key, title]) => {
     const cards = list.map((d, i) => ((d.section || 'display') === key ? card(d, i) : '')).join('');
-    return cards ? `<div class="group-title">${esc(t(title))}</div><div class="grid">${cards}</div>` : '';
+    const icon = key === 'danger' ? ICON.warn : '';  // after the title: these settings can lose data
+    return cards ? `<div class="group-title">${esc(t(title))}${icon}</div><div class="grid">${cards}</div>` : '';
   }).join('');
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
     <div class="abs home-sub">${esc(t('Changes apply at once and are kept on the console for every device.'))}</div>

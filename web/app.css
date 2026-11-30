@@ -407,6 +407,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
   color: var(--text); padding: 4px 4px calc(12px * var(--fs));
 }
 .grid + .group-title, .group-empty + .group-title, .group-note + .group-title { margin-top: calc(30px * var(--fs)); }
+.group-title .gear { display: inline-block; width: 1em; height: 1em; margin-left: .4em; vertical-align: -.12em; color: var(--warn); }
 /* A section's one-line description, between its title and its cards. */
 .group-title.with-desc { padding-bottom: 2px; }
 .group-desc { font-size: calc(26px * var(--fs)); color: var(--dim); padding: 0 4px calc(30px * var(--fs)); }
