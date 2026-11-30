@@ -8,7 +8,7 @@
   --accent: #2f7de1; --panel: rgba(255, 255, 255, .05);
   --good: #5cd67b; --danger: #e5484d; --warn: #ffd77f; --chart-bg: #0b2a4a;
   --bg: #081d36; --stage-bg: linear-gradient(#0f3a63, #081d36);
-  --focus-bg: rgba(47, 125, 225, .92); --focus-ring: rgba(255, 255, 255, .8);
+  --focus-bg: #1f63c4; --focus-ring: rgba(255, 255, 255, .8);
   --size: #a9c8ee; --bar-bg: rgba(0, 0, 0, .27); --status-bg: rgba(0, 0, 0, .45);
   --dlg-bg: #13314f; --toast-bg: rgba(27, 43, 64, .95); --center-bg: #1565c0; --center-sub: #cfe0f7;
   --focus-sub: #dbe8fb; --panel-line: transparent; --info: #c3d6ef;
