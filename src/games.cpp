@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include "game_dump/game_dump.h"
 #include "game_dump/param.h"
 #include "platform.h"
+#include "uninstall.h"
 
 namespace {
 
@@ -212,6 +214,69 @@ std::string EmbeddedIdCategory(const std::string& path) {
   return area.empty() ? "Game dump" : area;
 }
 
+namespace {
+
+// /data is how the console names /user/data.
+std::string UserPath(std::string p) {
+  if (p.compare(0, 5, "/data") == 0 && (p.size() == 5 || p[5] == '/')) p = "/user" + p;
+  while (p.size() > 1 && p.back() == '/') p.pop_back();
+  return p;
+}
+
+// A link file's text: one path, maybe ending in a newline.
+std::string ReadLinkFile(const std::string& path) {
+  FILE* f = std::fopen(path.c_str(), "rb");
+  if (!f) return "";
+  char buf[1024];
+  size_t n = std::fread(buf, 1, sizeof(buf), f);
+  std::fclose(f);
+  std::string s(buf, n);
+  s.resize(std::strlen(s.c_str()));
+  while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ')) s.pop_back();
+  return s;
+}
+
+}  // namespace
+
+std::vector<std::string> GameSources(const std::string& id) {
+  std::vector<std::string> out;
+  std::vector<std::string> bases = Console().title_bases;
+  if (bases.empty()) bases.push_back("/user");
+  for (const std::string& b : bases)
+    for (const char* f : {"/mount_img.lnk", "/mount.lnk"}) {
+      std::string p = ReadLinkFile(b + "/app/" + id + f);
+      if (!p.empty() && p[0] == '/') out.push_back(UserPath(p));
+    }
+  return out;
+}
+
+bool IsAppTitle(const std::string& id) {
+  std::string kind = LookupGame(id, "").kind;
+  return !kind.empty() && kind != "game";
+}
+
+std::string GameRunsFrom(const std::string& path) {
+  size_t s = path.find_last_of('/');
+  std::string id = EmbeddedGameId(s == std::string::npos ? path : path.substr(s + 1));
+  if (id.empty()) return "";
+  std::string want = UserPath(path);
+  for (const std::string& src : GameSources(id))
+    if (src == want) return id;
+  return "";
+}
+
+std::string DumpCategory(const std::string& id, const std::string& path, bool dir) {
+  std::string want = UserPath(path);
+  for (const std::string& src : GameSources(id))
+    if (src == want) return "Game image";
+  if (!dir && path.size() > 4) {
+    std::string ext = path.substr(path.size() - 4);
+    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+    if (ext == ".pkg") return "Installer";
+  }
+  return "Game dump";
+}
+
 std::string GameCategory(const std::string& path) {
   std::vector<std::string> seg = Segments(path);
   if (seg.size() < 2) return "Other";
@@ -312,6 +377,7 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       part.category = known != named_.end() ? known->second.category
                       : id == nm ? GameCategory(path)
                       : EmbeddedIdCategory(path);
+      if (part.category == "Game dump") part.category = DumpCategory(id, path, dir);
       part.path = path;
       part.volume = root.volume;
       part.size = DiskBytes(st);

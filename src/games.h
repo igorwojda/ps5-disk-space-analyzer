@@ -122,3 +122,17 @@ std::string GameCategory(const std::string& path);
 // ("EP9000-PPSA15508_00.rif", "PPSA02100-app"): its system folder's kind of
 // data, else a game dump.
 std::string EmbeddedIdCategory(const std::string& path);
+
+// What game `id` runs from when ShadowMountPlus started it from a dump: the
+// paths its app folder's mount_img.lnk (a disk image) and mount.lnk (a
+// folder) name, /data read as /user/data. Empty for a game run from its own
+// install.
+std::vector<std::string> GameSources(const std::string& id);
+// True for an app (a media or homebrew app, the Apps tab), false for a game
+// or a title not known.
+bool IsAppTitle(const std::string& id);
+// The title ID of the game that runs from `path` (GameSources), or "".
+std::string GameRunsFrom(const std::string& path);
+// What a game dump at `path` of game `id` is: "Game image" (the game runs
+// from it), "Installer" (a .pkg) or "Game dump".
+std::string DumpCategory(const std::string& id, const std::string& path, bool dir);

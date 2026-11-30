@@ -71,6 +71,15 @@ struct State {
   std::unique_ptr<GameScanner> game_scanner;
   std::vector<GameTotal> games;
   bool games_ready = false;
+  int games_seq = 0;  // each time the games are counted
+  // Clean Up's reason for each path it lists, shown in every tab (CleanNoteOf):
+  // worked out again once the tree, the games or the saves setting change.
+  struct CleanNote {
+    bool safe = false;
+    std::string reason;
+  };
+  std::map<std::string, CleanNote> clean_notes;
+  std::string clean_notes_key;  // what they were worked out for, "" when not yet
   // Playden's games and their PS5 titles, read when the games are counted.
   PlaydenTitles playden;
   // Report export: scans the chosen drives one by one, then builds the page.
@@ -266,6 +275,39 @@ void UninstallField(std::ostringstream& o, const std::string& path) {
 // scan is deleted, moved or moved into.
 bool ReadOnlyScanLocked() { return g.storage.kind == "system"; }
 
+// What Clean Up's notes are worked out for: the tree (a scan, a delete or a
+// move), the games counted, and whether saves may be deleted.
+std::string CleanNotesKey() {
+  return std::to_string(g.scan_seq) + ":" + std::to_string(g.result_seq) + ":" + std::to_string(g.games_seq) + ":" +
+         (SavesDeletable() ? "1" : "0");
+}
+
+void KeepCleanNotes(const std::vector<CleanItem>& items) {
+  g.clean_notes.clear();
+  for (const CleanItem& c : items) {
+    Node* n = c.node;
+    g.clean_notes[JoinPath(n->parent ? n->parent->path() : "", n->name)] = {c.safe, c.reason};
+  }
+  g.clean_notes_key = CleanNotesKey();
+}
+
+// Clean Up's reason for `path` ("Log file", "... is installed. This is its
+// installer."), so every tab says what Clean Up says about it; null when Clean
+// Up does not list it, or before the games are counted (it needs them).
+const State::CleanNote* CleanNoteOf(const std::string& path) {
+  if (g.clean_notes_key != CleanNotesKey()) {
+    if (!g.root || ReadOnlyScanLocked() || g.game_scanner || !g.games_ready) return nullptr;
+    KeepCleanNotes(FindCleanup(g.root, g.games, ReadPlaydenLibrary()));
+  }
+  auto it = g.clean_notes.find(path);
+  return it == g.clean_notes.end() ? nullptr : &it->second;
+}
+
+void NoteFields(std::ostringstream& o, const std::string& path) {
+  if (const State::CleanNote* cn = CleanNoteOf(path))
+    o << ",\"note\":" << Str(cn->reason) << ",\"noteSafe\":" << Bool(cn->safe);
+}
+
 // Fields shared by list rows and biggest files. True when it wrote the
 // item's own game name ("title"); "ptitle" is the game it sits inside of.
 bool ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
@@ -278,6 +320,7 @@ bool ItemFields(std::ostringstream& o, Node* n, const std::string& path) {
   if (IsSavePath(path)) o << ",\"save\":true";
   std::string w = DeleteWarning(path);
   if (!w.empty()) o << ",\"warn\":" << Str(w);
+  NoteFields(o, path);
   UninstallField(o, path);
   if (GameFields(o, n, path)) return true;
   std::string pid;
@@ -433,6 +476,7 @@ std::string CleanupJson() {
   o << "{\"state\":\"" << (g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
   std::vector<CleanItem> items =
       g.root && !ReadOnlyScanLocked() ? FindCleanup(g.root, g.games, ReadPlaydenLibrary()) : std::vector<CleanItem>{};
+  if (g.root && !g.game_scanner && g.games_ready) KeepCleanNotes(items);  // the other tabs show the same
   for (size_t i = 0; i < items.size(); i++) {
     const CleanItem& c = items[i];
     Node* n = c.node;
@@ -682,6 +726,7 @@ std::string GamesJson() {
       if (n && n->parent) o << ",\"node\":" << n->id << ",\"parent\":" << n->parent->id;
       std::string w = DeleteWarning(part.path);
       if (!w.empty()) o << ",\"warn\":" << Str(w);
+      NoteFields(o, part.path);
       UninstallField(o, part.path);
       o << "}";
     }
@@ -910,6 +955,7 @@ void PollLocked() {
     g.games = g.game_scanner->Take();
     g.game_scanner.reset();
     g.games_ready = true;
+    g.games_seq++;
     Log("games counted: %zu", g.games.size());
     // Names now: an installed game's is kept, the others are asked online
     // before the Games tab needs them.

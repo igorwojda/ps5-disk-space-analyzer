@@ -505,10 +505,16 @@ std::string UninstallWarning(const std::string& raw) {
     return "Removes this Playden game's PS5 title through the console. Its files stay, and Playden offers "
            "to finish its setup again.";
   if (!app.empty())
-    return "Uninstalls the game through the console, as the home screen does: its update and add-ons go too. "
-           "Saves stay.";
-  if (!UninstallableUpdate(l, path).empty())
-    return "Uninstalls the update through the console: the game stays, back to its first version. Saves stay.";
+    return IsAppTitle(app)
+               ? "Uninstalls the app through the console, as the home screen does: its update and add-ons go too. "
+                 "Saves stay."
+               : "Uninstalls the game through the console, as the home screen does: its update and add-ons go too. "
+                 "Saves stay.";
+  std::string update = UninstallableUpdate(l, path);
+  if (!update.empty())
+    return IsAppTitle(update)
+               ? "Uninstalls the update through the console: the app stays, back to its first version. Saves stay."
+               : "Uninstalls the update through the console: the game stays, back to its first version. Saves stay.";
   std::string addon_title;
   size_t addons = UninstallableAddons(l, path, &addon_title).size();
   if (addons == 1) return "Uninstalls the add-on through the console: the game stays. Saves stay.";

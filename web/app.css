@@ -266,19 +266,23 @@ svg { display: block; }
 
 /* ---------------------------------------------------------------- chart */
 /* Sized so the outer ring ends above the full-width breadcrumb. */
-#chart { left: 1100px; top: 196px; width: 740px; height: 740px; }
+/* --csz: the rings' size, smaller as the text grows to leave room for .cinfo below. */
+:root { --csz: calc(740px - 100px * var(--fs)); }
+#chart { left: calc(1470px - var(--csz) / 2); top: 196px; width: var(--csz); height: var(--csz); }
 /* The focused branch's dimming and outline fade (lightChart). The outline is
    there on every segment at no width, so it can grow from none. */
 #chart path { stroke: #fff; stroke-width: 0; paint-order: stroke; transition: opacity .15s ease, stroke-width .15s ease; }
 #chart path.dim { opacity: .38; }
 #chart path.hl { stroke-width: 4; }
 .center {
-  left: 1359px; top: 455px; width: 222px; height: 222px; border-radius: 50%;
+  /* The rings' hole: 0.3 of the chart (R0 in buildChart), at its centre. */
+  left: calc(1470px - var(--csz) * .15); top: calc(196px + var(--csz) * .35);
+  width: calc(var(--csz) * .3); height: calc(var(--csz) * .3); border-radius: 50%;
   background: var(--center-bg);
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
 }
-.center .n { font-size: calc(26px * var(--fs)); font-weight: 700; max-width: 190px; }
-.center .g { font-size: calc(18px * var(--fs)); color: var(--center-sub); max-width: 190px; margin-top: 2px; }
+.center .n { font-size: calc(26px * var(--fs)); font-weight: 700; max-width: calc(var(--csz) * .26); }
+.center .g { font-size: calc(18px * var(--fs)); color: var(--center-sub); max-width: calc(var(--csz) * .26); margin-top: 2px; }
 .center .s { font-size: calc(34px * var(--fs)); font-weight: 700; margin: 4px 0; }
 .center .p { font-size: calc(20px * var(--fs)); color: var(--center-sub); }
 
@@ -293,6 +297,17 @@ svg { display: block; }
 .mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; background: var(--chart-bg); }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
 .mapinfo b { color: var(--text); }
+/* Under the chart, every tab: Clean Up's reason for the focused item and its warning, as Review & clean would give it.
+   A fixed height of four lines, so the chart keeps still as the focus moves. */
+.cinfo { height: calc(4 * 1.25 * 22px * var(--fs)); overflow: hidden; font-size: calc(22px * var(--fs)); line-height: 1.25; color: var(--warn); }
+.cinfo.abs { left: 1100px; width: 740px; bottom: 116px; }  /* the rings: just above the hints bar */
+.mapcol .cinfo { flex: none; margin-top: 8px; }
+/* Clean Up's reason, above the warning: a tick when Clean Up calls it safe to delete, else "i". */
+.cinfo div.note { color: var(--text); }
+.cinfo div.note::before { content: "i"; clip-path: circle(50%); width: 26px; background: var(--dim); }
+.cinfo div.note.safe::before { content: "\2713"; background: var(--good); }
+.cinfo div { padding-left: 40px; position: relative; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.cinfo div:not(:only-child) { -webkit-line-clamp: 2; }  /* a note and a warning: two lines each */
 /* Over .mapbox, not inside it: placeChart sets its box, and the screen is redrawn around it. */
 #tmap { position: absolute; border-radius: var(--r-md); overflow: hidden; }
 #tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--chart-bg); overflow: hidden;
@@ -476,7 +491,7 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .sum-space .row2 b { color: var(--text); font-size: calc(26px * var(--fs)); }
 .warns { left: 1160px; width: 680px; bottom: 400px; font-size: calc(22px * var(--fs)); color: var(--warn); }
 .warns div { margin-top: 14px; padding-left: 40px; position: relative; }
-.warns div::before { content: "!"; position: absolute; left: 0; top: -2px; width: 28px; height: 26px;
+.warns div::before, .cinfo div::before { content: "!"; position: absolute; left: 0; top: -2px; width: 28px; height: 26px;
   background: var(--warn); color: #1a1a1a; font-weight: 700; text-align: center; line-height: 28px;
   clip-path: polygon(50% 0, 100% 100%, 0 100%); font-size: calc(16px * var(--fs)); }
 .rbtn {

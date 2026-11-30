@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "games.h"
 #include "launcher.h"
 #include "uninstall.h"
 
@@ -304,18 +305,35 @@ bool IsLocked(const std::string& p) { return IsProtected(p) || (!SavesDeletable(
 std::string DeleteWarning(const std::string& p) {
   std::string w = UninstallWarning(p);
   if (!w.empty()) return w;
+  std::string runs = GameRunsFrom(p);
+  if (!runs.empty())
+    return IsAppTitle(runs) ? "The app runs from this. Deleting it breaks the app."
+                            : "The game runs from this. Deleting it breaks the game.";
+  // One game's saves (savedata_prospero/PPSA01325, PS4/SAVEDATA/<user>/CUSA00207).
+  if (IsSavePath(p) && !EmbeddedGameId(p.substr(p.find_last_of('/') + 1)).empty())
+    return SavesDeletable() ? "Game saves. Deleted saves can't be recovered."
+                            : "Game saves. Protected: allow deleting saves in Settings.";
 #if defined(__PROSPERO__)
   // Part of an installed game, here or on extended storage: the game itself
   // is uninstalled through the console (UninstallWarning), these are not.
   std::string q = p;
   for (const char* m : {"/mnt/ext0", "/mnt/ext1"})
     if (HasPrefix(q, m)) q = q.substr(std::strlen(m));
+  // The title a folder of the console's is for: /user/app/PPSA01325/sce_sys → PPSA01325.
+  auto title_in = [&](const std::string& dir) {
+    size_t at = dir.size() + 1;
+    return q.size() > at ? q.substr(at, q.find('/', at) - at) : std::string();
+  };
   if (HasPrefix(q, "/user/app"))
-    return "Deleting part of a game can stop it from starting. Delete the whole game to uninstall it.";
+    return IsAppTitle(title_in("/user/app"))
+               ? "Deleting part of an app can stop it from starting. Delete the whole app to uninstall it."
+               : "Deleting part of a game can stop it from starting. Delete the whole game to uninstall it.";
   // Updates and add-ons are uninstalled through the console too
   // (UninstallWarning), unless their game is gone: then nothing depends on them.
   if (HasPrefix(q, "/user/appmeta"))
-    return "The game's home screen info: its tile can lose its name or picture.";
+    return IsAppTitle(title_in("/user/appmeta"))
+               ? "The app's home screen info: its tile can lose its name or picture."
+               : "The game's home screen info: its tile can lose its name or picture.";
   if (HasPrefix(p, "/user/home"))
     return SavesDeletable() ? "Contains user profile data such as saves."
                             : "Contains user profile data. Game saves in it are kept.";
