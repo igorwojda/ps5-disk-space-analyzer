@@ -92,7 +92,6 @@ Needs `cmake`, `clang` and `lld` (and libcurl for `make run`; macOS has it). On
 macOS: `brew install llvm lld cmake`.
 
 ```sh
-git submodule update --init # fetch vendor/browser-fullscreen
 make toolchain              # download the PS5 payload SDK (once, ~700 MB)
 make package                # build dist/disk-space-analyzer.elf
 make send PS5_HOST=<ps5-ip> # send it to your console
@@ -130,7 +129,9 @@ removes the title's folders, as the console would.
 - Full-screen browser from
   [ps5-web-browser-fullscreen](https://github.com/owendswang/ps5-web-browser-fullscreen)
   by owendswang (GPLv3). It is built into the payload with the embed patch
-  and glue code from ps5-web-file-manager.
+  and glue code from ps5-web-file-manager. A copy lives in
+  `vendor/browser-fullscreen`; see [vendor/README.md](vendor/README.md) for
+  the version and how to update it.
 - Fonts: [Lato](https://www.latofonts.com/), and [Noto Sans Devanagari](https://github.com/notofonts/devanagari) and [Noto Sans Bengali](https://github.com/notofonts/bengali) for Hindi and Bengali (SIL Open Font License).
 
 ## License

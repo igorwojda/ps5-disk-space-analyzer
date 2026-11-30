@@ -501,8 +501,8 @@ memory. The patch only lasts until the console reboots.
 
 The patch is known to work only on firmwares it has offsets built in for:
 `reference_profiles` (Hermes) and `jsc_reference_profiles` (JavaScriptCore) in
-the submodule, 2.20 to 13.60 in v0.1b. The app reads those tables, so updating
-the submodule updates the list; nothing in the app needs a firmware number.
+the vendored copy, 2.20 to 13.60 in v0.1b. The app reads those tables, so
+updating the copy (vendor/README.md) updates the list; nothing in the app needs a firmware number.
 The patch can also look for offsets on its own on other firmwares, but that is
 untested, so the app does not offer it there.
 
@@ -539,7 +539,7 @@ untested, so the app does not offer it there.
 
 - The patch is
   [ps5-web-browser-fullscreen](https://github.com/owendswang/ps5-web-browser-fullscreen)
-  (submodule `vendor/browser-fullscreen`), compiled into the payload the same
+  (vendored copy in `vendor/browser-fullscreen`, see `vendor/README.md`), compiled into the payload the same
   way ps5-web-file-manager does it. The build copies its sources and applies
   `patches/browser-fullscreen-embed.patch`, which moves its large static tables
   to a workspace that is mapped only while a patch runs.

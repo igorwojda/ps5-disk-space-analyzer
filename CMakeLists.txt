@@ -123,13 +123,14 @@ target_compile_options(disk-space-analyzer PRIVATE -Wall -Wextra -Wno-unused-par
 target_link_libraries(disk-space-analyzer PRIVATE Threads::Threads)
 
 if(PS5)
-  # ---- browser full screen: vendor/browser-fullscreen, copied and patched
-  # for running inside this payload (patches/browser-fullscreen-embed.patch).
+  # ---- browser full screen: vendor/browser-fullscreen (upstream copy, see
+  # vendor/README.md), copied and patched for running inside this payload
+  # (patches/browser-fullscreen-embed.patch).
   set(FS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/vendor/browser-fullscreen/src)
   set(FS_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/browser-fullscreen-embed.patch)
   set(FS_OUT ${CMAKE_CURRENT_BINARY_DIR}/browser-fullscreen)
   if(NOT EXISTS ${FS_SRC}/main.c)
-    message(FATAL_ERROR "vendor/browser-fullscreen is empty: run git submodule update --init")
+    message(FATAL_ERROR "vendor/browser-fullscreen/src/main.c is missing: see vendor/README.md")
   endif()
   file(GLOB FS_FILES ${FS_SRC}/*.c ${FS_SRC}/*.h)
   add_custom_command(OUTPUT ${FS_OUT}/main.c ${FS_OUT}/hbc_patch.c
