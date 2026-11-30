@@ -42,8 +42,16 @@ jobs:
       - name: Build
         run: make package
 
-      - uses: actions/upload-artifact@v7
+      # Unzipped: the artifact is the .elf itself, named after the file.
+      - name: Upload ELF
+        id: upload
+        uses: actions/upload-artifact@v7
         with:
-          name: disk-space-analyzer-elf
           path: dist/disk-space-analyzer.elf
+          archive: false
           if-no-files-found: error
+
+      - name: Link ELF in summary
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: echo "**ELF:** [disk-space-analyzer.elf]($URL)" >> "$GITHUB_STEP_SUMMARY"

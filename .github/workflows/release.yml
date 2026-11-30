@@ -92,7 +92,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: disk-space-analyzer-elf
+          name: disk-space-analyzer.elf
 
       - name: Create release
         env:
