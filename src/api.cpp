@@ -1265,17 +1265,14 @@ void ApiHandle(const Request& req, Response& res) {
     // Only by title ID, so this never serves an arbitrary file.
     auto it = req.query.find("id");
     std::string id = it == req.query.end() ? "" : it->second;
-    std::string icon = IsTitleId(id) ? LookupGame(id, "").icon : "";
-    std::ifstream f(icon, std::ios::binary);
-    if (icon.empty() || !f) {
+    std::string icon = IsTitleId(id) ? LookupGame(id, "").icon : "", png;
+    if (!ReadGameIcon(icon, &png)) {
       Error(res, 404, "no icon");
       return;
     }
-    std::ostringstream ss;
-    ss << f.rdbuf();
     res.type = "image/png";
     res.cache = "max-age=86400";
-    res.body = ss.str();
+    res.body = std::move(png);
     return;
   }
 

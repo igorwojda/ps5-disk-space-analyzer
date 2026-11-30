@@ -5,17 +5,18 @@
 #include <sys/stat.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <vector>
 
 #include "game_names.h"
-#include "pkg_file.h"
+#include "game_dump/game_dump.h"
+#include "game_dump/param.h"
 #include "platform.h"
 
 namespace {
@@ -23,17 +24,9 @@ namespace {
 std::mutex g_mu;
 std::map<std::string, GameInfo> g_cache;
 
-// Covers read from .pkg files, kept so a game named by a package keeps its
-// cover after the package is deleted.
-#if defined(__PROSPERO__)
-const char* const kDataDir = "/data/disk-space-analyzer";
-const char* const kIconDir = "/data/disk-space-analyzer/icons";
-#else
-const char* const kDataDir = "/tmp/disk-space-analyzer";  // computer: development only
-const char* const kIconDir = "/tmp/disk-space-analyzer/icons";
-#endif
-
-std::string IconCachePath(const std::string& id) { return std::string(kIconDir) + "/" + id + ".png"; }
+// Dumps (a .pkg or disk image) with a game's cover, by title ID, found by
+// the game scan. Their covers are read from them when shown, never copied.
+std::map<std::string, std::string> g_dump_icons;
 
 std::string ReadSmallFile(const std::string& path, size_t limit = 256 * 1024) {
   std::string s;
@@ -51,99 +44,6 @@ bool IsFile(const std::string& path) {
   return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-void AppendUtf8(std::string& o, uint32_t c) {
-  if (c < 0x80) {
-    o += (char)c;
-  } else if (c < 0x800) {
-    o += (char)(0xC0 | (c >> 6));
-    o += (char)(0x80 | (c & 0x3F));
-  } else if (c < 0x10000) {
-    o += (char)(0xE0 | (c >> 12));
-    o += (char)(0x80 | ((c >> 6) & 0x3F));
-    o += (char)(0x80 | (c & 0x3F));
-  } else {
-    o += (char)(0xF0 | (c >> 18));
-    o += (char)(0x80 | ((c >> 12) & 0x3F));
-    o += (char)(0x80 | ((c >> 6) & 0x3F));
-    o += (char)(0x80 | (c & 0x3F));
-  }
-}
-
-bool Hex4(const std::string& s, size_t i, uint32_t* out) {
-  if (i + 4 > s.size()) return false;
-  uint32_t v = 0;
-  for (size_t k = i; k < i + 4; k++) {
-    char c = s[k];
-    v <<= 4;
-    if (c >= '0' && c <= '9') v |= c - '0';
-    else if (c >= 'a' && c <= 'f') v |= c - 'a' + 10;
-    else if (c >= 'A' && c <= 'F') v |= c - 'A' + 10;
-    else return false;
-  }
-  *out = v;
-  return true;
-}
-
-// The JSON string starting at s[i] (after optional whitespace), unescaped.
-std::string JsonString(const std::string& s, size_t i) {
-  while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) i++;
-  std::string o;
-  if (i >= s.size() || s[i] != '"') return o;
-  for (i++; i < s.size() && s[i] != '"'; i++) {
-    if (s[i] != '\\') {
-      o += s[i];
-      continue;
-    }
-    if (++i >= s.size()) break;
-    switch (s[i]) {
-      case 'n': o += '\n'; break;
-      case 't': o += '\t'; break;
-      case 'r': o += '\r'; break;
-      case 'b': o += '\b'; break;
-      case 'f': o += '\f'; break;
-      case 'u': {
-        uint32_t c;
-        if (!Hex4(s, i + 1, &c)) return o;
-        i += 4;
-        uint32_t lo;
-        if (c >= 0xD800 && c < 0xDC00 && i + 2 < s.size() && s[i + 1] == '\\' && s[i + 2] == 'u' &&
-            Hex4(s, i + 3, &lo) && lo >= 0xDC00 && lo < 0xE000) {
-          c = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
-          i += 6;
-        }
-        AppendUtf8(o, c);
-        break;
-      }
-      default: o += s[i];  // \" \\ \/
-    }
-  }
-  return o;
-}
-
-// Position just after `"key":`, searching from `from`, or npos.
-size_t FindKey(const std::string& s, const std::string& key, size_t from) {
-  std::string q = "\"" + key + "\"";
-  for (size_t p = s.find(q, from); p != std::string::npos; p = s.find(q, p + 1)) {
-    size_t i = p + q.size();
-    while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) i++;
-    if (i < s.size() && s[i] == ':') return i + 1;
-  }
-  return std::string::npos;
-}
-
-std::string Trim(const std::string& s) {
-  size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
-  return a == std::string::npos ? "" : s.substr(a, b - a + 1);
-}
-
-uint32_t Le32(const std::string& s, size_t i) {
-  return (uint32_t)(uint8_t)s[i] | (uint32_t)(uint8_t)s[i + 1] << 8 | (uint32_t)(uint8_t)s[i + 2] << 16 |
-         (uint32_t)(uint8_t)s[i + 3] << 24;
-}
-uint16_t Le16(const std::string& s, size_t i) {
-  return (uint16_t)((uint8_t)s[i] | (uint8_t)s[i + 1] << 8);
-}
-
 }  // namespace
 
 bool IsTitleId(const std::string& n) {
@@ -153,54 +53,6 @@ bool IsTitleId(const std::string& n) {
   for (int i = 4; i < 9; i++)
     if (n[i] < '0' || n[i] > '9') return false;
   return true;
-}
-
-std::string TitleFromParamJson(const std::string& s) {
-  size_t lp = FindKey(s, "localizedParameters", 0);
-  if (lp != std::string::npos) {
-    size_t dl = FindKey(s, "defaultLanguage", lp);
-    std::string lang = dl == std::string::npos ? "" : JsonString(s, dl);
-    for (const std::string& l : {lang, std::string("en-US")}) {
-      if (l.empty()) continue;
-      size_t k = FindKey(s, l, lp);
-      if (k == std::string::npos) continue;
-      size_t t = FindKey(s, "titleName", k);
-      std::string title = t == std::string::npos ? "" : Trim(JsonString(s, t));
-      if (!title.empty()) return title;
-    }
-  }
-  size_t t = FindKey(s, "titleName", lp == std::string::npos ? 0 : lp);
-  return t == std::string::npos ? "" : Trim(JsonString(s, t));
-}
-
-std::string AppKindFromParamJson(const std::string& s) {
-  size_t d = FindKey(s, "deeplinkUri", 0);
-  std::string uri = d == std::string::npos ? "" : Trim(JsonString(s, d));
-  for (const char* local : {"http://127.0.0.1", "http://localhost"})
-    if (uri.compare(0, std::strlen(local), local) == 0) return "webapp";
-  size_t c = FindKey(s, "applicationCategoryType", 0);
-  if (c == std::string::npos) return "game";
-  return std::strtol(s.c_str() + c, nullptr, 10) != 0 ? "app" : "game";
-}
-
-// PARAM.SFO: header (magic "\0PSF", version, key table, data table, count),
-// then 16-byte entries (key offset u16, format u16, length, max length, data offset).
-std::string TitleFromParamSfo(const std::string& s) {
-  if (s.size() < 20 || s.compare(0, 4, std::string("\0PSF", 4)) != 0) return "";
-  uint32_t keys = Le32(s, 8), data = Le32(s, 12), count = Le32(s, 16);
-  for (uint32_t e = 0; e < count; e++) {
-    size_t at = 20 + (size_t)e * 16;
-    if (at + 16 > s.size()) break;
-    size_t key = (size_t)keys + Le16(s, at);
-    if (key >= s.size() || s.compare(key, 6, std::string("TITLE\0", 6)) != 0) continue;
-    if (Le16(s, at + 2) != 0x0204) return "";  // not a UTF-8 string
-    size_t off = (size_t)data + Le32(s, at + 12), len = Le32(s, at + 4);
-    if (off >= s.size()) return "";
-    std::string v = s.substr(off, std::min(len, s.size() - off));
-    size_t z = v.find('\0');
-    return Trim(z == std::string::npos ? v : v.substr(0, z));
-  }
-  return "";
 }
 
 GameInfo LookupGame(const std::string& id, const std::string& folder) {
@@ -243,8 +95,9 @@ GameInfo LookupGame(const std::string& id, const std::string& folder) {
     if (info.icon.empty() && IsFile(d + "/icon0.png")) info.icon = d + "/icon0.png";
     if (!info.title.empty() && !info.icon.empty()) break;
   }
-  // A cover read from a package (LearnFromPkg).
-  if (info.icon.empty() && IsFile(IconCachePath(id))) info.icon = IconCachePath(id);
+  // A dump's cover (LearnFromDump).
+  auto dump = g_dump_icons.find(id);
+  if (info.icon.empty() && dump != g_dump_icons.end()) info.icon = dump->second;
   if (info.kind.empty()) info.kind = "game";
   // Kept, so its saves and updates are named after it is uninstalled;
   // without metadata, the name it had or the one found online.
@@ -264,42 +117,29 @@ GameInfo LookupGame(const std::string& id, const std::string& folder) {
 void ClearGameCache() {
   std::lock_guard<std::mutex> lock(g_mu);
   g_cache.clear();
+  g_dump_icons.clear();
 }
 
-bool IsPkgName(const std::string& name) {
-  if (name.size() < 4) return false;
-  std::string ext = name.substr(name.size() - 4);
-  for (char& c : ext) c = (char)std::tolower((unsigned char)c);
-  return ext == ".pkg";
-}
-
-void LearnFromPkg(const std::string& id, const std::string& path) {
-  PkgFile pkg;
-  if (!pkg.Open(path)) return;
+void LearnFromDump(const std::string& id, const std::string& path, const GameDump& dump) {
   // Named after another game than it holds: trust neither.
-  if (!pkg.title_id().empty() && pkg.title_id() != id) return;
-  bool learned = false;
-  if (!pkg.title().empty()) {
-    AppGameNames().Remember(id, pkg.title());
-    learned = true;
+  if (!dump.title_id().empty() && dump.title_id() != id) return;
+  if (!dump.title().empty()) AppGameNames().Remember(id, dump.title());
+  std::lock_guard<std::mutex> lock(g_mu);
+  if (dump.has_icon()) g_dump_icons.emplace(id, path);  // the first one found
+  // Looked up before the dump was read: look it up again.
+  g_cache.erase(id);
+}
+
+bool ReadGameIcon(const std::string& icon, std::string* png) {
+  if (icon.empty()) return false;
+  if (IsDumpName(icon)) {
+    std::unique_ptr<GameDump> dump = OpenGameDump(icon);
+    return dump && dump->ReadIcon(png);
   }
-  std::string icon = IconCachePath(id), png;
-  if (pkg.has_icon() && !IsFile(icon) && pkg.ReadIcon(&png)) {
-    mkdir(kDataDir, 0755);
-    mkdir(kIconDir, 0755);
-    // A new file, then swapped in: a crash never leaves half a cover.
-    std::string tmp = icon + ".tmp";
-    FILE* f = std::fopen(tmp.c_str(), "wb");
-    bool ok = f && std::fwrite(png.data(), 1, png.size(), f) == png.size();
-    ok = f && std::fclose(f) == 0 && ok;
-    if (ok && std::rename(tmp.c_str(), icon.c_str()) == 0) learned = true;
-    else std::remove(tmp.c_str());
-  }
-  // Looked up before the package was read: look it up again.
-  if (learned) {
-    std::lock_guard<std::mutex> lock(g_mu);
-    g_cache.erase(id);
-  }
+  std::string s = ReadSmallFile(icon, 32 << 20);
+  if (s.empty()) return false;
+  *png = std::move(s);
+  return true;
 }
 
 // ---------------------------------------------------------------- game data
@@ -460,10 +300,13 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
     bool dir = S_ISDIR(st.st_mode);
     if (!dir && !S_ISREG(st.st_mode)) continue;
     if (std::find(skip_.begin(), skip_.end(), path) != skip_.end()) continue;
-    // A folder named after the game, or a dump (folder or disk image) with
-    // the title ID in its name.
+    // A folder named after the game, or a dump (folder, package or disk
+    // image) with the title ID in its name. A package or image names its
+    // game inside too.
     auto known = dir ? named_.find(path) : named_.end();
     std::string id = known != named_.end() ? known->second.id : dir && IsGameId(nm) ? nm : EmbeddedGameId(nm);
+    std::unique_ptr<GameDump> dump = dir || !IsDumpName(nm) ? nullptr : OpenGameDump(path);
+    if (id.empty() && dump && IsGameId(dump->title_id())) id = dump->title_id();
     if (!id.empty()) {
       GamePart part;
       part.category = known != named_.end() ? known->second.category
@@ -476,8 +319,7 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       part.dir = dir;
       if (dir) Measure(path, dev, &part);
       else part.files = 1;
-      // A package dump names the game and has its cover.
-      if (!dir && IsPkgName(nm)) LearnFromPkg(id, path);
+      if (dump) LearnFromDump(id, path, *dump);
       found_.emplace_back(id, std::move(part));
     } else if (dir && depth + 1 < kMaxDepth) {
       Find(path, root, depth + 1, dev);

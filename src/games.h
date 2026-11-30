@@ -19,7 +19,7 @@ struct GameInfo {
   // The title is from the name cache (a game seen before, or online), not the
   // game's own param.json: the game may not be installed.
   bool online = false;
-  std::string icon;   // path of icon0.png (or of a cover read from a .pkg), "" when none
+  std::string icon;   // path of icon0.png, or of a dump holding the cover (ReadGameIcon), "" when none
   std::string kind;   // AppKindFromParamJson(), "game" without a param.json
   std::string platform;  // "PS5" (param.json, PPSA), "PS4" (param.sfo, CUSA) or ""
 };
@@ -44,22 +44,16 @@ std::string GameIdOf(const std::string& name, bool dir);
 // Forget cached lookups, so a rescan sees newly installed games.
 void ClearGameCache();
 
-// True for a name ending in ".pkg", any case.
-bool IsPkgName(const std::string& name);
+class GameDump;
+// What the dump of game `id` at `path` (a .pkg or disk image, GameDump)
+// says: its name is kept in AppGameNames(), so the game keeps it after the
+// dump is deleted; its cover is read from the dump whenever it is shown
+// (LookupGame() gives the dump's path as the icon). A dump that holds
+// another game than `id` is ignored.
+void LearnFromDump(const std::string& id, const std::string& path, const GameDump& dump);
 
-// Reads a package dump of game `id` (PkgFile): its name goes to
-// AppGameNames() and its cover to the app's data folder, where
-// LookupGame() finds both, also after the package is deleted. A package
-// that holds another game than `id` is ignored.
-void LearnFromPkg(const std::string& id, const std::string& path);
-
-// Exposed for tests: the title in a param.json / param.sfo, or "".
-std::string TitleFromParamJson(const std::string& json);
-std::string TitleFromParamSfo(const std::string& sfo);
-// What a param.json describes: "webapp" (a homebrew tile that opens the
-// browser on a payload's local web server: deeplinkUri http://127.0.0.1:...),
-// "app" (applicationCategoryType not 0: YouTube, Twitch) or "game".
-std::string AppKindFromParamJson(const std::string& json);
+// The PNG at GameInfo::icon: an icon0.png, or the cover inside a dump.
+bool ReadGameIcon(const std::string& icon, std::string* png);
 
 // ---------------------------------------------------------------- game data
 

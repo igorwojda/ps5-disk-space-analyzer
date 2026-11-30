@@ -4,9 +4,9 @@
 //
 // Where a name comes from, first found wins:
 //   1. a game's own metadata: LookupGame() passes every name it reads from
-//      an installed game, and LearnFromPkg() every name in a .pkg dump, to
-//      Remember(), so a game seen once keeps its name after it is
-//      uninstalled or its package deleted
+//      an installed game, and LearnFromDump() every name in a .pkg or disk
+//      image dump, to Remember(), so a game seen once keeps its name after
+//      it is uninstalled or its dump deleted
 //   2. the cache file, /data/disk-space-analyzer/game-names.tsv
 //   3. online, on a worker thread: the title's page on prosperopatches.com
 //      (PS5) or orbispatches.com (PS4), and when that fails, the title list
@@ -45,7 +45,7 @@ class GameNames {
   // in which case it is looked up online.
   std::string Name(const std::string& id);
 
-  // A name read from a game's own param.json / param.sfo (installed or in a .pkg).
+  // A name read from a game's own param.json / param.sfo (installed or in a dump).
   void Remember(const std::string& id, const std::string& name);
 
   // Online lookups queued or running: names may still come in.

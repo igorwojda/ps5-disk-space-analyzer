@@ -18,20 +18,15 @@
 #include <cstdint>
 #include <string>
 
-class PkgFile {
+#include "game_dump/game_dump.h"
+
+class PkgFile : public GameDump {
  public:
-  // Reads the package's metadata. False when `path` is no package, or one
-  // without a readable param.sfo / param.json.
-  bool Open(const std::string& path);
+  bool Open(const std::string& path) override;
 
-  const std::string& title() const { return title_; }        // "" when the param has none
-  const std::string& title_id() const { return title_id_; }  // "PPSA15508", or ""
   const std::string& content_id() const { return content_id_; }
-  const std::string& platform() const { return platform_; }  // "PS5" or "PS4"
-  bool has_icon() const { return icon_size_ != 0; }
-
-  // The cover, a PNG. False when the package has none.
-  bool ReadIcon(std::string* png) const;
+  bool has_icon() const override { return icon_size_ != 0; }
+  bool ReadIcon(std::string* png) const override;
 
   // Exposed for tests: the same, from a package already in memory.
   bool Parse(const std::string& data);
@@ -45,7 +40,7 @@ class PkgFile {
   bool in_memory_ = false;  // Parse(): read from mem_, else from path_
   std::string mem_;
   uint64_t size_ = 0;
-  std::string title_, title_id_, content_id_, platform_;
+  std::string content_id_;
   uint64_t icon_offset_ = 0;
   uint32_t icon_size_ = 0;
 };

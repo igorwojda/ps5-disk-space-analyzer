@@ -93,13 +93,16 @@ add_executable(disk-space-analyzer
   src/api.cpp
   src/browser_layout.cpp
   src/cleanup.cpp
+  src/game_dump/disk_image.cpp
+  src/game_dump/game_dump.cpp
+  src/game_dump/param.cpp
+  src/game_dump/pkg_file.cpp
   src/game_names.cpp
   src/games.cpp
   src/http.cpp
   src/https.cpp
   src/launcher.cpp
   src/password.cpp
-  src/pkg_file.cpp
   src/platform.cpp
   src/report.cpp
   src/settings.cpp
@@ -166,5 +169,6 @@ if(PS5)
     ${HB}/lib/libzstd.a ${HB}/lib/libz.a)
 else()
   find_package(CURL REQUIRED)
-  target_link_libraries(disk-space-analyzer PRIVATE CURL::libcurl)
+  find_package(ZLIB REQUIRED)
+  target_link_libraries(disk-space-analyzer PRIVATE CURL::libcurl ZLIB::ZLIB)
 endif()

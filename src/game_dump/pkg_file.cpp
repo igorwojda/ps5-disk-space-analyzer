@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "pkg_file.h"
+#include "game_dump/pkg_file.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -7,7 +7,7 @@
 
 #include <cerrno>
 
-#include "games.h"
+#include "game_dump/param.h"
 
 namespace {
 
@@ -37,12 +37,6 @@ uint64_t Le64(const std::string& s, size_t i) {
 }
 
 bool InRange(uint64_t offset, uint64_t size, uint64_t total) { return offset <= total && size <= total - offset; }
-
-// "EP9000-PPSA15508_00-ASTROSPLAYROOM00": the title ID is the second part.
-std::string TitleIdOf(const std::string& content_id) {
-  std::string id = content_id.size() >= 16 ? content_id.substr(7, 9) : "";
-  return IsTitleId(id) ? id : "";
-}
 
 }  // namespace
 
@@ -96,7 +90,7 @@ bool PkgFile::Load() {
 
   content_id_ = h.substr(0x40, 36);
   content_id_.resize(content_id_.find('\0') == std::string::npos ? 36 : content_id_.find('\0'));
-  title_id_ = TitleIdOf(content_id_);
+  title_id_ = TitleIdFromContentId(content_id_);
 
   uint32_t count = Be32(h, 0x10), table = Be32(h, 0x18);
   std::string entries;
