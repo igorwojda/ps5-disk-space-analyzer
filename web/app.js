@@ -1056,7 +1056,7 @@ async function pollScan() {
       }
     }
     S.scan = st;
-    render();
+    refreshProgress('scan');
     setTimeout(pollScan, 300);
     return;
   }
@@ -1579,7 +1579,7 @@ async function pollDelete() {
   try { st = await api('/api/status'); } catch (e) { setTimeout(pollDelete, 1000); return; }
   if (st.phase === 'deleting') {
     S.scan = st;
-    render();
+    refreshProgress('delete');
     setTimeout(pollDelete, 300);
     return;
   }
@@ -1739,7 +1739,7 @@ async function pollMove() {
   try { st = await api('/api/status'); } catch (e) { setTimeout(pollMove, 1000); return; }
   if (st.phase === 'moving') {
     S.scan = st;
-    render();
+    refreshProgress('move');
     setTimeout(pollMove, 300);
     return;
   }
@@ -1889,7 +1889,7 @@ async function pollReport() {
   if (S.screen !== 'reporting') return;
   if (st.state === 'scanning' || st.state === 'games') {
     S.scan = st;
-    render();
+    refreshProgress('report');
     setTimeout(pollReport, 400);
     return;
   }
@@ -3470,6 +3470,28 @@ function renderProgress(op) {
     <div class="abs progress"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
     <div class="abs path-label ellipsis">${esc(ts(p.current) || '')}</div>`;
   return [h, `<div class="muted">${esc(t('Please wait, do not turn off the console.'))}</div>`];
+}
+
+// Progress screens poll several times a second. Only their text and bar change:
+// a full render would restart the spinner on each poll (as update.js avoids too).
+// The same pieces already shown are updated in place; anything else renders.
+const PROGRESS_SCREEN = { scan: 'scanning', delete: 'deleting', move: 'moving', report: 'reporting' };
+function refreshProgress(op) {
+  const main = $('#main');
+  if (S.screen !== PROGRESS_SCREEN[op] || document.documentElement.dataset.screen !== S.screen) { render(); return; }
+  const shown = [...main.children];
+  const tmp = document.createElement('div');
+  tmp.innerHTML = renderProgress(op)[0];
+  const next = [...tmp.children];
+  if (S.dialog || shown.length !== next.length || next.some((e, i) => e.className !== shown[i].className)) {
+    render();
+    return;
+  }
+  next.forEach((e, i) => {
+    const old = shown[i];
+    if (e.classList.contains('progress')) old.firstElementChild.style.width = e.firstElementChild.style.width;
+    else if (!e.classList.contains('spinner') && old.textContent !== e.textContent) old.textContent = e.textContent;
+  });
 }
 
 function checkbox(item, i) {
