@@ -12,6 +12,9 @@
   --size: #a9c8ee; --bar-bg: rgba(0, 0, 0, .27); --status-bg: rgba(0, 0, 0, .45);
   --dlg-bg: #13314f; --toast-bg: rgba(27, 43, 64, .95); --center-bg: #1565c0; --center-sub: #cfe0f7;
   --focus-sub: #dbe8fb; --panel-line: transparent; --info: #c3d6ef;
+  /* Every button: a pill with a faint fill and a thin inset outline; focused, the 4px ring. */
+  --btn-bg: rgba(255, 255, 255, .06); --btn-line: inset 0 0 0 2px rgba(255, 255, 255, .28);
+  --btn-ring: 0 0 0 4px var(--focus-ring);
 }
 /* Pure black for OLED screens: no gradient, neutral greys. */
 :root[data-theme="black"] {
@@ -29,6 +32,7 @@
   --focus-bg: #0a5fd8; --focus-ring: #fff;
   --dlg-bg: #000; --toast-bg: #000; --center-bg: #000; --center-sub: #fff;
   --focus-sub: #fff; --panel-line: #fff; --info: #fff;
+  --btn-bg: #000; --btn-line: inset 0 0 0 2px #fff; --btn-ring: 0 0 0 4px #fff;
 }
 :root[data-theme="contrast"] .row.focus, :root[data-theme="contrast"] .btn.focus { box-shadow: 0 0 0 4px #fff; }
 :root[data-theme="contrast"] #hints, :root[data-theme="contrast"] #statusbar { border-top: 2px solid #fff; }
@@ -176,10 +180,10 @@ svg { display: block; }
 .menubar { left: 70px; top: var(--menu-top); display: flex; gap: 16px; }
 .mbtn {
   height: var(--menu-h); padding: 0 calc(26px * var(--fs)) 0 calc(18px * var(--fs)); border-radius: 999px;
-  display: flex; align-items: center; gap: calc(12px * var(--fs)); background: rgba(255, 255, 255, .07);
-  box-shadow: 0 0 0 2px var(--panel-line); font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: calc(12px * var(--fs)); background: var(--btn-bg);
+  box-shadow: var(--btn-line); font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--text);
 }
-.mbtn.focus { background: var(--focus-bg); box-shadow: 0 0 0 4px var(--focus-ring); }
+.mbtn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .menubar.fit1 .mbtn.opt { padding: 0 calc(18px * var(--fs)); }
 .menubar.fit1 .mbtn.opt .mlab, .menubar.fit2 .mpre { display: none; }
 .mico { display: flex; color: var(--dim); }
@@ -313,17 +317,17 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .home-sub { left: 140px; top: calc(60px + 76px * var(--fs)); font-size: calc(28px * var(--fs)); color: var(--dim); }
 .home-actions { right: 140px; top: 66px; display: flex; gap: 20px; }
 .home-btn {
-  height: calc(64px * var(--fs)); padding: 0 32px 0 12px; border-radius: 40px;
-  display: flex; align-items: center; gap: 12px; background: var(--panel); box-shadow: 0 0 0 2px var(--panel-line);
+  height: calc(64px * var(--fs)); padding: 0 32px 0 12px; border-radius: 999px;
+  display: flex; align-items: center; gap: 12px; background: var(--btn-bg); box-shadow: var(--btn-line);
   font-size: calc(28px * var(--fs)); font-weight: 700; color: var(--text);
 }
-.home-btn.focus { background: var(--focus-bg); box-shadow: 0 0 0 4px var(--focus-ring); }
+.home-btn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .home-btn.focus .gear { color: var(--text); }
 .home-btn .gear { width: calc(34px * var(--fs)); height: calc(34px * var(--fs)); color: var(--dim); }
 [data-compact="1"] .home-btn .gear { display: none; }
 .home-btn.warn, .home-btn.warn .gear { color: var(--warn); }
-.home-btn.warn { box-shadow: 0 0 0 2px var(--warn); }
-.home-btn.warn.focus { background: var(--warn); color: #1a1300; box-shadow: 0 0 0 4px var(--focus-ring); }
+.home-btn.warn { box-shadow: inset 0 0 0 2px var(--warn); }
+.home-btn.warn.focus { background: var(--warn); color: #1a1300; box-shadow: var(--btn-ring); }
 .home-btn.warn.focus .gear { color: #1a1300; }
 /* The storage list: internal drives, then external ones, each under a title.
    It scrolls above the hints bar; the padding keeps the focus ring inside it. */
@@ -410,17 +414,17 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
   background: var(--warn); color: #1a1a1a; font-weight: 700; text-align: center; line-height: 28px;
   clip-path: polygon(50% 0, 100% 100%, 0 100%); font-size: calc(16px * var(--fs)); }
 .rbtn {
-  height: 92px; border-radius: 46px; display: flex; align-items: center; justify-content: center;
+  height: 92px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
   font-size: calc(34px * var(--fs)); font-weight: 700; gap: 20px;
 }
 .cutbtn, .movebtn, .clearbtn { top: 696px; width: 207px; font-size: calc(30px * var(--fs));
-  background: rgba(47, 125, 225, .35); box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset; }
+  background: rgba(47, 125, 225, .35); box-shadow: var(--btn-line); }
 .cutbtn { left: 1160px; }
 .movebtn { left: 1386px; }
-.clearbtn { left: 1613px; background: transparent; }
-.cutbtn.focus, .movebtn.focus, .clearbtn.focus { background: var(--accent); box-shadow: 0 0 0 5px #fff; }
+.clearbtn { left: 1613px; background: var(--btn-bg); }
+.cutbtn.focus, .movebtn.focus, .clearbtn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .delbtn { left: 1160px; top: 808px; width: 660px; background: rgba(229, 72, 77, .6); }
-.delbtn.focus { background: var(--danger); box-shadow: 0 0 0 5px #fff; }
+.delbtn.focus { background: var(--danger); box-shadow: var(--btn-ring); }
 
 /* ---------------------------------------------------------------- dialog */
 #dialog:empty { display: none; }
@@ -448,11 +452,12 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
    only the focused choice is lit, the current one has its check. A lead button
    (System) fills its own row, apart from the rest. */
 .dlg .btns.grid.list { gap: 6px 16px; }
-.dlg .btns.list .btn { justify-content: flex-start; padding: 0 28px; box-shadow: none; }
+.dlg .btns.list .btn { justify-content: flex-start; padding: 0 28px; background: transparent; box-shadow: none; }
+.dlg .btns.list .btn.focus { background: var(--focus-bg); }
 .dlg .btns.list .btn.cur:not(.focus) { background: transparent; box-shadow: none; }
-.dlg .btns.list .btn.cur.focus { box-shadow: 0 0 0 4px #fff; }
-.dlg .btns.list .btn.lead { grid-column: 1 / -1; margin-bottom: 18px; background: rgba(255, 255, 255, .06); }
-.dlg .btns.list .btn.lead.focus { background: var(--accent); }
+.dlg .btns.list .btn.cur.focus { box-shadow: var(--btn-ring); }
+.dlg .btns.list .btn.lead { grid-column: 1 / -1; margin-bottom: 18px; background: var(--btn-bg); }
+.dlg .btns.list .btn.lead.focus { background: var(--focus-bg); }
 /* A dialog's text field. */
 .dlg .field { display: block; margin-top: 26px; border-radius: 20px; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset; }
 .dlg .field.focus { box-shadow: 0 0 0 4px #fff; }
@@ -463,15 +468,15 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 .dlg .field.lower input::placeholder { text-transform: none; }
 /* A list's current choice: green like a selected row, with a check. */
 .btn.cur { background: rgba(47, 191, 85, .16); box-shadow: 0 0 0 3px #2fbf55 inset; }
-.btn.cur.focus { background: var(--accent); box-shadow: 0 0 0 3px #2fbf55 inset, 0 0 0 4px #fff; }
+.btn.cur.focus { background: var(--focus-bg); box-shadow: 0 0 0 3px #2fbf55 inset, var(--btn-ring); }
 .btn .chk { position: absolute; right: 30px; width: calc(40px * var(--fs)); height: calc(40px * var(--fs)); padding: 6px;
             box-sizing: border-box; border-radius: 50%; background: #2fbf55; color: #fff; }
 .btn {
-  position: relative; overflow: hidden; flex: 1; height: 72px; border-radius: 36px; font-size: calc(30px * var(--fs)); font-weight: 700;
-  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .3) inset;
+  position: relative; overflow: hidden; flex: 1; height: 72px; border-radius: 999px; font-size: calc(30px * var(--fs)); font-weight: 700;
+  display: flex; align-items: center; justify-content: center; background: var(--btn-bg); box-shadow: var(--btn-line);
 }
 .btns.one .btn { flex: 0 0 300px; }
-.btn.focus { background: var(--accent); box-shadow: 0 0 0 4px #fff; }
+.btn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .btn.danger.focus { background: #94302f; }
 .btn .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--danger); }
 .btn span { position: relative; }
@@ -520,21 +525,21 @@ html[data-screen="browse"] .ctitle { top: calc(132px + var(--path-h)); }
 
 /* Choice buttons and the stepper. */
 .sctl { display: flex; align-items: center; gap: 16px; margin-top: auto; }
-.sbtn { flex: 1 1 0; min-width: 0; height: calc(68px * var(--fs)); border-radius: 18px; padding: 0 12px;
+.sbtn { flex: 1 1 0; min-width: 0; height: calc(68px * var(--fs)); border-radius: 999px; padding: 0 12px;
         display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden;
         font-size: calc(26px * var(--fs)); font-weight: 700; color: var(--dim);
-        background: rgba(255, 255, 255, .06); box-shadow: 0 0 0 2px rgba(255, 255, 255, .22) inset; }
+        background: var(--btn-bg); box-shadow: var(--btn-line); }
 .sbtn.sel { background: var(--accent); color: var(--text); box-shadow: none; }
 .sbtn.list { color: var(--text); gap: 16px; }
 /* A language's flag (LANG_FLAGS) before its name: in the Language list and on its Settings card. */
 .flag { flex: none; width: calc(42px * var(--fs)); height: calc(28px * var(--fs)); border-radius: 4px;
         box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .3); position: relative; }
 .flag.globe { width: calc(32px * var(--fs)); height: calc(32px * var(--fs)); border-radius: 50%; box-shadow: none; }
-.sbtn.focus { color: var(--text); box-shadow: 0 0 0 4px var(--focus-ring); }
+.sbtn.focus { color: var(--text); box-shadow: var(--btn-ring); }
 .sbtn.step { flex: 0 0 calc(96px * var(--fs)); font-size: calc(40px * var(--fs)); color: var(--text); }
 .sbtn.step.off { opacity: .35; }
 .sval { flex: 1; text-align: center; font-size: calc(36px * var(--fs)); font-weight: 700; }
-:root[data-theme="contrast"] .sbtn.focus { box-shadow: 0 0 0 4px #fff, 0 0 0 7px #000; }
+:root[data-theme="contrast"] .sbtn.focus { box-shadow: var(--btn-ring), 0 0 0 7px #000; }
 
 /* ---------------------------------------------------------------- about */
 .about h2 { display: flex; align-items: center; gap: 20px; margin-bottom: 10px; }
