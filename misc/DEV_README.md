@@ -138,8 +138,12 @@ What this project does about it:
 
 ### Symptom
 
-Without the payload, nothing listens on the port, so the PS5 browser shows
-its own network error page. The user gets no hint about what to do.
+This usually happens when the user opens the app from its application tile
+(Media tab on the home screen) while the payload is not running, for example
+after a reboot. The tile only opens `http://127.0.0.1:<port>/` in the browser
+(see [Home screen tile](#home-screen-tile-with-the-app-icon-media)). Without
+the payload, nothing listens on the port, so the PS5 browser shows its own
+network error page. The user gets no hint about what to do.
 
 ### Cause
 
