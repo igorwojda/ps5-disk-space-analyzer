@@ -3217,7 +3217,7 @@ function placeTabPill(main) {
   if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
 }
 
-// The lists of Folders and Biggest Files (wrapRows) and the chart fade over
+// The Biggest Files list (not a folder's contents) and the chart fade over
 // when they show something else: the old one, left on the page as a ghost
 // (no clicks, no data-act), fades out over the new one, which fades in. A
 // list is drawn afresh by every render, so its fade-in is carried on from
@@ -3274,7 +3274,7 @@ function render() {
   const now = performance.now();
   let chartFade = true;
   if (browse) {
-    const oldRows = main.querySelector('.rows.wrap:not(.ghost)');
+    const oldRows = main.querySelector('.rows.fades:not(.ghost)');
     if (rowsSig && rowsSig !== rowsFade.sig) {
       if (oldRows) ghost(oldRows);
       rowsFade.at = now;
@@ -3293,7 +3293,7 @@ function render() {
   }
   if (kept) kept.insertAdjacentHTML('beforebegin', html);
   else main.insertAdjacentHTML('afterbegin', html);
-  const rowsBox = rowsSig && main.querySelector('.rows.wrap:not(.ghost)');
+  const rowsBox = rowsSig && main.querySelector('.rows.fades:not(.ghost)');
   if (rowsBox && now - rowsFade.at < FADE_MS) {
     rowsBox.classList.add('fadein');
     rowsBox.style.animationDelay = `${Math.round(rowsFade.at - now)}ms`;
@@ -3635,11 +3635,12 @@ function listRows(list, scroll, vis, draw, menu = true) {
 // More are drawn than fit, in steps of vis around the scroll, so a row keeps
 // its place among them while the list scrolls; fitRows then moves them so the
 // first row is at the top (at the end, the last at the bottom).
-function wrapRows(list, fk, sk, vis, draw, id) {
-  // Another folder, tab, sort or filter, or items added or gone: render() fades the list over.
-  rowsSig = [id, S.sort, S.btype, list.length].join('|');
+// fade: false for a folder's contents, which change at once as folders open and close.
+function wrapRows(list, fk, sk, vis, draw, id, fade = true) {
+  // Another tab, sort or filter, or items added or gone: render() fades the list over.
+  if (fade) rowsSig = [id, S.sort, S.btype, list.length].join('|');
   const lo = Math.max(0, (Math.floor(S[sk] / vis) - 1) * vis), hi = Math.min(list.length, lo + 4 * vis);
-  let h = `<div class="abs rows m wrap" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
+  let h = `<div class="abs rows m wrap${fade ? ' fades' : ''}" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
   for (let i = lo; i < hi; i++) h += draw(list[i], i);
   return h + '</div></div>';
 }
@@ -3833,7 +3834,7 @@ function crumbTitle(parts, tid, meta) {
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, fk, sk) {
   let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
-  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S[fk], 0, n.size), `${sk}:${n.path}`);
+  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S[fk], 0, n.size), `${sk}:${n.path}`, false);
   if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
   h += scrollbar(S[sk], n.children.length);
   buildChart(n);
