@@ -108,16 +108,24 @@ const SERVER_TEXT = [
   // Shown before deleting the item.
   'Removes this Playden game\'s PS5 title through the console. Its files stay, and Playden offers to finish its setup again.',
   'Uninstalls the game through the console, as the home screen does: its update and add-ons go too. Saves stay.',
+  'Uninstalls the app through the console, as the home screen does: its update and add-ons go too. Saves stay.',
   'Uninstalls the update through the console: the game stays, back to its first version. Saves stay.',
+  'Uninstalls the update through the console: the app stays, back to its first version. Saves stay.',
   'Uninstalls the add-on through the console: the game stays. Saves stay.',
   'Uninstalls the game\'s add-ons through the console: the game stays. Saves stay.',
   'Uninstalls this Playden game: its PS5 title goes through the console, and Playden is told to forget it. Saves stay.',
   // Playden runs PC games: each has a folder that stands in for Windows.
   'A Playden game\'s Windows folder: its saves are in it.',
   'Deleting part of a game can stop it from starting. Delete the whole game to uninstall it.',
+  'Deleting part of an app can stop it from starting. Delete the whole app to uninstall it.',
   // A game's disk image or folder that the game runs from.
   'The game runs from this. Deleting it breaks the game.',
+  'The app runs from this. Deleting it breaks the app.',
   'The game\'s home screen info: its tile can lose its name or picture.',
+  'The app\'s home screen info: its tile can lose its name or picture.',
+  // One game's saves folder: the first while deleting saves is off in Settings.
+  'Game saves. Protected: allow deleting saves in Settings.',
+  'Game saves. Deleted saves can\'t be recovered.',
   'Contains user profile data such as saves.',
   'Contains user profile data. Game saves in it are kept.',
 

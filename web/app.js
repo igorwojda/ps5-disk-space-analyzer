@@ -961,7 +961,7 @@ function gameItem(g) {
     id: p.node != null ? p.node : null, parentId: p.parent != null ? p.parent : -1,
     cid: 'p:' + p.path, gid: g.id, path: p.path, name: p.cat === 'Game' ? gameFiles : p.cat, cat: true, title, volume: p.volume,
     size: p.size, files: p.files, mtime: p.mtime, dir: p.dir !== false, error: p.error, protected: p.protected, save: p.save, warn: p.warn,
-    uninstall: p.uninstall, removedWith: p.removedWith,
+    note: p.note, noteSafe: p.noteSafe, uninstall: p.uninstall, removedWith: p.removedWith,
   }));
   // The install folder first, then the rest biggest first (as sent).
   const main = (p) => (MAIN_FILES.includes(p.name) ? 0 : 1);
@@ -3751,7 +3751,8 @@ function renderBrowse() {
   const mapMode = S.chart !== 'rings';
   let info2 = '';
   const croot = S.tab === 0 ? S.node : fileTab() ? S.rootNode : S.gnode || S.game || gamesRoot();
-  if (croot && (!isGamesTab() || S.gameList.length) && (S.tab !== 4 || S.clean.length)) {
+  const chartShown = !!croot && (!isGamesTab() || S.gameList.length > 0) && (S.tab !== 4 || S.clean.length > 0);
+  if (chartShown) {
     const f = focusedItem();
     const info = S.hover || f || croot;
     const name = nodeName(info);
@@ -3786,10 +3787,23 @@ function renderBrowse() {
   }
   const ctHtml = ct ? `<div class="ct-n">${esc(ct.name)}${ct.sub ? `<span class="tid">${esc(ct.sub)}</span>` : ''}</div>
       ${ct.game ? `<div class="ct-g ellipsis">${esc(ct.game)}</div>` : ''}` : '';
+  // Under the chart, what the payload says about the focused item, in the
+  // language shown: Clean Up's reason for it (its own tab has it on the card),
+  // then what deleting it would warn about, as Review & clean says it. No
+  // warning for a locked item (the hints bar says why), except saves: they
+  // are locked only until Settings allows deleting them.
+  const wi = chartShown && !S.hover ? focusedItem() : null;
+  const lock = wi && lockReason(wi);
+  let warnHtml = '';
+  if (wi && wi.note && S.tab !== 4) warnHtml += `<div class="note${wi.noteSafe ? ' safe' : ''}">${esc(ts(wi.note))}</div>`;
+  if (wi && wi.warn && (!lock || lock === LOCKS.saves)) warnHtml += `<div>${esc(ts(wi.warn))}</div>`;
   if (mapMode) {
     h += `<div class="abs mapcol"><div class="ctitle">${ctHtml}</div><div class="mapbox"></div>
-      <div class="mapinfo">${info2}</div></div>`;
-  } else if (ct) h += `<div class="abs ctitle">${ctHtml}</div>`;
+      <div class="mapinfo">${info2}</div><div class="cinfo">${warnHtml}</div></div>`;
+  } else {
+    if (ct) h += `<div class="abs ctitle">${ctHtml}</div>`;
+    if (chartShown) h += `<div class="abs cinfo">${warnHtml}</div>`;
+  }
 
   let hints = hint('cross', fileTab() ? t('Show in folder') : t('Open'), 'confirm') + hint('circle', t('Back'), 'back') +
     hint('square', t('item|Select'), 'mark') + hint('dpad', t('navigate|Move')) + hint('lstick', t('Cursor'));

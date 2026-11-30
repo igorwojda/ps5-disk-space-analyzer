@@ -250,6 +250,11 @@ std::vector<std::string> GameSources(const std::string& id) {
   return out;
 }
 
+bool IsAppTitle(const std::string& id) {
+  std::string kind = LookupGame(id, "").kind;
+  return !kind.empty() && kind != "game";
+}
+
 std::string GameRunsFrom(const std::string& path) {
   size_t s = path.find_last_of('/');
   std::string id = EmbeddedGameId(s == std::string::npos ? path : path.substr(s + 1));

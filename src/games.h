@@ -128,6 +128,9 @@ std::string EmbeddedIdCategory(const std::string& path);
 // folder) name, /data read as /user/data. Empty for a game run from its own
 // install.
 std::vector<std::string> GameSources(const std::string& id);
+// True for an app (a media or homebrew app, the Apps tab), false for a game
+// or a title not known.
+bool IsAppTitle(const std::string& id);
 // The title ID of the game that runs from `path` (GameSources), or "".
 std::string GameRunsFrom(const std::string& path);
 // What a game dump at `path` of game `id` is: "Game image" (the game runs
