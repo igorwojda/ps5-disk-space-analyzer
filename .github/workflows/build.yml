@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Used by release.yml to build the tagged commit.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to build"
+        type: string
+        required: true
+
+jobs:
+  ps5:
+    name: Build PS5 payload
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      # The SDK uses the host clang and lld (found through llvm-config).
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm cmake
+
+      - name: Install PS5 toolchain
+        run: make toolchain
+
+      - name: Build
+        run: make package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disk-space-analyzer-elf
+          path: dist/disk-space-analyzer.elf
+          if-no-files-found: error
