@@ -2033,7 +2033,7 @@ function input(a, src) {
 // buttons in the top right corner or -2 for the cards in the Other section
 // below the storages (S.hbtn picks the button or card in that row).
 const HOME_BTNS = {
-  '-3': [['Update', 'warn', () => askInstallFromCatalog(), 'warn'],
+  '-3': [['Update', 'warn', () => explainUpdatesOff(), 'warn'],
     ['Settings', 'gear', () => openSettings()], ['About', 'info', () => openAbout()]],
   '-2': [['Export Report', 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };

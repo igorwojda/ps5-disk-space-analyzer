@@ -1182,7 +1182,7 @@ void ApiHandle(const Request& req, Response& res) {
                                                      : UpdateCheck::kAuto);
     Json(res, 200, "{\"state\":" + Str(u.state) + ",\"checking\":" + (u.checking ? "true" : "false") +
                        ",\"unmanaged\":" + (u.unmanaged ? "true" : "false") +
-                       ",\"reachable\":" + (u.reachable ? "true" : "false") + ",\"current\":" + Str(u.current) + ",\"latest\":" +
+                       ",\"pldmgr\":" + Str(u.pldmgr) + ",\"current\":" + Str(u.current) + ",\"latest\":" +
                        Str(u.latest) + ",\"error\":" + Str(u.error) + ",\"notes\":" + NotesJson(u.notes) + "}");
     return;
   }

@@ -6,15 +6,17 @@
 // stores the new version and starts it, so autoload starts the new one too.
 // Home shows an Update card (also first in the Options menu). While the update
 // runs, the updating screen shows a spinning circle; the new copy replaces this
-// one and the page reloads. A copy Payload Manager cannot update gets a
-// yellow Update button on home instead, telling how to get updates.
+// one and the page reloads. When Payload Manager runs but cannot update this
+// copy (API off, too old, or not installed from its catalog), home shows a
+// yellow Update button instead, telling why and how to get updates.
 'use strict';
 
 // A newer version. The server checks when asked and keeps the answer.
 const updateReady = () => !!S.update && (S.update.state === 'available' || S.update.state === 'failed');
-// Payload Manager answered but did not install this copy from its catalog, so
-// it gets no updates: home shows the yellow Update button.
-const updatesOff = () => !!S.update && !!S.update.unmanaged;
+// Payload Manager runs but cannot update this copy: its API is off, it is too
+// old, or it did not install this copy from its catalog. Home shows the yellow
+// Update button. Not when it is not running: the app may be used without it.
+const updatesOff = (u = S.update) => !!u && (!!u.unmanaged || u.pldmgr === 'off' || u.pldmgr === 'no_api');
 
 // Asks for a fresh check (the server skips it when the last one is under a
 // minute old) and follows it until it ends. A known update stays shown meanwhile.
@@ -42,6 +44,13 @@ async function loadUpdate() {
   }
 }
 
+// Why Payload Manager could not be asked (the server's `pldmgr`).
+const PLDMGR_TEXT = {
+  down: 'Payload Manager did not answer. Is it running?',
+  off: "Payload Manager's API is turned off. Turn it on in Payload Manager's settings.",
+  no_api: 'This Payload Manager version cannot update apps. Update Payload Manager.',
+};
+
 // About's Check for updates: always asks Payload Manager for a fresh catalog,
 // then tells what it found.
 async function checkUpdateManually() {
@@ -62,9 +71,9 @@ async function checkUpdateManually() {
   if (u.state !== 'error' && u.state !== 'checking') S.update = u;
   if (S.screen === 'home') render();
   if (S.dialog !== d) return;  // closed while checking
-  if (u.unmanaged) askInstallFromCatalog();
+  if (updatesOff(u)) explainUpdatesOff(u);
   else if (updateReady()) askUpdate();
-  else if (u.state === 'none' && !u.reachable) showDialog({ title: 'Could not check for updates', lines: ['Payload Manager did not answer. Is it running?'] });
+  else if (u.state === 'none' && u.pldmgr !== 'ok') showDialog({ title: 'Could not check for updates', lines: [PLDMGR_TEXT[u.pldmgr] || PLDMGR_TEXT.down] });
   else if (u.state === 'none') showDialog({ title: 'No update', lines: [`v${u.current} is the latest version.`] });
   else showDialog({ title: 'Could not check for updates', lines: [u.error || 'Try again in a moment.'] });
 }
@@ -94,11 +103,14 @@ function askUpdate() {
   });
 }
 
-// Home's yellow Update button (updatesOff): tells how to get updates.
-function askInstallFromCatalog() {
+// Home's yellow Update button (updatesOff): tells why there are no updates and
+// how to get them.
+function explainUpdatesOff(u = S.update) {
+  const how = u && (u.pldmgr === 'off' || u.pldmgr === 'no_api') ? PLDMGR_TEXT[u.pldmgr]
+    : 'To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog.';
   showDialog({
     title: 'Update',
-    lines: ['In-app updates are disabled. To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog.'],
+    lines: ['In-app updates are disabled.', how],
     link: ['github.com/itsPLK/ps5-payload-manager', 'https://github.com/itsPLK/ps5-payload-manager'],
   });
 }

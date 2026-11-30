@@ -130,16 +130,24 @@ std::string ErrorText(const Reply& r) {
 
 }  // namespace
 
-bool FindCopy(bool refresh, Copy* out, bool* answered) {
-  if (answered) *answered = false;
+bool FindCopy(bool refresh, Copy* out, Reach* reach) {
+  Reach ignored;
+  if (!reach) reach = &ignored;
+  *reach = Reach::kDown;
   Reply info;
-  if (!Request("GET", "info", kQuickSec, &info)) return false;  // not running
-  if (info.status != 200 || !JsonBool(info.body, "ok")) {
-    Log("update: Payload Manager has no API (%d), no updates", info.status);
+  if (!Request("GET", "info", kQuickSec, &info)) {
+    Log("update: Payload Manager did not answer (not running?), no updates");
     return false;
   }
+  if (info.status != 200 || !JsonBool(info.body, "ok")) {
+    Log("update: Payload Manager has no API (%d), no updates", info.status);
+    *reach = Reach::kNoApi;
+    return false;
+  }
+  // /info answers even with the API off, saying so.
   if (!JsonBool(info.body, "enabled", true)) {
     Log("update: Payload Manager's API is turned off, no updates");
+    *reach = Reach::kOff;
     return false;
   }
   Reply st;
@@ -148,7 +156,7 @@ bool FindCopy(bool refresh, Copy* out, bool* answered) {
     Log("update: Payload Manager status failed (%d), no updates", st.status);
     return false;
   }
-  if (answered) *answered = true;
+  *reach = Reach::kAnswered;
   // Of the copies it can update, the one with the newest catalog version.
   bool found = false;
   for (const std::string& s : JsonObjects(st.body, "slots")) {

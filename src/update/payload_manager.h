@@ -19,12 +19,19 @@ struct Copy {
   std::string latest;  // newest version in its catalog, without "v"; empty when it could not be read
 };
 
+// How far FindCopy got with Payload Manager.
+enum class Reach {
+  kDown,      // no answer (not running), or listing its copies failed
+  kNoApi,     // it answered, but has no payload API (too old)
+  kOff,       // its API is turned off in its settings
+  kAnswered,  // it listed its copies of this app
+};
+
 // True when Payload Manager runs, its API is on, and it installed this app
-// from a catalog it can update from. False otherwise (the app is updated
-// from GitHub then). `refresh` asks for a fresh catalog. `answered` (when
-// given) is true when Payload Manager listed its copies of this app, so a
-// false return means it has none it can update, not that it could not be asked.
-bool FindCopy(bool refresh, Copy* out, bool* answered = nullptr);
+// from a catalog it can update from. False otherwise. `refresh` asks for a
+// fresh catalog. `reach` (when given) tells why a false return happened:
+// kAnswered means it has no copy it can update, not that it could not be asked.
+bool FindCopy(bool refresh, Copy* out, Reach* reach = nullptr);
 
 // Replaces the stored file with the catalog's newest version (nothing
 // happens when it already has it). `slot` may change; `version` is the

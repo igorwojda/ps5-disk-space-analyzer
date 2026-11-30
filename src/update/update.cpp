@@ -30,7 +30,7 @@ struct State {
   std::string state = "idle";
   bool checking = false;
   bool unmanaged = false;  // see UpdateStatus
-  bool reachable = false;  // see UpdateStatus
+  std::string pldmgr;      // see UpdateStatus
   bool refresh = false;  // the running check asks Payload Manager for a fresh catalog
   time_t checked = 0, refreshed = 0;
   std::string slot;  // Payload Manager's copy to update
@@ -79,8 +79,9 @@ void* CheckThread(void*) {
     refresh = g.refresh;
   }
   pldmgr::Copy copy;
-  bool answered = false;
-  bool managed = pldmgr::FindCopy(refresh, &copy, &answered);
+  pldmgr::Reach reach;
+  bool managed = pldmgr::FindCopy(refresh, &copy, &reach);
+  bool answered = reach == pldmgr::Reach::kAnswered;
   bool ok = !managed || !copy.latest.empty();
   bool newer = managed && ok && CompareVersions(copy.latest, APP_VERSION) > 0;
   if (newer) ReadNotes(copy.latest);
@@ -89,7 +90,10 @@ void* CheckThread(void*) {
   g.checking = false;
   g.checked = std::time(nullptr);
   g.unmanaged = answered && !managed;
-  g.reachable = answered;
+  g.pldmgr = answered                       ? "ok"
+             : reach == pldmgr::Reach::kOff   ? "off"
+             : reach == pldmgr::Reach::kNoApi ? "no_api"
+                                              : "down";
   if (!ok) {
     Log("update check failed: Payload Manager could not read its catalog");
     // A failed check does not hide an update already found, and an install
@@ -181,7 +185,7 @@ UpdateStatus GetUpdateStatus(UpdateCheck check) {
   s.state = g.state == "idle" ? "checking" : g.state;
   s.checking = g.checking;
   s.unmanaged = g.unmanaged;
-  s.reachable = g.reachable;
+  s.pldmgr = g.pldmgr;
   s.current = APP_VERSION;
   s.latest = g.latest;
   s.error = g.error;

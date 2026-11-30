@@ -30,8 +30,10 @@ struct UpdateStatus {
   // (sent to the ELF loader, uploaded, or from a removed source): no updates
   // until it is installed from the catalog. False when it could not be asked.
   bool unmanaged = false;
-  // The last check reached Payload Manager. False before the first one ends.
-  bool reachable = false;
+  // What the last check got from Payload Manager: "ok" (it answered),
+  // "down" (no answer), "no_api" (too old for updates), "off" (its API is
+  // turned off). Empty before the first check ends.
+  std::string pldmgr;
   std::string current;    // APP_VERSION
   std::string latest;     // newest version, without the leading "v"
   std::string error;
