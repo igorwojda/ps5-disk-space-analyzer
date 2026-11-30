@@ -294,7 +294,15 @@ class Finder {
   void Walk(Node* n, const std::string& path) {
     if (n->isMount || out_.size() >= 500) return;
     // Saves never, even when the settings allow deleting them.
-    if (n->parent && (IsLocked(path) || IsSavePath(path))) return;
+    if (n->parent && IsSavePath(path)) return;
+    // A locked folder is never listed itself, but what is in it may be: /user/data,
+    // homebrew and /user/patch are locked only as a whole. Inside a locked
+    // location (/system, this app) everything is locked, so nothing is listed.
+    if (n->parent && IsLocked(path)) {
+      if (n->isDir)
+        for (Node* c : n->children) Walk(c, path + "/" + c->name);
+      return;
+    }
     std::string parent = path.substr(0, path.find_last_of('/'));
     if (EndsWith(parent, "/homebrew")) {
       std::string id = EmbeddedGameId(n->name);
