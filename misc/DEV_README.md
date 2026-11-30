@@ -129,7 +129,7 @@ the tile.
 What this project does about it:
 
 - **Readable message instead of a network error:** opening the tile (or a
-  bookmark) while the payload is not running shows "Disk Space Analyzer is
+  bookmark) while the payload is not running shows "`<App Name>` is
   not running" and how to start it (from the payload manager, or by sending
   the ELF to the loader on port 9021), not the browser's "Can't connect to
   the internet" page.
@@ -326,7 +326,7 @@ then gives the reason, and links to Payload Manager:
 | :--- | :--- |
 | API turned off | "Payload Manager's API is turned off. Turn it on in Payload Manager's settings." |
 | Too old | "This Payload Manager version cannot update apps. Update Payload Manager." |
-| Not from its catalog | "To enable them, install the **Disk Space Analyzer** payload from the Payload Manager catalog." |
+| Not from its catalog | "To enable them, install the **`<App Name>`** payload from the Payload Manager catalog." |
 
 "Not from its catalog" means the copy was sent to the ELF loader, uploaded by
 hand, or installed from a source that was removed later. With the API turned
