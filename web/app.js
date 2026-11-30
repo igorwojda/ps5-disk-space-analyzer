@@ -581,11 +581,15 @@ let scanCancelled = false;
 
 // ================================================================ helpers
 
+// Lists whose rows are as tall as their text (wrapRows): vis is the most
+// rows that fit, and fitRows, once they are drawn, scrolls on as far as the
+// focused row needs. Their end needs no stop here: fitRows lines it up.
+const WRAP_LISTS = new Set(['scroll', 'nscroll', 'bscroll']);
 function clampList(focusKey, scrollKey, count, vis = VIS) {
   S[focusKey] = Math.max(0, Math.min(S[focusKey], count - 1));
   if (S[focusKey] < S[scrollKey]) S[scrollKey] = S[focusKey];
   if (S[focusKey] >= S[scrollKey] + vis) S[scrollKey] = S[focusKey] - vis + 1;
-  S[scrollKey] = Math.max(0, Math.min(S[scrollKey], Math.max(0, count - vis)));
+  S[scrollKey] = Math.max(0, Math.min(S[scrollKey], Math.max(0, count - (WRAP_LISTS.has(scrollKey) ? 1 : vis))));
 }
 
 // List order, from the menu bar's Sort: by size, name or date, each either
@@ -3112,6 +3116,7 @@ function render() {
   const slide = playSlides(main, before);
   if (S.screen === 'browse' && chart.el) placeChart(main, kept);
   slide();
+  if (S.screen === 'browse') fitRows(main);
   placeTabPill(main);
   $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
@@ -3356,7 +3361,7 @@ function fileRow(item, i, focused) {
     ${checkbox(item, i)}<div class="fbody"><div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
-      <div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+      <div class="folder ellipsis">${breakPath(shortPath(item.folder))}</div>
       <div class="meta">${tag}${when}</div>
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div></div>
   </div>`;
@@ -3421,6 +3426,9 @@ function row(item, i, focused, style, parentSize) {
   </div>`;
 }
 
+// A path for a row that shows it whole: it breaks onto the next line after a slash.
+const breakPath = (p) => esc(p).replace(/\//g, '/<wbr>');
+
 // Paths relative to the scanned storage read better.
 function shortPath(p) {
   const root = S.storage ? S.storage.path : '';
@@ -3438,6 +3446,55 @@ function listRows(list, scroll, vis, draw, menu = true) {
   return h + '</div>';
 }
 
+// Folders and Biggest Files: rows as tall as their whole name, path and tag.
+// More are drawn than fit, in steps of vis around the scroll, so a row keeps
+// its place among them while the list scrolls; fitRows then moves them so the
+// first row is at the top (at the end, the last at the bottom).
+function wrapRows(list, fk, sk, vis, draw, id) {
+  const lo = Math.max(0, (Math.floor(S[sk] / vis) - 1) * vis), hi = Math.min(list.length, lo + 4 * vis);
+  let h = `<div class="abs rows m wrap" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
+  for (let i = lo; i < hi; i++) h += draw(list[i], i);
+  return h + '</div></div>';
+}
+
+// Where the rows of the list on screen were last drawn: which row is first and
+// how far down it starts, for that list (wrapRows' id).
+let rowsPlace = null;
+// Once a wrapRows list is laid out: scrolls on until the focused row shows
+// whole, moves the rows up to the scroll (or, at the end, the last to the
+// bottom) and hides those outside. Rows that moved are drawn at once, as any
+// list's are when it scrolls, so the lit place stays where it is.
+function fitRows(main) {
+  const box = main.querySelector('.rows.wrap'), inner = box && box.firstElementChild;
+  const rows = inner ? [...inner.children] : [];
+  if (!rows.length) return;
+  const { fk, sk, list: id } = box.dataset, n = +box.dataset.n, H = box.clientHeight;
+  const lo = +rows[0].dataset.i, last = lo + rows.length - 1;
+  const top = (i) => rows[i - lo].offsetTop, bottom = (i) => top(i) + rows[i - lo].offsetHeight;
+  const f = Math.max(lo, Math.min(S[fk], last));
+  let s = Math.max(lo, Math.min(S[sk], f));
+  while (s < f && bottom(f) - top(s) > H) s++;
+  S[sk] = s;
+  let shift = top(s);
+  const end = last === n - 1 && bottom(last) - shift <= H;
+  if (end) shift = Math.max(top(lo), bottom(last) - H);
+  inner.style.transform = shift ? `translateY(${-shift}px)` : '';
+  let first = '';
+  for (const r of rows) {
+    const y = r.offsetTop - shift, out = y + r.offsetHeight <= 0 || y >= H;
+    r.style.visibility = out ? 'hidden' : '';
+    if (!out && !first) first = `${r.dataset.i}/${y}`;
+  }
+  box.classList.toggle('cut', shift < top(s));  // the row above peeks in, cut at the top
+  if (rowsPlace && rowsPlace.id === id && rowsPlace.first !== first) {
+    for (const el of inner.querySelectorAll(SLIDE_SEL)) slides.delete(slideKey(el));
+    inner.classList.add('now');
+    void inner.offsetWidth;
+    inner.classList.remove('now');
+  }
+  rowsPlace = { id, first };
+}
+
 function scrollbar(first, total, vis = VIS, review = false) {
   if (total <= vis) return '';
   const h = review ? ROWS_H : LIST_H, th = Math.max(40, h * vis / total), ty = (h - th) * first / Math.max(1, total - vis);
@@ -3448,11 +3505,11 @@ function renderBrowse() {
   const st = S.storage || {};
   let h = header(ts(st.name || ''), st.path || '', true) + '<div class="abs panel"></div>' + menuBar();
   if (S.tab === 0 && S.node) {
-    h += folderPanel(S.node, S.focus, S.scroll);
+    h += folderPanel(S.node, 'focus', 'scroll');
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">${esc(t('Biggest files'))}</div>
       <div class="abs panel-meta">${esc(topMeta(S.biggest.length))}${sortMeta()}</div>`;
-    h += listRows(S.biggest, S.bscroll, BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
+    h += wrapRows(S.biggest, 'bfocus', 'bscroll', BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0), 'biggest');
     if (!S.biggest.length) h += `<div class="abs empty">${esc(noneMeta())}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length, BVIS);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
@@ -3460,7 +3517,7 @@ function renderBrowse() {
   } else if (S.tab === 4) {
     h += renderCleanup();
   } else if (isGamesTab() && S.gnode) {
-    h += folderPanel(S.gnode, S.nfocus, S.nscroll);
+    h += folderPanel(S.gnode, 'nfocus', 'nscroll');
   } else if (isGamesTab()) {
     h += renderGames();
   }
@@ -3587,11 +3644,11 @@ function crumbTitle(parts, tid, meta) {
 }
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
-function folderPanel(n, focus, scroll) {
+function folderPanel(n, fk, sk) {
   let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
-  h += listRows(n.children, scroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === focus, 0, n.size));
+  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S[fk], 0, n.size), `${sk}:${n.path}`);
   if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
-  h += scrollbar(scroll, n.children.length);
+  h += scrollbar(S[sk], n.children.length);
   buildChart(n);
   return h;
 }

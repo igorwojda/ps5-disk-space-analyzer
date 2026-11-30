@@ -119,6 +119,15 @@ svg { display: block; }
 .rows.end { display: flex; flex-direction: column; justify-content: flex-end; clip-path: inset(0 -40px); }
 .rows.end > .row { flex: none; }
 .rows.end > .row:last-child { margin-bottom: 0; }
+/* Folders and Biggest Files (app.js wrapRows): each row as tall as its whole
+   name, path and tag, never shorter than the others' rows. fitRows moves
+   .rin to the scroll; a row above that peeks in at the end is cut at the top. */
+.rows.wrap.cut { clip-path: inset(0 -40px); }
+.rin.now, .rin.now * { transition: none !important; }
+.rows.wrap .row { height: auto; min-height: var(--row); padding: 8px 0; }
+.rows.wrap .row.file-card { min-height: var(--row-file); padding: 14px 0; }
+.rows.wrap .ellipsis { white-space: normal; overflow: visible; text-overflow: clip;
+                       word-break: break-word; overflow-wrap: anywhere; }
 .row {
   position: relative; height: var(--row); margin-bottom: 6px; border-radius: var(--r-md);
   display: flex; align-items: center;
