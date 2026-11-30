@@ -23,6 +23,14 @@ const SERVER_TEXT = [
   'Requests that change anything must come from the app\'s page',
   'Not a setting, or not one of its values',
   'Remote Management can only be changed on the PS5',
+  // Remote Management password: another device typed a wrong one, or has not typed it yet.
+  'Wrong password',
+  'Password required',
+  'The password can only be changed on the PS5',
+  // A password was set while Remote Management is off.
+  'Turn on Remote Management first',
+  // The password is longer than 64 characters, or has control characters in it.
+  'Not a password',
   // Another device scanned the drive again while this page had items selected.
   'The drive was scanned again since these items were selected. Select them again.',
   // A scan, delete, move or report was asked for while another one runs.

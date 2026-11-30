@@ -63,6 +63,7 @@ async function api(path, method = 'GET', body) {
   const r = await fetch(path, opt);
   let j = {};
   try { j = await r.json(); } catch (e) { /* empty body */ }
+  if (r.status === 401 && path !== '/api/info') needPassword();  // set (or changed) on the PS5 meanwhile
   if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; e.data = j; throw e; }
   return j;
 }
@@ -73,9 +74,10 @@ const ICON = {
   folder: '<svg viewBox="0 0 40 40"><rect y="5" width="18" height="9" rx="2.5" fill="#3f7fc4"/><rect y="9" width="40" height="27" rx="3.5" fill="#58a6ff"/></svg>',
   lock: '<svg viewBox="0 0 30 30"><path d="M9 13V9a6 6 0 0 1 12 0v4" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><rect x="4" y="13" width="22" height="15" rx="3" fill="rgba(255,255,255,.35)"/></svg>',
   box: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/></svg>',
-  checked: '<svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#2fbf55"/><path d="M7 15.5l5.5 5.5L23.5 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  checked: '<svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#5cd67b"/><path d="M7 15.5l5.5 5.5L23.5 9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   gear: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
   report: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h9l5 5v15H6zm8 1.5V8h4.5zM9 18h2v-5H9zm3.5 0h2v-8h-2zm3.5 0h2v-3h-2z" fill-rule="evenodd"/></svg>',
+  logout: '<svg class="gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',
   info: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 8h2.6v8h-2.6zm1.3-4.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>',
   warn: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2 1 21h22zm-1.3 7h2.6v6h-2.6zm0 7.5h2.6V19h-2.6z"/></svg>',
   update: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.5 3h3v8.2l3.1-3.1 2.1 2.1L12 16.9l-6.7-6.7 2.1-2.1 3.1 3.1zM4 18.5h16V21H4z"/></svg>',
@@ -84,7 +86,7 @@ const ICON = {
   rescan: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 2.5v8h-8z" fill="currentColor"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M3 3h10v11H3zM15 3h6v6h-6zM15 11h6v10h-6zM3 16h10v5H3z" fill="currentColor"/></svg>',
   rings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 1.5A10.5 10.5 0 0 1 22.5 12h-3A7.5 7.5 0 0 0 12 4.5zM22.5 12A10.5 10.5 0 0 1 4.6 19.4l2.1-2.1A7.5 7.5 0 0 0 19.5 12z" fill="currentColor"/></svg>',
-  partial: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="#2fbf55" stroke-width="2.5"/><rect x="8" y="13" width="14" height="4" rx="2" fill="#2fbf55"/></svg>',
+  partial: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="#5cd67b" stroke-width="2.5"/><rect x="8" y="13" width="14" height="4" rx="2" fill="#5cd67b"/></svg>',
 };
 
 // File icons by type: the file page in the type's color with a white mark on
@@ -176,8 +178,10 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // Kept by the payload in /data/disk-space-analyzer/settings.json, shared by every
 // device: deleting the file brings back the defaults. route: Remote Management
 // has its own, which only the PS5 may use.
-// The Settings screen shows them as cards, two per row, in this order. kind:
+// The Settings screen shows them as cards, two per row, in this order, under
+// the title of their section (SET_SECTIONS; display unless set). kind:
 // switch (on/off), choice (one button per value) or stepper (- value +).
+// when: shown only while it returns true.
 const SETTINGS = [
   // list: one button with the value, Cross opens a list to choose from.
   { key: 'lang', label: N_('Language'), kind: 'list', values: ['auto'].concat(Object.keys(LANGS)), def: 'auto',
@@ -189,24 +193,49 @@ const SETTINGS = [
   { key: 'theme', label: N_('Theme'), kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
     show: (v) => ({ blue: t('Blue'), black: t('Pure black'), contrast: t('High contrast') })[v],
     desc: N_('Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.') },
-  // Locked off on a firmware the patch has no offsets for. The payload turns a
-  // saved "on" off when it starts there (TurnOffUnsupportedFullscreen).
+  // Locked off on a firmware the patch has no offsets for. A saved "on" is kept
+  // in settings.json, so an app update that adds the firmware turns it back on.
   { key: 'fullscreen', label: N_('Full screen'), kind: 'switch', values: [false, true], def: false, ps5: true,
     locked: () => !fullscreenSupported(),
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
                                        : fullscreenUnsupportedText()) },
-  { key: 'remote', label: N_('Remote Management'), kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
-    desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
+  { key: 'remote', label: N_('Remote Management'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
+    desc: (v) => (v ? t('Phones and computers on your network can open the app.')
                     : t('Turn on to let phones and computers on your network open the app.')),
-    addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
+    addr: (v) => (v ? t('Address: {address}', { address: remoteUrl() }) : '') },  // none while off, as in the status bar
+  // Password: other devices type it once, then their browser keeps them signed
+  // in. Shown here, so it can be read out to whoever opens the app. Only while
+  // Remote Management is on: with it off, no other device gets in anyway.
+  // From /api/info, which tells it only to the PS5; set through /api/password.
+  { key: 'password', label: N_('Password'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/password', local: true,
+    when: () => settings.remote,
+    desc: (v) => (v ? t('Phones and computers type this password once, and their browser remembers it:')
+                    : t('Turn on to ask phones and computers for a password before they open the app.')),
+    addr: (v) => (v && serverInfo && serverInfo.password ? t('Password: {password}', { password: serverInfo.password }) : '') },
   // Shown as Protect game saves, so its switch is the opposite of the stored
   // deleteSaves (invert). Protected: save folders can't be selected, and a
   // delete keeps every save folder, even inside a selected folder (the payload
   // checks too).
-  { key: 'deleteSaves', label: N_('Protect game saves'), kind: 'switch', invert: true, values: [false, true], def: false,
+  { key: 'deleteSaves', label: N_('Protect game saves'), section: 'danger', kind: 'switch', invert: true, values: [false, true], def: false,
     desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
                     : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
+const SET_SECTIONS = [['display', N_('section|Display')], ['remote', N_('Remote Management')], ['danger', N_('section|Danger')]];
+
+// The cards Settings shows now; S.sfocus is an index into it.
+const shownSettings = () => SETTINGS.filter((d) => !d.when || d.when());
+
+// Rows of indexes into shownSettings(), two cards a row; a section starts a new row.
+function settingRows() {
+  const list = shownSettings(), rows = [];
+  list.forEach((d, i) => {
+    const last = rows[rows.length - 1];
+    if (last && last.length < SET_COLS && list[last[0]].section === d.section) last.push(i);
+    else rows.push([i]);
+  });
+  return rows;
+}
+
 const settings = {};
 let savedSettings = {};       // settings.json, as the payload last sent it
 let settingsLoaded = false;   // ... and whether it did
@@ -351,7 +380,7 @@ const langFlag = (v) => LANG_FLAGS[v] || '';
 
 // Language: every language in its own name, in a grid; the current one has a check.
 function chooseLang(i) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   const names = d.values.map((v) => (v === 'auto' ? t('System: {lang}', { lang: LANGS[resolveLang('auto', systemLang())] }) : LANGS[v]));
   const cur = d.values.indexOf(settings[d.key]);
   showDialog({
@@ -363,7 +392,7 @@ function chooseLang(i) {
 
 // Step a setting through its values; applied (and saved) at once.
 function stepSetting(i, dir) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   const k = d.values.indexOf(settings[d.key]) + dir;
   if (k < 0 || k >= d.values.length) return;
   setSetting(d, d.values[k]);
@@ -371,13 +400,17 @@ function stepSetting(i, dir) {
 
 // Cross on a card's control (part): flip a switch, pick a value, or step.
 function activateSetting(i, part) {
-  const d = SETTINGS[i], v = settings[d.key];
+  const d = shownSettings()[i], v = settings[d.key];
+  S.sreveal = true;  // a card that grows (an address, the password) stays in view
   if (d.locked && d.locked()) {
     toast(d.desc());
     return;
   }
-  if (d.kind === 'switch') {
-    if (d.key === 'deleteSaves' && !v) askUnprotectSaves(i);
+  if (d.key === 'password') {
+    if (v) askPasswordAction();
+    else askNewPassword('');
+  } else if (d.kind === 'switch') {
+    if (d.key === 'deleteSaves' && !v) askUnprotectSaves(d);
     else setSetting(d, !v);
   } else if (d.kind === 'choice') {
     if (d.values[part] !== v) setSetting(d, d.values[part]);
@@ -389,13 +422,85 @@ function activateSetting(i, part) {
 }
 
 // Game saves are protected unless protection is turned off, after a warning.
-function askUnprotectSaves(i) {
+function askUnprotectSaves(d) {
   showDialog({
     title: t('Turn off game save protection?'),
     lines: [t('Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.'),
             t('Uninstalling a game never deletes its saves, whatever this is set to.')],
     buttons: [t('Keep protected'), t('Turn off')], cancel: 0, focus: 0, danger: true,
-    onChoose: (c) => { if (c === 1) setSetting(SETTINGS[i], true); },
+    onChoose: (c) => { if (c === 1) setSetting(d, true); },
+  });
+}
+
+// Password on: change it, or turn it off.
+function askPasswordAction() {
+  showDialog({
+    title: t('Password'),
+    vertical: true,
+    buttons: [t('Change password'), t('Turn off'), t('Cancel')],
+    cancel: 2,
+    onChoose: (c) => {
+      if (c === 0) askNewPassword(serverInfo ? serverInfo.password : '');
+      else if (c === 1) savePassword('');
+    },
+  });
+}
+
+function askNewPassword(value) {
+  showDialog({
+    title: t('Set a password'),
+    lines: [t('Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.')],
+    input: { value, placeholder: t('Password'), max: 64 },  // kMaxPassword in src/password.h
+    buttons: [t('Cancel'), t('Save')], cancel: 0, focus: -1,
+    onChoose: (c, d) => {
+      if (c !== 1) return;
+      const pw = d.input.value.trim();
+      if (pw) savePassword(pw);
+      else toast(t('Type a password'));
+    },
+  });
+}
+
+// "" turns it off. A new password signs every other device out.
+async function savePassword(pw) {
+  try {
+    const r = await api('/api/password', 'POST', 'password=' + encodeURIComponent(pw));
+    if (serverInfo) serverInfo.password = r.password;
+    settings.password = !!r.password;
+  } catch (e) {
+    toast(t('Could not change {setting}: {error}', { setting: t('Password'), error: ts(e.message) }));
+  }
+  renderStatus();
+  render();
+}
+
+// Another device, with a password set on the PS5: ask for it over a screen
+// that says so, and start again once it is right. Circle asks again.
+function needPassword() {
+  if (S.screen === 'offline' && S.offline === 'password') return;
+  S.screen = 'offline';
+  S.offline = 'password';
+  fit();
+  askPassword('');
+}
+
+// warning: why the last try failed (Wrong password), or ''.
+function askPassword(warning) {
+  showDialog({
+    title: t('Enter the password'),
+    lines: [t('It is shown on the PS5: Disk Space Analyzer, Settings, Remote Management, Password.')],
+    warning, error: !!warning,  // a failed try: red, not a warning's yellow
+    input: { value: '', placeholder: t('Password'), type: 'password' },
+    buttons: [t('Open')], cancel: -1, focus: -1,
+    onChoose: async (c, d) => {
+      if (c !== 0) { askPassword(warning); return; }
+      try {
+        await api('/api/login', 'POST', 'password=' + encodeURIComponent(d.input.value));
+        location.reload();
+      } catch (e) {
+        askPassword(ts(e.message));
+      }
+    },
   });
 }
 
@@ -459,9 +564,9 @@ function fullscreenSupported() {
 function fullscreenUnsupportedText() {
   const f = serverInfo.fullscreen;
   return parseFloat(f.firmware) > parseFloat(f.newest)
-    ? t('Not available on firmware {firmware}. Full screen supports firmware up to {newest}; a newer version of the app may add yours.',
+    ? t("Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.",
         { firmware: f.firmware, newest: f.newest })
-    : t('Not available on firmware {firmware}. A newer version of the app may add it.', { firmware: f.firmware });
+    : t("Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.", { firmware: f.firmware });
 }
 
 // The patched browser gives the page the whole 1920x1080 screen.
@@ -581,11 +686,15 @@ let scanCancelled = false;
 
 // ================================================================ helpers
 
+// Lists whose rows are as tall as their text (wrapRows): vis is the most
+// rows that fit, and fitRows, once they are drawn, scrolls on as far as the
+// focused row needs. Their end needs no stop here: fitRows lines it up.
+const WRAP_LISTS = new Set(['scroll', 'nscroll', 'bscroll']);
 function clampList(focusKey, scrollKey, count, vis = VIS) {
   S[focusKey] = Math.max(0, Math.min(S[focusKey], count - 1));
   if (S[focusKey] < S[scrollKey]) S[scrollKey] = S[focusKey];
   if (S[focusKey] >= S[scrollKey] + vis) S[scrollKey] = S[focusKey] - vis + 1;
-  S[scrollKey] = Math.max(0, Math.min(S[scrollKey], Math.max(0, count - vis)));
+  S[scrollKey] = Math.max(0, Math.min(S[scrollKey], Math.max(0, count - (WRAP_LISTS.has(scrollKey) ? 1 : vis))));
 }
 
 // List order, from the menu bar's Sort: by size, name or date, each either
@@ -728,6 +837,7 @@ const glyphText = (s) => esc(s).replace(/\b(Cross|Circle|Square|Triangle)\b/g,
   (m) => `<span class="ig">${GLYPH[m.toLowerCase()]}</span>`).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 function toast(msg) {
+  if (S.offline === 'password' && S.screen === 'offline') return;  // the password dialog says it all
   const t = $('#toast');
   t.innerHTML = glyphText(msg);
   t.classList.add('show');
@@ -1257,7 +1367,9 @@ function menuBar() {
 // them; a click on one shows that one.
 function chartSwitch(i) {
   const seg = (v, name) => `<span class="cseg${S.chart === v || (v === 'map' && S.chart !== 'rings') ? ' on' : ''}" data-act="mbtn" data-i="${i}" data-v="${v}" title="${name}">${ICON[v]}</span>`;
-  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
+  // The lit background is one pill under both segments, which slides across.
+  const pill = `<i class="cpill${S.chart === 'rings' ? ' rings' : ''}" data-slide="chart"></i>`;
+  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${pill}${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
 }
 
 // Keep the menu bar inside its panel, as far from its right edge as from its left.
@@ -1870,7 +1982,7 @@ function openMenu() {
 function choose(title, values, current, onPick, again) {
   const keys = Object.keys(values);
   showDialog({
-    title, vertical: true,
+    title, vertical: true, narrow: true,
     buttons: keys.map((k) => values[k]).concat(t('Close')),
     focus: Math.max(0, keys.indexOf(current)), current: keys.indexOf(current), cancel: keys.length,
     onChoose: (i) => { if (i < keys.length && (keys[i] !== current || keys[i] === again)) onPick(keys[i]); },
@@ -2034,8 +2146,9 @@ function stopPayload() {
 
 // A list to choose from (vertical, more than one choice) whose last button
 // only closes it shows no such button: the hints bar has Circle for it.
-// input ({value, placeholder}): a text field above the buttons, focus -1;
-// onChoose gets the dialog too, to read input.value.
+// input ({value, placeholder, type, max}): a text field above the buttons, focus -1;
+// onChoose gets the dialog too, to read input.value. error: the warning is
+// an error, shown red.
 let dialogSeq = 0;
 function showDialog(d) {
   d = Object.assign({ lines: [], warning: '', buttons: [t('OK')], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
@@ -2043,6 +2156,12 @@ function showDialog(d) {
   d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
   d.focus = Math.min(d.focus, d.shown - 1);
   if (d.focus < 0 && !d.input) d.focus = 0;
+  // Opened while Cross is still down (another dialog's button, on keydown):
+  // the PS5 turns its release into a click, which would focus the field
+  // without the console's keyboard, and then Cross on the field does nothing.
+  // That click is dropped. Opened by a click (a Settings card), Cross is
+  // already up: nothing to drop, or the next press would be lost.
+  if (d.input && !S.cursor && crossHeld) holdFinished = true;
   S.dialog = d;
   render();
 }
@@ -2072,6 +2191,8 @@ let hold = null;
 // The PS5 browser turns a Cross release into a click: after a finished hold
 // that click would land on whatever screen comes next.
 let holdFinished = false;
+// Cross is down now, as a key, a pad button or the mouse press the PS5 makes of it.
+let crossHeld = false;
 function releaseHold() {
   if (!holdFinished) return;
   holdFinished = false;
@@ -2115,7 +2236,7 @@ const setParts = (d) => (d.kind === 'choice' ? d.values.length : d.kind === 'ste
 // The part focused on arriving at a card: the near edge when coming from the
 // side, the chosen value (or a stepper's +) when coming from above or below.
 function enterPart(i, from) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   if (from === 'left') return 0;
   if (from === 'right') return setParts(d) - 1;
   if (d.kind === 'stepper') return 1;
@@ -2123,19 +2244,21 @@ function enterPart(i, from) {
 }
 
 function settingsInput(a) {
-  const n = SETTINGS.length;
-  let i = S.sfocus, p = S.spart;
-  const col = i % SET_COLS, row = Math.floor(i / SET_COLS), rows = Math.ceil(n / SET_COLS);
+  const list = shownSettings(), rows = settingRows();
+  let i = Math.min(S.sfocus, list.length - 1), p = S.spart;
+  const r = rows.findIndex((row) => row.includes(i)), col = rows[r].indexOf(i);
+  // Up and Down keep the column, onto the one card of a row that has only one.
+  const toRow = (row) => { i = row[Math.min(col, row.length - 1)]; p = enterPart(i, 'v'); };
   if (a === 'left') {
     if (p > 0) p--;
-    else if (col > 0) { i--; p = enterPart(i, 'right'); }
+    else if (col > 0) { i = rows[r][col - 1]; p = enterPart(i, 'right'); }
   } else if (a === 'right') {
-    if (p < setParts(SETTINGS[i]) - 1) p++;
-    else if (col < SET_COLS - 1 && i + 1 < n) { i++; p = enterPart(i, 'left'); }
+    if (p < setParts(list[i]) - 1) p++;
+    else if (col < rows[r].length - 1) { i = rows[r][col + 1]; p = enterPart(i, 'left'); }
   } else if (a === 'up' || a === 'pageup') {
-    if (row > 0) { i -= SET_COLS; p = enterPart(i, 'v'); }
+    if (r > 0) toRow(rows[r - 1]);
   } else if (a === 'down' || a === 'pagedown') {
-    if (row < rows - 1) { i = Math.min(n - 1, i + SET_COLS); p = enterPart(i, 'v'); }
+    if (r < rows.length - 1) toRow(rows[r + 1]);
   } else if (a === 'confirm') {
     activateSetting(i, p);
     return;
@@ -2221,18 +2344,39 @@ function input(a, src) {
   }
 }
 
-// Home focus: a storage card, -1 for the update card above them, -3 for the
-// buttons in the top right corner or -2 for the cards in the Other section
+// Home focus: a storage card, -3 for the buttons in the top right corner or -2 for the cards in the Other section
 // below the storages (S.hbtn picks the button or card in that row).
 // Labels in English (HOME_TOOLS is keyed by them), translated where shown.
 const HOME_BTNS = {
-  '-3': [[N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
-    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()]],
+  '-3': [[N_('verb|Update'), 'update', () => askUpdate(), 'good'], [N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
+    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()],
+    [N_('Log out'), 'logout', () => askLogout(), 'out']],
   '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
-// The buttons of a row shown now: Update only for a copy Payload Manager
-// cannot update (update.js).
-const homeRow = (row) => HOME_BTNS[row].filter((b) => b[1] !== 'warn' || updatesOff());
+// The buttons of a row shown now: the green Update when a newer version is
+// ready, the yellow one for a copy Payload Manager cannot update (update.js),
+// Log out on another device while a password is set.
+const homeRow = (row) => HOME_BTNS[row].filter((b) => (b[3] !== 'good' || updateReady()) && (b[3] !== 'warn' || updatesOff()) &&
+  (b[3] !== 'out' || canLogOut()));
+const canLogOut = () => !LOCAL && !!(serverInfo && serverInfo.locked);
+
+// This device forgets the password: the cookie goes, and the password prompt shows.
+function askLogout() {
+  showDialog({
+    title: t('Log out?'),
+    lines: [t('This device will need the password to open the app again. Other devices stay logged in.')],
+    buttons: [t('Cancel'), t('Log out')], cancel: 0,
+    onChoose: async (c) => {
+      if (c !== 1) return;
+      try {
+        await api('/api/logout', 'POST');
+        location.reload();
+      } catch (e) {
+        toast(t('Could not log out: {error}', { error: ts(e.message) }));
+      }
+    },
+  });
+}
 
 // Other section: what each card says under its name.
 const HOME_TOOLS = { 'Export Report': N_('An HTML file listing every folder and file, to keep or share') };
@@ -2268,9 +2412,8 @@ function homeRows() {
 }
 
 function homeInput(a) {
-  const n = S.storages.length, upd = updateReady();
+  const n = S.storages.length;
   const rows = homeRows();
-  if (S.hfocus === -1 && !upd) S.hfocus = n ? 0 : -2;
   const prev = S.hfocus;
   S.hreveal = true;
   if (S.hfocus <= -2) {
@@ -2278,20 +2421,15 @@ function homeInput(a) {
     S.hbtn = Math.min(S.hbtn, btns.length - 1);
     if (a === 'left' && S.hbtn > 0) S.hbtn--;
     else if (a === 'right' && S.hbtn < btns.length - 1) S.hbtn++;
-    else if (a === 'down' && S.hfocus === -3) S.hfocus = upd ? -1 : n ? 0 : -2;
-    else if (a === 'up' && S.hfocus === -2) S.hfocus = n ? rows[rows.length - 1][0] : upd ? -1 : -3;
+    else if (a === 'down' && S.hfocus === -3) S.hfocus = n ? 0 : -2;
+    else if (a === 'up' && S.hfocus === -2) S.hfocus = n ? rows[rows.length - 1][0] : -3;
     else if (a === 'confirm') { btns[S.hbtn][2](); return; }
-    else if (a === 'menu') { openHomeMenu(); return; }
-  } else if (S.hfocus === -1) {
-    if (a === 'up') S.hfocus = -3;
-    else if (a === 'down') S.hfocus = n ? 0 : -2;
-    else if (a === 'confirm') { askUpdate(); return; }
     else if (a === 'menu') { openHomeMenu(); return; }
   } else if (['up', 'down', 'left', 'right'].includes(a)) {
     const r = rows.findIndex((row) => row.includes(S.hfocus));
     const c = r < 0 ? 0 : rows[r].indexOf(S.hfocus);
     const to = (row) => row[Math.min(c, row.length - 1)];
-    if (a === 'up') S.hfocus = r > 0 ? to(rows[r - 1]) : upd ? -1 : -3;
+    if (a === 'up') S.hfocus = r > 0 ? to(rows[r - 1]) : -3;
     else if (a === 'down') S.hfocus = r >= 0 && r < rows.length - 1 ? to(rows[r + 1]) : -2;
     else if (a === 'left' && c > 0) S.hfocus = rows[r][c - 1];
     else if (a === 'right' && r >= 0 && c + 1 < rows[r].length) S.hfocus = rows[r][c + 1];
@@ -2437,7 +2575,6 @@ function act(el) {
   const k = el.dataset.act, i = Number(el.dataset.i);
   switch (k) {
     case 'storage': S.hfocus = i; startScan(S.storages[i]); break;
-    case 'update': S.hfocus = -1; askUpdate(); break;
     case 'hbtn': S.hfocus = Number(el.dataset.r); S.hbtn = i; homeRow(S.hfocus)[i][2](); break;
     case 'tab': setTab(i); S.hover = null; render(); break;
     case 'crumb': S.tab = 0; openNode(i); break;
@@ -2508,7 +2645,7 @@ function act(el) {
     // A switch card flips wherever it is clicked; the other cards act on their buttons.
     case 'scard':
       if (S.sfocus !== i) { S.sfocus = i; S.spart = enterPart(i, 'v'); render(); }
-      if (SETTINGS[i].kind === 'switch') activateSetting(i, 0);
+      if (shownSettings()[i].kind === 'switch') activateSetting(i, 0);
       break;
     case 'spart': S.sfocus = i; S.spart = Number(el.dataset.p); activateSetting(i, S.spart); break;
     default: break;
@@ -2520,7 +2657,6 @@ function hover(el) {
   let i = Number(el.dataset.i);
   let changed = false;
   if (k === 'storage' && S.hfocus !== i) { S.hfocus = i; changed = true; }
-  if (k === 'update' && S.hfocus !== -1) { S.hfocus = -1; changed = true; }
   if (k === 'hbtn' && (S.hfocus !== Number(el.dataset.r) || S.hbtn !== i)) { S.hfocus = Number(el.dataset.r); S.hbtn = i; changed = true; }
   if ((k === 'row' || k === 'check') && S.screen === 'browse' && S.mfocus >= 0) { S.mfocus = -1; changed = true; }
   if (k === 'mbtn' && S.mfocus !== i) { S.mfocus = i; changed = true; }
@@ -2603,7 +2739,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (a === 'back' && homeIdle()) return;
   if (BROWSER_KEYS.has(e.keyCode) || /^F\d$/.test(e.key)) lastFnKey = now;
-  if (a === 'confirm') startHold('key');
+  if (a === 'confirm') { crossHeld = true; startHold('key'); }
   if (repeat && !REPEATS.has(a)) return;
   input(a, 'key');
 });
@@ -2613,7 +2749,7 @@ document.addEventListener('keyup', (e) => {
   const a = KEYS[e.key] || KEYCODES[e.keyCode];
   if (!a) return;
   e.preventDefault();
-  if (a === 'confirm') { endHold('key'); releaseHold(); }
+  if (a === 'confirm') { crossHeld = false; endHold('key'); releaseHold(); }
 });
 
 let lastPointer = { x: -1, y: -1 };
@@ -2645,6 +2781,7 @@ document.addEventListener('click', (e) => {
 // The PS5 browser turns Cross into a mouse press wherever its pointer rests,
 // so with the pointer unused a press anywhere holds the focused button.
 const pointerDown = (e) => {
+  crossHeld = true;
   const d = S.dialog;
   if (!d || d.hold < 0) return;
   const el = e.target.closest('[data-act="dlg"]');
@@ -2654,7 +2791,7 @@ const pointerDown = (e) => {
     startHold('ptr');
   }
 };
-const pointerUp = () => { endHold('ptr'); releaseHold(); };
+const pointerUp = () => { crossHeld = false; endHold('ptr'); releaseHold(); };
 document.addEventListener('mousedown', pointerDown);
 document.addEventListener('mouseup', pointerUp);
 document.addEventListener('touchstart', pointerDown, { passive: true });
@@ -2714,7 +2851,7 @@ function pollPad(t) {
       const down = b.pressed || b.value > 0.5, was = padPrev[i];
       if (down && !was) { padNext[i] = t + 380; padPress(a); }
       else if (down && REPEATS.has(a) && t >= padNext[i]) { padNext[i] = t + 65; input(a, 'pad'); }
-      else if (!down && was && a === 'confirm') { endHold('pad'); releaseHold(); }
+      else if (!down && was && a === 'confirm') { crossHeld = false; endHold('pad'); releaseHold(); }
       padPrev[i] = down;
     });
     // Right stick: scroll, faster the further it is pushed.
@@ -2733,6 +2870,7 @@ function pollPad(t) {
 function padPress(a) {
   if (a === 'confirm') {
     if (S.cursor) return;  // the browser turns Cross into a click under the cursor
+    crossHeld = true;
     clickSuppressUntil = performance.now() + 300;
     startHold('pad');
   }
@@ -2814,6 +2952,7 @@ function buildChart(root, flat) {
   el.setAttribute('id', 'chart');
   el.setAttribute('class', 'abs');
   el.innerHTML = paths;
+  el.dataset.view = `${root.id}:rings`;
   chart.el = el;
   chart.segs.forEach((s, i) => { s.el = el.childNodes[i]; });
 }
@@ -2891,37 +3030,234 @@ function buildMap(root, flat) {
   const el = document.createElement('div');
   el.id = 'tmap';
   el.innerHTML = tiles(root.rings, root.size, MAP_W, MAP_H, 0, 0, []);
+  el.dataset.view = `${root.id}:map`;
   chart.el = el;
   el.querySelectorAll('[data-act="seg"]').forEach((t) => { chart.segs[Number(t.dataset.i)].el = t; });
 }
 
 // Light up the focused item's branch, dim the rest.
+// The dimming and the outline fade (app.css): the chart stays on the page
+// between renders (placeChart), so its transitions run on.
 function lightChart(chain) {
   const fid = chain && chain.length ? chain[chain.length - 1] : null;
-  for (const s of chart.segs) {
-    const lit = fid == null || s.chain.includes(fid) || chain.includes(s.id);
-    s.el.classList.toggle('dim', !lit);
+  const s = fid == null ? null : chart.segs.find((x) => x.id === fid);
+  const lit = s && chart.hl !== s;
+  if (lit && !chart.map) {
+    // Moved last to draw on top, which drops its drawn state: draw it again
+    // before it changes, or it would light up at once.
+    s.el.parentNode.appendChild(s.el);
+    void s.el.getBoundingClientRect();
+  }
+  for (const x of chart.segs) {
+    const on = fid == null || x.chain.includes(fid) || chain.includes(x.id);
+    x.el.classList.toggle('dim', !on);
   }
   if (chart.hl && chart.hl.id !== fid) {
     if (!chart.map) chart.hl.el.setAttribute('d', chart.hl.d);
     chart.hl.el.classList.remove('hl');
     chart.hl = null;
   }
-  const s = fid == null ? null : chart.segs.find((x) => x.id === fid);
-  if (s && chart.hl !== s) {
+  if (lit) {
     s.el.classList.add('hl');
-    if (!chart.map) {
-      s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
-      s.el.parentNode.appendChild(s.el);  // draw on top
-    }
+    if (!chart.map) s.el.setAttribute('d', arcPath(s.r0, s.r1 + 10, s.a0, s.a1));
     chart.hl = s;
   }
 }
 
 // ================================================================ render
 
+// render() rebuilds the screen from HTML, so nothing would animate: the focus
+// would jump from row to row and a switch snap to its other side. An element
+// that is the same thing as before (the same data-slide, or the same data-act
+// key showing the same text) but has other classes is drawn with its old
+// classes first, then the new ones, so its CSS transitions play. A render in
+// the middle of one (setSetting renders again when the console answers)
+// carries it on from where it got to: the transition starts with a negative
+// delay (--slide-t0). A row showing another item, after opening a folder or
+// sorting, is new and is drawn at once, and so is one the list scrolled.
+const SLIDE_MS = 200;  // the longest of those transitions in app.css
+const slides = new Map();  // key -> { from, to, at }
+const SLIDE_SEL = '[data-slide], [data-act]:not([data-act="seg"])';  // not the chart's thousands of segments
+const slideKey = (el) => el.dataset.slide ||
+  `${el.dataset.act}/${el.dataset.r || ''}/${el.dataset.i || ''}/${el.dataset.p || ''}/${el.dataset.v || ''}`;
+
+// CSS `ease` (cubic-bezier(.25, .1, .25, 1)): how far along a transition is at
+// time p (0..1), and the time it is that far along.
+function ease(p) {
+  const bz = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 20; n++) { const t = (lo + hi) / 2; if (bz(t, .25, .25) < p) lo = t; else hi = t; }
+  return bz((lo + hi) / 2, .1, 1);
+}
+function easeTime(y) {
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 20; n++) { const p = (lo + hi) / 2; if (ease(p) < y) lo = p; else hi = p; }
+  return (lo + hi) / 2;
+}
+
+// How long the element's transitions run (the longest), in ms.
+function slideMs(el) {
+  const d = getComputedStyle(el).transitionDuration.split(',').map((x) => parseFloat(x) * (x.includes('ms') ? 1 : 1000));
+  return Math.min(SLIDE_MS, Math.max(0, ...d));
+}
+
+// Where an element sits: its place among its siblings, and its parent's
+// classes (a list at its end lines up from the bottom).
+const slideSlot = (el) => `${Array.prototype.indexOf.call(el.parentNode.children, el)}/${el.parentNode.className}`;
+
+// How far an element's fade has run, as the browser has it: the longest of
+// its transitions (its own or its parts', not those of a part that fades by
+// itself), as { ms: time into it, len: its length }. No transition left: it
+// is done. null when the browser cannot tell (no Web Animations): the clock
+// is used then. The clock is not enough on its own: the browser starts a
+// transition a frame or so after the class changes, so a fade turned back
+// by the clock would start from further along than the row got, and jump.
+function slideRun(el) {
+  if (!el.getAnimations) return null;
+  let run = { ms: 0, len: 0 };
+  for (const e of [el, ...el.querySelectorAll('*')]) {
+    if (e !== el && e.closest(SLIDE_SEL) !== el) continue;
+    for (const a of e.getAnimations()) {
+      if (!('transitionProperty' in a)) continue;  // a CSS transition, not an animation
+      const t = a.effect.getComputedTiming();
+      // Not started yet (the frame after the change): at its start, which the delay sets.
+      if (t.duration > run.len) run = { ms: (t.localTime || 0) - t.delay, len: t.duration };
+    }
+  }
+  return run;
+}
+
+function slideState(root) {
+  const m = new Map();
+  for (const el of root.querySelectorAll(SLIDE_SEL)) {
+    const k = slideKey(el);
+    m.set(k, { cls: el.className, text: el.textContent, slot: slideSlot(el), run: slides.has(k) ? slideRun(el) : null });
+  }
+  return m;
+}
+
+// Gives the elements their old classes and returns what puts the new ones
+// back. Nothing may read layout in between except to draw the old classes:
+// placeChart reads the map's box, and moves elements, in between.
+function playSlides(root, before) {
+  const now = performance.now(), play = [], back = [];
+  for (const el of root.querySelectorAll(SLIDE_SEL)) {
+    const k = slideKey(el), to = el.className, was = before.get(k);
+    // Moved, as rows do when the list scrolls: drawn at once, so the lit
+    // place stays where it is instead of a lit row moving off and fading there.
+    if (was && (was.text !== el.textContent || was.slot !== slideSlot(el))) { slides.delete(k); continue; }
+    let s = slides.get(k);
+    let run = was && was.run;
+    const live = run ? run.ms < run.len : s && now - s.at < SLIDE_MS;
+    if (was && was.cls !== to) {
+      // Turned back before it got there (the focus passing over a row): it
+      // goes back from where it got to, not from the far end, or the row
+      // would light up fully again and fade from there.
+      if (s && s.from === to && s.to === was.cls && live) back.push([el, run ? run.ms / run.len : null, (now - s.at) / s.k]);
+      slides.set(k, s = { from: was.cls, to, at: now, k: 1 });
+      run = null;  // a new fade, from its start
+    } else if (!live) { slides.delete(k); continue; }
+    if (!s || s.to !== to) continue;
+    // Carried on from where it got to: as far as the browser had it, or by the clock.
+    el.style.setProperty('--slide-t0', `${run ? -Math.round(run.ms) : Math.round(s.at - now)}ms`);
+    if (s.k < 1) el.style.setProperty('--slide-k', s.k.toFixed(4));
+    el.className = s.from;
+    play.push([el, to, s]);
+  }
+  // Only now, with every element on its old classes: reading a style before
+  // would draw the others' new classes, and they would not fade.
+  for (const [el, q, done] of back) {
+    // `q` is how far along its curve the way there got, as the browser has
+    // it (`done` the clock's guess, in its own time, without Web Animations).
+    // The way back starts at the point of its curve that is that far from its
+    // end, and, as the browser does, takes only as long as the way there got
+    // (the share of the change it made): k shortens the rest of its curve to that.
+    const d = slideMs(el), s = slides.get(slideKey(el));
+    const got = q != null ? (q < 1 ? ease(Math.max(0, q)) : 1) : d > done ? ease(done / d) : 1;
+    const t = d * easeTime(1 - got), k = Math.min(1, Math.max(.05, got * d / Math.max(1, d - t)));
+    s.at = now - t * k;
+    s.k = k;
+    el.style.setProperty('--slide-t0', `${-Math.round(t * k)}ms`);
+    el.style.setProperty('--slide-k', k.toFixed(4));
+  }
+  // Long done by any reckoning (the browser may start a fade a frame late).
+  for (const [k, s] of slides) if (now - s.at >= SLIDE_MS * 2) slides.delete(k);
+  return () => {
+    if (!play.length) return;
+    void root.offsetWidth;  // draw the old classes before the new ones
+    for (const [el, to] of play) el.className = to;
+    // The transitions start on the next frame, not now: the clock (used
+    // without Web Animations) times them from it.
+    const off = play.map(([, , s]) => [s, now - s.at]);
+    requestAnimationFrame((ts) => { for (const [s, o] of off) s.at = ts - o; });
+  };
+}
+
+// Put the chart in its place among the screen's elements: the rings under the
+// centre disc, the map over its box (the column above and below it holds the
+// name and size). A chart left on the page (kept) is not moved: the elements
+// that go after it are.
+function placeChart(main, kept, fade) {
+  const box = chart.map && main.querySelector('.mapbox');
+  if (chart.map && !box) { chart.el.remove(); return; }
+  const at = chart.map ? box.parentNode.nextSibling : main.querySelector('.center');
+  // Put on the page (another folder or chart, or back on this screen): it fades in.
+  if (!kept) { chart.el.classList.toggle('fadein', !!fade); main.insertBefore(chart.el, at); }
+  else if (at && at !== kept) {
+    const r = document.createRange();
+    r.setStartBefore(at);
+    r.setEndBefore(kept);
+    main.insertBefore(r.extractContents(), kept.nextSibling);
+  }
+  if (box) {
+    const col = box.parentNode, st = chart.el.style;
+    st.left = `${col.offsetLeft + box.offsetLeft}px`;
+    st.top = `${col.offsetTop + box.offsetTop}px`;
+    st.width = `${box.offsetWidth}px`;
+    st.height = `${box.offsetHeight}px`;
+  }
+}
+
+// Where the tabs' pill was last drawn (its style): tabs differ in width, so
+// it is measured from the lit tab once the screen is laid out.
+let tabPill = '';
+function placeTabPill(main) {
+  const pill = main.querySelector('.tpill'), on = pill && pill.parentNode.querySelector('.tab.on');
+  if (!on) return;
+  tabPill = `transform:translateX(${on.offsetLeft}px);width:${on.offsetWidth}px`;
+  if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
+}
+
+// The Biggest Files list (not a folder's contents) and the chart fade over
+// when they show something else: the old one, left on the page as a ghost
+// (no clicks, no data-act), fades out over the new one, which fades in. A
+// list is drawn afresh by every render, so its fade-in is carried on from
+// where it got to (a negative animation-delay); the chart and the ghosts stay
+// on the page, so theirs just run. Moving the focus or scrolling fades nothing.
+const FADE_MS = 250;  // .fadein in app.css
+let rowsSig = null;   // what the list drawn by this render shows (wrapRows)
+let rowsFade = { sig: null, at: -1e9 };  // the list last drawn, and when it began to fade in
+
+function ghost(el) {
+  const o = Math.min(1, parseFloat(getComputedStyle(el).opacity) || 0);
+  el.classList.add('ghost');
+  el.classList.remove('fadein');
+  for (const e of [el, ...el.querySelectorAll('[data-slide], [data-act]:not([data-act="seg"])')]) {
+    delete e.dataset.slide;
+    delete e.dataset.act;
+  }
+  el.style.animation = 'none';
+  el.style.opacity = String(o);
+  void el.getBoundingClientRect();  // drawn at its opacity before it fades from there (the rings are an SVG: no offsetWidth)
+  const ms = Math.round(FADE_MS * o);
+  el.style.transition = `opacity ${ms}ms ease`;
+  el.style.opacity = '0';
+  setTimeout(() => el.remove(), ms + 50);
+}
+
 function render() {
   savePlace();
+  rowsSig = null;
   const main = $('#main');
   let html = '';
   let hints = '';
@@ -2940,15 +3276,50 @@ function render() {
   }
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
-  main.innerHTML = html;
+  const before = slideState(main);
+  // The chart stays on the page from render to render, and the screen is
+  // rebuilt around it: taken out and put back, it would cut its fades short
+  // (and lay out its thousands of segments again).
+  const browse = S.screen === 'browse';
+  const kept = browse && chart.el && chart.el.parentNode === main ? chart.el : null;
+  const now = performance.now();
+  let chartFade = true;
+  if (browse) {
+    const oldRows = main.querySelector('.rows.fades:not(.ghost)');
+    if (rowsSig && rowsSig !== rowsFade.sig) {
+      if (oldRows) ghost(oldRows);
+      rowsFade.at = now;
+    }
+    // The same folder drawn again (its sizes changed, a rescan) swaps at once.
+    const oldChart = main.querySelector(':scope > #chart:not(.ghost), :scope > #tmap:not(.ghost)');
+    if (oldChart && oldChart !== chart.el) {
+      if (chart.el && oldChart.dataset.view === chart.el.dataset.view) chartFade = false;
+      else ghost(oldChart);
+    }
+  }
+  rowsFade.sig = rowsSig;
+  // Ghosts stay put while they fade (moved, they would start over), and only on this screen.
+  for (const n of [...main.childNodes]) {
+    if (n !== kept && !(browse && n.classList && n.classList.contains('ghost'))) main.removeChild(n);
+  }
+  if (kept) kept.insertAdjacentHTML('beforebegin', html);
+  else main.insertAdjacentHTML('afterbegin', html);
+  const rowsBox = rowsSig && main.querySelector('.rows.fades:not(.ghost)');
+  if (rowsBox && now - rowsFade.at < FADE_MS) {
+    rowsBox.classList.add('fadein');
+    rowsBox.style.animationDelay = `${Math.round(rowsFade.at - now)}ms`;
+  }
+  const slide = playSlides(main, before);
+  if (browse && chart.el) placeChart(main, kept, chartFade);
+  slide();
+  if (S.screen === 'browse') fitRows(main);
+  placeTabPill(main);
   $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse') fitMenuBar();
-  if (S.screen === 'browse' && chart.el) {
-    if (chart.map) { const box = main.querySelector('.mapbox'); if (box) box.appendChild(chart.el); }
-    else main.insertBefore(chart.el, main.querySelector('.center'));
+  if (S.screen === 'browse' && chart.el && chart.el.parentNode) {
     const f = focusedItem();
     let chain = null;
     if (S.hover) chain = S.hover.chain;
@@ -2983,7 +3354,9 @@ function header(title, sub, tabs) {
     <div class="abs hdr-sub ellipsis">${esc(sub)}</div>`;
   if (tabs) {
     const names = [t('Folders'), t('Biggest Files'), t('Games'), t('Apps'), t('Clean Up')];
-    h += `<div class="abs tabs">${GLYPH.l1}<div class="track">
+    // The lit tab's background: one pill, drawn where it last was, which
+    // placeTabPill then slides to the tab now lit.
+    h += `<div class="abs tabs">${GLYPH.l1}<div class="track"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
       ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
@@ -2999,16 +3372,6 @@ function renderHome() {
   let h = `<div class="abs home-title">Disk Space Analyzer</div>
     <div class="abs home-actions">${homeBtns(-3)}</div>
     <div class="abs cards">`;
-  const upd = updateReady();
-  if (S.hfocus === -1 && !upd) S.hfocus = S.storages.length ? 0 : -2;
-  if (upd) {
-    h += `<div class="card update${S.hfocus === -1 ? ' focus' : ''}" data-act="update">
-      <div class="ico">${ICON.update}</div>
-      <div class="name ellipsis">${esc(t('Update to v{version}', { version: S.update.latest }))}</div>
-      <div class="path ellipsis">${esc(S.update.state === 'failed' ? t('The last try failed. Try again · from Payload Manager')
-                                                                : t('You have v{version} · from Payload Manager', { version: S.update.current }))}</div>
-    </div>`;
-  }
   const card = (s, i) => {
     const used = s.total ? 1 - s.free / s.total : 0;
     return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}">
@@ -3032,7 +3395,7 @@ function renderHome() {
       : tn(n, '{n} cut · {size} · scan a storage, open a folder', '{n} cut · {size} · scan a storage, open a folder', { size }))}</span></div>`;
   }
   h += '</div>';
-  const verb = S.hfocus >= 0 ? t('Scan') : S.hfocus === -1 ? t('verb|Update') : t('Open');
+  const verb = S.hfocus >= 0 ? t('Scan') : t('Open');
   return [h, hint('cross', verb, 'confirm') + hint('dpad', t('navigate|Move'))];
 }
 
@@ -3112,12 +3475,17 @@ function checkbox(item, i) {
   if (item.kind === 'game') {
     const st = gameMarkState(item);
     if (st === 'locked') return `<div class="chk">${ICON.lock}</div>`;
-    const icon = st === 'all' ? ICON.checked : st === 'some' ? ICON.partial : ICON.box;
-    return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
+    return checkHtml(st === 'all' ? 'all' : st === 'some' ? 'some' : 'none', i);
   }
   if (isLocked(item)) return `<div class="chk">${ICON.lock}</div>`;
-  const icon = isMarked(item) ? ICON.checked : hasMarkedInside(item) ? ICON.partial : ICON.box;
-  return `<div class="chk" data-act="check" data-i="${i}">${icon}</div>`;
+  return checkHtml(isMarked(item) ? 'all' : hasMarkedInside(item) ? 'some' : 'none', i);
+}
+
+// The box carries its state (all, some, none) and its icon the state it
+// draws: drawn first with the old state (playSlides), the new icon grows in.
+const CHECK_ICON = { all: 'checked', some: 'partial', none: 'box' };
+function checkHtml(st, i) {
+  return `<div class="chk ${st}" data-act="check" data-i="${i}">${ICON[CHECK_ICON[st]].replace('<svg', `<svg class="s-${st}"`)}</div>`;
 }
 
 // A game's folder shows its cover; a file shows its type's icon, even with a
@@ -3189,7 +3557,7 @@ function fileRow(item, i, focused) {
     ${checkbox(item, i)}<div class="fbody"><div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
-      <div class="folder ellipsis">${esc(shortPath(item.folder))}</div>
+      <div class="folder ellipsis">${breakPath(shortPath(item.folder))}</div>
       <div class="meta">${tag}${when}</div>
       <div class="rbar"><i style="width:${(frac * 100).toFixed(2)}%;background:${color}"></i></div></div></div>
   </div>`;
@@ -3254,6 +3622,9 @@ function row(item, i, focused, style, parentSize) {
   </div>`;
 }
 
+// A path for a row that shows it whole: it breaks onto the next line after a slash.
+const breakPath = (p) => esc(p).replace(/\//g, '/<wbr>');
+
 // Paths relative to the scanned storage read better.
 function shortPath(p) {
   const root = S.storage ? S.storage.path : '';
@@ -3271,6 +3642,58 @@ function listRows(list, scroll, vis, draw, menu = true) {
   return h + '</div>';
 }
 
+// Folders and Biggest Files: rows as tall as their whole name, path and tag.
+// More are drawn than fit, in steps of vis around the scroll, so a row keeps
+// its place among them while the list scrolls; fitRows then moves them so the
+// first row is at the top (at the end, the last at the bottom).
+// fade: false for a folder's contents, which change at once as folders open and close.
+function wrapRows(list, fk, sk, vis, draw, id, fade = true) {
+  // Another tab, sort or filter, or items added or gone: render() fades the list over.
+  if (fade) rowsSig = [id, S.sort, S.btype, list.length].join('|');
+  const lo = Math.max(0, (Math.floor(S[sk] / vis) - 1) * vis), hi = Math.min(list.length, lo + 4 * vis);
+  let h = `<div class="abs rows m wrap${fade ? ' fades' : ''}" data-fk="${fk}" data-sk="${sk}" data-n="${list.length}" data-list="${esc(id)}"><div class="rin">`;
+  for (let i = lo; i < hi; i++) h += draw(list[i], i);
+  return h + '</div></div>';
+}
+
+// Where the rows of the list on screen were last drawn: which row is first and
+// how far down it starts, for that list (wrapRows' id).
+let rowsPlace = null;
+// Once a wrapRows list is laid out: scrolls on until the focused row shows
+// whole, moves the rows up to the scroll (or, at the end, the last to the
+// bottom) and hides those outside. Rows that moved are drawn at once, as any
+// list's are when it scrolls, so the lit place stays where it is.
+function fitRows(main) {
+  const box = main.querySelector('.rows.wrap:not(.ghost)'), inner = box && box.firstElementChild;
+  const rows = inner ? [...inner.children] : [];
+  if (!rows.length) return;
+  const { fk, sk, list: id } = box.dataset, n = +box.dataset.n, H = box.clientHeight;
+  const lo = +rows[0].dataset.i, last = lo + rows.length - 1;
+  const top = (i) => rows[i - lo].offsetTop, bottom = (i) => top(i) + rows[i - lo].offsetHeight;
+  const f = Math.max(lo, Math.min(S[fk], last));
+  let s = Math.max(lo, Math.min(S[sk], f));
+  while (s < f && bottom(f) - top(s) > H) s++;
+  S[sk] = s;
+  let shift = top(s);
+  const end = last === n - 1 && bottom(last) - shift <= H;
+  if (end) shift = Math.max(top(lo), bottom(last) - H);
+  inner.style.transform = shift ? `translateY(${-shift}px)` : '';
+  let first = '';
+  for (const r of rows) {
+    const y = r.offsetTop - shift, out = y + r.offsetHeight <= 0 || y >= H;
+    r.style.visibility = out ? 'hidden' : '';
+    if (!out && !first) first = `${r.dataset.i}/${y}`;
+  }
+  box.classList.toggle('cut', shift < top(s));  // the row above peeks in, cut at the top
+  if (rowsPlace && rowsPlace.id === id && rowsPlace.first !== first) {
+    for (const el of inner.querySelectorAll(SLIDE_SEL)) slides.delete(slideKey(el));
+    inner.classList.add('now');
+    void inner.offsetWidth;
+    inner.classList.remove('now');
+  }
+  rowsPlace = { id, first };
+}
+
 function scrollbar(first, total, vis = VIS, review = false) {
   if (total <= vis) return '';
   const h = review ? ROWS_H : LIST_H, th = Math.max(40, h * vis / total), ty = (h - th) * first / Math.max(1, total - vis);
@@ -3281,11 +3704,11 @@ function renderBrowse() {
   const st = S.storage || {};
   let h = header(ts(st.name || ''), st.path || '', true) + '<div class="abs panel"></div>' + menuBar();
   if (S.tab === 0 && S.node) {
-    h += folderPanel(S.node, S.focus, S.scroll);
+    h += folderPanel(S.node, 'focus', 'scroll');
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">${esc(t('Biggest files'))}</div>
       <div class="abs panel-meta">${esc(topMeta(S.biggest.length))}${sortMeta()}</div>`;
-    h += listRows(S.biggest, S.bscroll, BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0));
+    h += wrapRows(S.biggest, 'bfocus', 'bscroll', BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0), 'biggest');
     if (!S.biggest.length) h += `<div class="abs empty">${esc(noneMeta())}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length, BVIS);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
@@ -3293,7 +3716,7 @@ function renderBrowse() {
   } else if (S.tab === 4) {
     h += renderCleanup();
   } else if (isGamesTab() && S.gnode) {
-    h += folderPanel(S.gnode, S.nfocus, S.nscroll);
+    h += folderPanel(S.gnode, 'nfocus', 'nscroll');
   } else if (isGamesTab()) {
     h += renderGames();
   }
@@ -3420,11 +3843,11 @@ function crumbTitle(parts, tid, meta) {
 }
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
-function folderPanel(n, focus, scroll) {
+function folderPanel(n, fk, sk) {
   let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
-  h += listRows(n.children, scroll, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === focus, 0, n.size));
+  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S[fk], 0, n.size), `${sk}:${n.path}`, false);
   if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
-  h += scrollbar(scroll, n.children.length);
+  h += scrollbar(S[sk], n.children.length);
   buildChart(n);
   return h;
 }
@@ -3544,6 +3967,8 @@ function renderDialog() {
     box.querySelectorAll('.btn').forEach((b, i) => b.classList.toggle('focus', i === d.focus));
     return;
   }
+  // The same dialog drawn again only moves its focus, which fades (playSlides).
+  const before = box.dataset.id === String(d.id) ? slideState(box) : new Map();
   box.dataset.id = d.id;
   const one = d.buttons.length === 1;
   // The current choice of a list has a check.
@@ -3553,18 +3978,19 @@ function renderDialog() {
     const icon = d.icons && d.icons[i] ? d.icons[i] : '';  // trusted markup (LANG_FLAGS), not text
     return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}${icon}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
   };
-  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}"><h2>${esc(d.title)}</h2>
+  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}${d.narrow ? ' narrow' : ''}"><h2>${esc(d.title)}</h2>
     ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
     ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
-    ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
-    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="url" value="${esc(d.input.value)}"
+    ${d.warning ? `<div class="warn${d.error ? ' error' : ''}">${esc(d.warning)}</div>` : ''}
+    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="${d.input.type || 'url'}" value="${esc(d.input.value)}"
       placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
-      spellcheck="false" enterkeyhint="search" maxlength="200"></label>` : ''}
+      spellcheck="false" enterkeyhint="search" maxlength="${d.input.max || 200}"></label>` : ''}
     <div class="btns${d.vertical ? ' v' : ''}${d.cols ? ' grid' : ''}${d.list ? ' list' : ''}${one ? ' one' : ''}"${
       d.cols ? ` style="grid-template-columns: repeat(${d.cols}, 1fr)"` : ''}>
       ${d.buttons.slice(0, d.shown).map(btn).join('')}
     </div></div>`;
+  playSlides(box, before)();
   const input = box.querySelector('input');
   if (input) {
     // The text is never changed while typing: the console's keyboard keeps
@@ -3624,7 +4050,9 @@ function noteHtml(n) {
 
 // Settings screen: a card per setting, laid out like the storage cards on home.
 function renderSettings() {
-  const cards = SETTINGS.map((d, i) => {
+  const list = shownSettings();
+  S.sfocus = Math.min(S.sfocus, list.length - 1);  // the password card went with Remote Management
+  const card = (d, i) => {
     const locked = d.locked && d.locked();
     const v = settings[d.key], on = S.sfocus === i, sw = !locked && (d.invert ? !v : v);
     const desc = typeof d.desc === 'function' ? d.desc(v) : t(d.desc);
@@ -3633,7 +4061,7 @@ function renderSettings() {
       addr ? `<div class="addr">${esc(addr)}</div>` : ''}</div>`;
     if (d.kind === 'switch') {
       return `<div class="card set switch${on ? ' focus' : ''}${locked ? ' locked' : ''}" data-act="scard" data-i="${i}">${text}
-        <div class="sw-state">${esc(sw ? t('On') : t('Off'))}</div><div class="sw${sw ? ' on' : ''}"><i></i></div></div>`;
+        <div class="sw-state">${esc(sw ? t('On') : t('Off'))}</div><div class="sw${sw ? ' on' : ''}" data-slide="sw-${d.key}"><i></i></div></div>`;
     }
     const part = (p, label, cls) => `<div class="sbtn${cls}${on && S.spart === p ? ' focus' : ''}"
       data-act="spart" data-i="${i}" data-p="${p}">${label}</div>`;
@@ -3644,12 +4072,18 @@ function renderSettings() {
       : part(0, '&minus;', ' step' + (k <= 0 ? ' off' : '')) + `<div class="sval">${esc(d.show(v))}</div>` +
         part(1, '+', ' step' + (k >= d.values.length - 1 ? ' off' : ''));
     return `<div class="card set${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}<div class="sctl">${ctl}</div></div>`;
+  };
+  // Sections as on home: a title, then its cards.
+  const sections = SET_SECTIONS.map(([key, title]) => {
+    const cards = list.map((d, i) => ((d.section || 'display') === key ? card(d, i) : '')).join('');
+    const icon = key === 'danger' ? ICON.warn : '';  // after the title: these settings can lose data
+    return cards ? `<div class="group-title">${esc(t(title))}${icon}</div><div class="grid">${cards}</div>` : '';
   }).join('');
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
     <div class="abs home-sub">${esc(t('Changes apply at once and are kept on the console for every device.'))}</div>
-    <div class="abs cards set-cards"><div class="grid">${cards}</div></div>`;
-  const d = SETTINGS[S.sfocus];
-  const verb = !d ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
+    <div class="abs cards set-cards">${sections}</div>`;
+  const d = list[S.sfocus];
+  const verb = !d || (d.key === 'password' && settings.password) ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
     : S.spart ? t('Bigger') : t('Smaller');
   return [h, hint('cross', verb, 'confirm') + hint('circle', t('Back'), 'back') + hint('dpad', t('navigate|Move'))];
 }
@@ -3676,6 +4110,7 @@ async function loadInfo() {
   appVersion = info.version || '';
   serverInfo = info;
   settings.remote = info.remote === true;
+  settings.password = !!info.password;
   renderStatus();
   if (S.screen === 'settings') render();
 }
@@ -3697,7 +4132,9 @@ function renderStatus() {
   const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : `<b>${esc(t('Off'))}</b>`;
   // The address goes into the translated line already escaped, in bold.
   $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b></span>` +
-    (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '');
+    (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '') +
+    (LOCAL && settings.remote && info.password
+      ? `<span>${esc(t('Password: {password}')).replace('{password}', `<b>${esc(info.password)}</b>`)}</span>` : '');
 }
 
 // ================================================================ layout + start
@@ -3766,7 +4203,10 @@ async function start() {
 // not running (or, on another device, Remote Management is off). Say so, and
 // reload once it answers.
 async function reachServer() {
-  try { await api('/api/info'); return true; } catch (e) { S.offline = e.status === 403 ? 'remote' : 'down'; }
+  try { await api('/api/info'); return true; } catch (e) {
+    if (e.status === 401) { needPassword(); return false; }
+    S.offline = e.status === 403 ? 'remote' : 'down';
+  }
   S.screen = 'offline';
   fit();
   render();
@@ -3780,6 +4220,7 @@ function renderOffline() {
   const [title, line] = S.offline === 'remote'
     ? [t('Remote Management is off'), t('Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.')]
     : [t('Disk Space Analyzer is not running'), t('Start it from your payload manager, or send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021).')];
+  if (S.offline === 'password') return ['', ''];  // the dialog asks for it
   return [`<div class="abs offline"><div class="face">:(</div><h2>${esc(title)}</h2><p>${esc(line)}</p></div>`,
           `<div class="muted">${esc(t('This screen opens the app by itself once it starts.'))}</div>`];
 }

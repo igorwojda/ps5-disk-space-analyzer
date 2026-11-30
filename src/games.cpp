@@ -303,8 +303,9 @@ namespace {
 std::string AreaCategory(const std::vector<std::string>& seg) {
   for (size_t i = 0; i + 1 < seg.size(); i++) {
     if (seg[i] == "av_contents") return "Captures";
-    // savedata_prospero_for_cloud/sync/<ID>.dat marks a cloud save.
-    if (seg[i].compare(0, 8, "savedata") == 0 || seg[i] == "np_cloud_save") return "Saves";
+    // savedata_prospero_for_cloud/sync/<ID>.dat marks a cloud save. Any case,
+    // as IsSavePath() sees it: a USB copy is in PS4/SAVEDATA/<user>/<ID>.
+    if (IsSaveName(seg[i])) return "Saves";
     if (seg[i] == "appmeta") return "Metadata";
     if (seg[i] == "license") return "License";  // /user/home/<user>/license/EP9000-PPSA15508_00.rif
     if (seg[i] == "playgo") return "Install data";  // /user/playgo/app/EP9000-CUSA00207_00-...

@@ -108,7 +108,6 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   ApiInit(web_dir, extra, port);
-  TurnOffUnsupportedFullscreen();
   std::string ip = LanAddress();
   std::string url = "http://" + (ip.empty() ? std::string("<PS5 IP>") : ip) + ":" + std::to_string(port);
   Log("version %s, %s", APP_VERSION, url.c_str());

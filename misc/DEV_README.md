@@ -27,6 +27,7 @@ how to deal with it.
 - [Updates through Payload Manager](#updates-through-payload-manager)
   - [Why through Payload Manager](#why-through-payload-manager)
   - [What the user sees](#what-the-user-sees)
+  - [One slot, two Update buttons](#one-slot-two-update-buttons)
   - [When the app checks](#when-the-app-checks)
   - [Installing](#installing)
   - [Testing](#testing)
@@ -38,6 +39,7 @@ how to deal with it.
   - [Firmwares without full screen](#firmwares-without-full-screen)
   - [How the patch works](#how-the-patch-works)
 - [Settings: a file in the app's data folder](#settings-a-file-in-the-apps-data-folder)
+  - [Remote Management password](#remote-management-password)
 - [Keep data from outside the app up to date](#keep-data-from-outside-the-app-up-to-date)
 - [Logs: one file per day](#logs-one-file-per-day)
 - [Home screen tile with the app icon (Media)](#home-screen-tile-with-the-app-icon-media)
@@ -301,14 +303,15 @@ through a
 
 What this project does about it:
 
-- **Update card on Home:** when Payload Manager's catalog has a newer version,
-  Home shows an "Update to vX" card above the storage cards. The same item is
-  first in the Options menu.
+- **Green Update button on Home:** when Payload Manager's catalog has a newer
+  version, Home shows a green **Update** button in the top right corner, left
+  of Settings. "Update to vX" is also first in the Options menu.
 - **One button to update:** Payload Manager downloads the new version and
   starts it. The page shows a spinner and reloads into the new version.
 - **Yellow Update button:** when Payload Manager is running but cannot update
   this copy (API turned off, too old, or this copy not from its catalog), Home
-  shows a yellow **Update** button. Its dialog says why, and what to do.
+  shows a yellow **Update** button in the same place. Its dialog says why, and
+  what to do.
 - **Check for updates in About:** checks right away, with a fresh catalog,
   and says what it found. If Payload Manager could not be asked, it says why.
 - **Release notes:** the update dialog lists what changed in each version
@@ -343,7 +346,33 @@ API is turned off, so the app can tell "turned off" from "not running".
 | API turned off | `off` | Yellow **Update** button | Same dialog as the yellow button |
 | API on, this copy not from its catalog | `ok`, `unmanaged: true` | Yellow **Update** button | Same dialog as the yellow button |
 | API on, catalog copy, up to date | `ok` | Nothing | "vX is the latest version." |
-| API on, catalog copy, newer version | `ok` | Update card | Update dialog with release notes |
+| API on, catalog copy, newer version | `ok` | Green **Update** button | Update dialog with release notes |
+
+### One slot, two Update buttons
+
+The green and the yellow Update buttons are swappable: they share one slot,
+first in Home's top right row, and at most one of them shows. Earlier, a newer
+version showed as a full-width card above the storage cards. That card is gone:
+the green button replaces it.
+
+- **Same look:** both are filled pills with dark text and an icon (download
+  arrow for green, warning sign for yellow). Focused, both get the white ring
+  like any other button. The styles are `.home-btn.good` and `.home-btn.warn`
+  in [web/app.css](../web/app.css).
+- **Defined once, shown by state:** both are entries of `HOME_BTNS['-3']` in
+  [web/app.js](../web/app.js). `homeRow()` keeps the green one only when
+  `updateReady()` and the yellow one only when `updatesOff()` (both in
+  [web/update.js](../web/update.js)). The two states exclude each other: a copy
+  Payload Manager cannot update never has an update ready.
+- **Focus stays put:** the slot is first in its row, so when a check makes it
+  appear or disappear, `loadUpdate()` shifts `S.hbtn` by one. The button the
+  user had focused stays focused.
+- **Navigation:** the slot is part of the top row, so Up from the storage
+  cards reaches it like Settings and About. No focus value of its own.
+
+To add a third state (for example "installing"), add one more entry to
+`HOME_BTNS['-3']` with its own class and condition in `homeRow()`. Keep the
+conditions exclusive, so the slot never holds two buttons.
 
 The yellow button's dialog (`explainUpdatesOff()` in
 [web/update.js](../web/update.js)) starts with "In-app updates are disabled.",
@@ -387,7 +416,7 @@ The timings are in [src/update/update.cpp](../src/update/update.cpp).
 
 ### Installing
 
-1. Update card (or Options menu): the dialog "Update to vX?" shows the release
+1. Green Update button (or Options menu): the dialog "Update to vX?" shows the release
    notes, read from GitHub's releases API (up to 10 versions).
 2. The page calls `POST /api/update/install`. The server then:
    1. Looks up the slot again, because the slot key can change while the app
@@ -406,7 +435,7 @@ If something fails:
 
 - **The update fails:** the dialog "Update failed" shows Payload Manager's
   error (`ErrorText()`: `busy`, `api_disabled`, `download_failed`, …). The
-  Update card then says "The last try failed. Try again".
+  green Update button stays, so the user can try again.
 - **The new version does not answer within 60 s:** the page says to start
   the app from Payload Manager.
 
@@ -434,7 +463,7 @@ memory. The patch only lasts until the console reboots.
 | Wake from rest mode | The browser opens windowed, so the app switches once more. |
 | Reboot | The patch is gone. The next start switches again. |
 | Firmware without support | Full screen is locked off in Settings, with the reason. The app never switches or asks. |
-| Firmware update to one without support | The payload turns Full screen off in `settings.json` when it starts, then as above. |
+| Firmware update to one without support | As above. A saved "on" stays in `settings.json`, so an app update that adds the firmware switches again on its own. |
 
 ### First start: "Use full screen?"
 
@@ -481,17 +510,15 @@ untested, so the app does not offer it there.
   for example `{"supported":false,"firmware":"14.00","newest":"13.60"}`. It
   comes from `BrowserPatchSupports()` and `BrowserPatchNewestFirmware()` in
   [src/browser_patch.c](../src/browser_patch.c). It is checked on every start.
-- When the payload starts, `TurnOffUnsupportedFullscreen()` in
-  [src/browser_layout.cpp](../src/browser_layout.cpp) saves
-  `fullscreen: false` in `settings.json` if it was on, and logs it. Once per
-  start is enough: the firmware only changes across a reboot, and the payload
-  has to be started again after one.
+- The saved setting is left as it is. `settings.json` may still have
+  `fullscreen: true`; the page treats it as off while the firmware is not
+  supported.
 - In Settings, Full screen is shown off and greyed out, with the reason:
-  - firmware newer than the newest supported: "Not available on firmware
-    14.00. Full screen supports firmware up to 13.60; a newer version of the
-    app may add yours."
-  - another firmware without offsets: "Not available on firmware X. A newer
-    version of the app may add it."
+  - firmware newer than the newest supported: "Firmware 14.00 isn't
+    supported yet (supported up to 13.60). A future app update may add full
+    screen support for 14.00."
+  - another firmware without offsets: "Firmware X isn't supported yet. A
+    future app update may add full screen support for X."
 - Pressing it shows the same text as a toast.
 - The page does not switch on start and does not ask on the first start.
   `StartBrowserLayout()` refuses too, in case an older page asks.
@@ -500,13 +527,13 @@ untested, so the app does not offer it there.
 
 1. The update reboots the console, which undoes the patch. The browser opens
    windowed.
-2. The payload starts, sees the firmware is not supported, and changes
-   `fullscreen: true` to `false` in `settings.json`.
-3. The page reads Full screen as off, so it does not try the patch: no failed
-   patch, no error notification.
-4. Settings shows Full screen locked off, with the reason.
-5. An app update that adds offsets for that firmware unlocks the switch. Full
-   screen stays off until the user turns it on again.
+2. `settings.json` still has `fullscreen: true`. The page sees the firmware
+   is not supported, so it does not try the patch: no failed patch, no error
+   notification.
+3. Settings shows Full screen locked off, with the reason.
+4. An app update that adds offsets for that firmware unlocks the switch. The
+   saved "on" applies again: the next start switches to full screen on its
+   own, without asking.
 
 ### How the patch works
 
@@ -554,9 +581,42 @@ Settings live in one file the payload owns:
 - **Moved from older builds:** builds that used `localStorage` are moved into the
   file once (`moveOldSettings()` in [web/app.js](../web/app.js)), unless the
   file already has a value.
+- **Private keys:** `password` and `passwordToken` (the Remote Management password, below)
+  are in the file but never in `/api/settings`, which every device can read.
 - On a computer, settings are kept for that run only.
 
 Code: [src/settings.cpp](../src/settings.cpp).
+
+### Remote Management password
+
+A password set in Settings, Remote Management, keeps other devices out until
+they type it. The PS5 itself is never asked for it. Its card shows only while
+Remote Management is on, and `/api/password` sets one only then (409
+otherwise): with Remote Management off, no other device gets in anyway.
+
+- **Only the PS5 sets it and sees it:** `/api/password` (POST `password=`, empty
+  turns it off) answers only the console, and `/api/info` includes `password`
+  only for the console, so Settings and the status bar can show it.
+- **Typed once per device:** `/api/login` checks it and sets an `HttpOnly`,
+  `SameSite=Strict` cookie that holds `passwordToken`, 128 random bits. It lasts
+  400 days, the longest browsers keep a cookie. Every `/api/info`, sent each time
+  the page opens, sets it again for another 400 days. So a device that keeps
+  using the app stays signed in for good.
+- **A new password makes a new token**, so every device is signed out.
+- **Log out** (home, top right) shows only on another device while a password
+  is set (`locked` in `/api/info`). `/api/logout` takes that one device's
+  cookie off; the others stay signed in. The cookie is `HttpOnly`, so only the
+  server can remove it.
+- **Only `/api/` is locked.** The page's own files hold no data, and the page has
+  to load to show the password prompt. A 401 from any call shows that prompt
+  (`needPassword()` in [web/app.js](../web/app.js)).
+- **Guessing is slow:** a wrong password takes 1 s to answer, one guess at a
+  time.
+- **Plain HTTP:** the password crosses the network unencrypted. It keeps out
+  others on the network, and does not protect against someone who can read
+  the network's traffic.
+
+Code: [src/password.cpp](../src/password.cpp).
 
 ## Keep data from outside the app up to date
 
