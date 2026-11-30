@@ -39,6 +39,7 @@ how to deal with it.
   - [Firmwares without full screen](#firmwares-without-full-screen)
   - [How the patch works](#how-the-patch-works)
 - [Settings: a file in the app's data folder](#settings-a-file-in-the-apps-data-folder)
+  - [Remote Management password](#remote-management-password)
 - [Keep data from outside the app up to date](#keep-data-from-outside-the-app-up-to-date)
 - [Logs: one file per day](#logs-one-file-per-day)
 - [Home screen tile with the app icon (Media)](#home-screen-tile-with-the-app-icon-media)
@@ -582,9 +583,38 @@ Settings live in one file the payload owns:
 - **Moved from older builds:** builds that used `localStorage` are moved into the
   file once (`moveOldSettings()` in [web/app.js](../web/app.js)), unless the
   file already has a value.
+- **Private keys:** `password` and `passwordToken` (the Remote Management password, below)
+  are in the file but never in `/api/settings`, which every device can read.
 - On a computer, settings are kept for that run only.
 
 Code: [src/settings.cpp](../src/settings.cpp).
+
+### Remote Management password
+
+A password set in Settings, Remote Management, keeps other devices out until
+they type it. The PS5 itself is never asked for it. Its card shows only while
+Remote Management is on, and `/api/password` sets one only then (409
+otherwise): with Remote Management off, no other device gets in anyway.
+
+- **Only the PS5 sets it and sees it:** `/api/password` (POST `password=`, empty
+  turns it off) answers only the console, and `/api/info` includes `password`
+  only for the console, so Settings and the status bar can show it.
+- **Typed once per device:** `/api/login` checks it and sets an `HttpOnly`,
+  `SameSite=Strict` cookie that holds `passwordToken`, 128 random bits. It lasts
+  400 days, the longest browsers keep a cookie. Every `/api/info`, sent each time
+  the page opens, sets it again for another 400 days. So a device that keeps
+  using the app stays signed in for good.
+- **A new password makes a new token**, so every device is signed out.
+- **Only `/api/` is locked.** The page's own files hold no data, and the page has
+  to load to show the password prompt. A 401 from any call shows that prompt
+  (`needPassword()` in [web/app.js](../web/app.js)).
+- **Guessing is slow:** a wrong password takes 1 s to answer, one guess at a
+  time.
+- **Plain HTTP:** the password crosses the network unencrypted. It keeps out
+  others on the network, and does not protect against someone who can read
+  the network's traffic.
+
+Code: [src/password.cpp](../src/password.cpp).
 
 ## Keep data from outside the app up to date
 

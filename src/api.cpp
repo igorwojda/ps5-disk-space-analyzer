@@ -28,6 +28,7 @@
 #include "games.h"
 #include "platform.h"
 #include "report.h"
+#include "password.h"
 #include "settings.h"
 #include "system.h"
 #include "tree.h"
@@ -1113,6 +1114,7 @@ void ApiInit(const std::string& web_dir, const std::vector<std::string>& extra, 
   SetSavesDeletable(SettingBool("deleteSaves", false));
   Log("game saves %s", SavesDeletable() ? "may be deleted" : "are protected");
   Log("remote management %s", g_remote ? "on" : "off");
+  Log("remote management password %s", WebPassword().empty() ? "off" : "set");
 }
 
 void ApiHandle(const Request& req, Response& res) {
@@ -1153,6 +1155,52 @@ void ApiHandle(const Request& req, Response& res) {
     }
   }
 
+  // A password set on the PS5: another device types it once (/api/login),
+  // then its cookie lets it in. The page's own files need none: they hold no data.
+  if (!local && !WebPassword().empty()) {
+    if (p == "/api/login" && req.method == "POST") {
+      auto it = req.query.find("password");
+      if (it == req.query.end() || !CheckWebPassword(it->second)) {
+        Error(res, 403, "Wrong password");
+        return;
+      }
+      res.headers += SignInCookie();
+      Json(res, 200, "{}");
+      return;
+    }
+    if (!SignedIn(req)) {
+      Error(res, 401, "Password required");
+      return;
+    }
+    if (p == "/api/info") res.headers += SignInCookie();  // the page opened: another 400 days
+  }
+  if (p == "/api/login") {  // no password, or the PS5 itself: nothing to type
+    Json(res, 200, "{}");
+    return;
+  }
+
+  // POST password=: sets the Remote Management password, "" turns it off.
+  // Only the PS5 may, and only the PS5 is told it (/api/info). It guards
+  // Remote Management, so it is set only while that is on.
+  if (p == "/api/password" && req.method == "POST") {
+    if (!local) {
+      Error(res, 403, "The password can only be changed on the PS5");
+      return;
+    }
+    auto it = req.query.find("password");
+    if (it != req.query.end() && !it->second.empty() && !g_remote) {
+      Error(res, 409, "Turn on Remote Management first");
+      return;
+    }
+    if (it == req.query.end() || !SetWebPassword(it->second)) {
+      Error(res, 400, "Not a password");
+      return;
+    }
+    Log("remote management password %s", it->second.empty() ? "off" : "set");
+    Json(res, 200, "{\"password\":" + Str(WebPassword()) + "}");
+    return;
+  }
+
   if (p == "/api/info") {
     // A request from another device arrived on the LAN address already. The
     // PS5 browser uses 127.0.0.1, so ask the routing table instead.
@@ -1160,7 +1208,8 @@ void ApiHandle(const Request& req, Response& res) {
     std::string full = BrowserFullscreenJson();  // "" when not on a PS5
     if (!full.empty()) full = ",\"fullscreen\":" + full;
     Json(res, 200, "{\"version\":" + Str(APP_VERSION) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
-                      ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full + "}");
+                      ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full +
+                      (local ? ",\"password\":" + Str(WebPassword()) : std::string()) + "}");
     return;
   }
 

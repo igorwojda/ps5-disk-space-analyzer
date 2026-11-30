@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "system.h"
+#include "update/json.h"
 
 namespace {
 
@@ -18,6 +19,9 @@ const char* const kTmp = "/data/disk-space-analyzer/settings.json.tmp";
 const char* const kFile = nullptr;  // computer: for this run only
 const char* const kTmp = nullptr;
 #endif
+
+// Kept in the file, never sent to a page by SettingsJson().
+bool IsPrivate(const std::string& key) { return key == "password" || key == "passwordToken"; }
 
 std::mutex g_mu;
 // key -> the value as JSON text (true, 12, "text"), written back as it was read.
@@ -116,7 +120,8 @@ std::string SettingsJson() {
   std::lock_guard<std::mutex> lock(g_mu);
   Load();
   std::string o = "{";
-  for (const auto& kv : g_values) o += (o.size() > 1 ? ",\"" : "\"") + kv.first + "\":" + kv.second;
+  for (const auto& kv : g_values)
+    if (!IsPrivate(kv.first)) o += (o.size() > 1 ? ",\"" : "\"") + kv.first + "\":" + kv.second;
   return o + "}";
 }
 
@@ -128,6 +133,20 @@ bool SettingBool(const std::string& key, bool def) {
   if (it->second == "true") return true;
   if (it->second == "false") return false;
   return def;
+}
+
+std::string SettingString(const std::string& key) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  Load();
+  auto it = g_values.find(key);
+  if (it == g_values.end() || it->second.empty() || it->second[0] != '"') return "";
+  return JsonString("{\"v\":" + it->second + "}", "v");
+}
+
+void RemoveSetting(const std::string& key) {
+  std::lock_guard<std::mutex> lock(g_mu);
+  Load();
+  if (g_values.erase(key)) Save();
 }
 
 void SetSettingJson(const std::string& key, const std::string& json) {

@@ -9,11 +9,16 @@
 // rewritten on every change, so deleting it brings back the defaults at once.
 // On a computer: kept for this run only.
 
-// The whole object, as JSON text.
+// The whole object, as JSON text, without the private keys (the Remote
+// Management password and its sign-in token): every device may read this.
 std::string SettingsJson();
 
 // The value saved under `key`, or `def` when there is none or it is not a bool.
 bool SettingBool(const std::string& key, bool def);
 void SetSetting(const std::string& key, bool value);
+// The string saved under `key`, unescaped, or "" when there is none or it is not a string.
+std::string SettingString(const std::string& key);
+// Takes `key` out, so it is back at its default.
+void RemoveSetting(const std::string& key);
 // Saves `json` (already valid JSON: true, 1.2, "blue") under `key`.
 void SetSettingJson(const std::string& key, const std::string& json);

@@ -33,7 +33,7 @@ up space, so you can choose what to remove.
   with every folder and file and the space each takes, to keep or share. It
   opens in any browser.
 - 📱 **Remote Management:** the same app opens in any browser on your home
-  network.
+  network, optionally behind a password.
 - 🌐 **In 21 languages:** English, Arabic, Bengali, Chinese (Simplified and
   Traditional), French, German, Hindi, Hungarian, Indonesian, Italian, Japanese,
   Korean, Persian, Polish, Portuguese (Brazil), Russian, Spanish, Thai, Turkish
@@ -77,6 +77,14 @@ get a new version, download it from Releases and send it again.
 To use it from your phone or PC, turn on **Remote Management** in Settings on
 the PS5 (it is off by default). Then open the address shown at the bottom of the
 home screen or in Settings, such as `http://192.168.1.20:8833/`.
+
+To keep others on your network out, turn on **Password** under Remote
+Management in Settings on the PS5 (it shows once Remote Management is on) and
+type a password. Settings shows it on the PS5. A phone or PC asks for it once,
+and its browser stays signed in after that. Changing the password signs every
+device out. The PS5 itself never asks for it. The app is served over plain
+HTTP, so the password keeps out people on your network who don't know it, but
+it is not encrypted on the way.
 
 ## Build from source
 

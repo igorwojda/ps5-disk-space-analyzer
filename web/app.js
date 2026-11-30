@@ -63,6 +63,7 @@ async function api(path, method = 'GET', body) {
   const r = await fetch(path, opt);
   let j = {};
   try { j = await r.json(); } catch (e) { /* empty body */ }
+  if (r.status === 401 && path !== '/api/info') needPassword();  // set (or changed) on the PS5 meanwhile
   if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; e.data = j; throw e; }
   return j;
 }
@@ -176,8 +177,10 @@ const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 // Kept by the payload in /data/disk-space-analyzer/settings.json, shared by every
 // device: deleting the file brings back the defaults. route: Remote Management
 // has its own, which only the PS5 may use.
-// The Settings screen shows them as cards, two per row, in this order. kind:
+// The Settings screen shows them as cards, two per row, in this order, under
+// the title of their section (SET_SECTIONS; general unless set). kind:
 // switch (on/off), choice (one button per value) or stepper (- value +).
+// when: shown only while it returns true.
 const SETTINGS = [
   // list: one button with the value, Cross opens a list to choose from.
   { key: 'lang', label: N_('Language'), kind: 'list', values: ['auto'].concat(Object.keys(LANGS)), def: 'auto',
@@ -195,10 +198,6 @@ const SETTINGS = [
     locked: () => !fullscreenSupported(),
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
                                        : fullscreenUnsupportedText()) },
-  { key: 'remote', label: N_('Remote Management'), kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
-    desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
-                    : t('Turn on to let phones and computers on your network open the app.')),
-    addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
   // Shown as Protect game saves, so its switch is the opposite of the stored
   // deleteSaves (invert). Protected: save folders can't be selected, and a
   // delete keeps every save folder, even inside a selected folder (the payload
@@ -206,7 +205,36 @@ const SETTINGS = [
   { key: 'deleteSaves', label: N_('Protect game saves'), kind: 'switch', invert: true, values: [false, true], def: false,
     desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
                     : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
+  { key: 'remote', label: N_('Remote Management'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/remote', local: true,
+    desc: (v) => (v ? t('Phones and computers on your network can open the app at this address:')
+                    : t('Turn on to let phones and computers on your network open the app.')),
+    addr: (v) => (v ? remoteUrl() : '') },  // none while off, as in the status bar
+  // Password: other devices type it once, then their browser keeps them signed
+  // in. Shown here, so it can be read out to whoever opens the app. Only while
+  // Remote Management is on: with it off, no other device gets in anyway.
+  // From /api/info, which tells it only to the PS5; set through /api/password.
+  { key: 'password', label: N_('Password'), section: 'remote', kind: 'switch', values: [false, true], def: false, route: '/api/password', local: true,
+    when: () => settings.remote,
+    desc: (v) => (v ? t('Phones and computers type this password once, and their browser remembers it:')
+                    : t('Turn on to ask phones and computers for a password before they open the app.')),
+    addr: (v) => (v && serverInfo ? serverInfo.password : '') },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
+const SET_SECTIONS = [['general', N_('section|General')], ['remote', N_('Remote Management')]];
+
+// The cards Settings shows now; S.sfocus is an index into it.
+const shownSettings = () => SETTINGS.filter((d) => !d.when || d.when());
+
+// Rows of indexes into shownSettings(), two cards a row; a section starts a new row.
+function settingRows() {
+  const list = shownSettings(), rows = [];
+  list.forEach((d, i) => {
+    const last = rows[rows.length - 1];
+    if (last && last.length < SET_COLS && list[last[0]].section === d.section) last.push(i);
+    else rows.push([i]);
+  });
+  return rows;
+}
+
 const settings = {};
 let savedSettings = {};       // settings.json, as the payload last sent it
 let settingsLoaded = false;   // ... and whether it did
@@ -351,7 +379,7 @@ const langFlag = (v) => LANG_FLAGS[v] || '';
 
 // Language: every language in its own name, in a grid; the current one has a check.
 function chooseLang(i) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   const names = d.values.map((v) => (v === 'auto' ? t('System: {lang}', { lang: LANGS[resolveLang('auto', systemLang())] }) : LANGS[v]));
   const cur = d.values.indexOf(settings[d.key]);
   showDialog({
@@ -363,7 +391,7 @@ function chooseLang(i) {
 
 // Step a setting through its values; applied (and saved) at once.
 function stepSetting(i, dir) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   const k = d.values.indexOf(settings[d.key]) + dir;
   if (k < 0 || k >= d.values.length) return;
   setSetting(d, d.values[k]);
@@ -371,13 +399,17 @@ function stepSetting(i, dir) {
 
 // Cross on a card's control (part): flip a switch, pick a value, or step.
 function activateSetting(i, part) {
-  const d = SETTINGS[i], v = settings[d.key];
+  const d = shownSettings()[i], v = settings[d.key];
+  S.sreveal = true;  // a card that grows (an address, the password) stays in view
   if (d.locked && d.locked()) {
     toast(d.desc());
     return;
   }
-  if (d.kind === 'switch') {
-    if (d.key === 'deleteSaves' && !v) askUnprotectSaves(i);
+  if (d.key === 'password') {
+    if (v) askPasswordAction();
+    else askNewPassword('');
+  } else if (d.kind === 'switch') {
+    if (d.key === 'deleteSaves' && !v) askUnprotectSaves(d);
     else setSetting(d, !v);
   } else if (d.kind === 'choice') {
     if (d.values[part] !== v) setSetting(d, d.values[part]);
@@ -389,13 +421,85 @@ function activateSetting(i, part) {
 }
 
 // Game saves are protected unless protection is turned off, after a warning.
-function askUnprotectSaves(i) {
+function askUnprotectSaves(d) {
   showDialog({
     title: t('Turn off game save protection?'),
     lines: [t('Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.'),
             t('Uninstalling a game never deletes its saves, whatever this is set to.')],
     buttons: [t('Keep protected'), t('Turn off')], cancel: 0, focus: 0, danger: true,
-    onChoose: (c) => { if (c === 1) setSetting(SETTINGS[i], true); },
+    onChoose: (c) => { if (c === 1) setSetting(d, true); },
+  });
+}
+
+// Password on: change it, or turn it off.
+function askPasswordAction() {
+  showDialog({
+    title: t('Password'),
+    vertical: true,
+    buttons: [t('Change password'), t('Turn off'), t('Cancel')],
+    cancel: 2,
+    onChoose: (c) => {
+      if (c === 0) askNewPassword(serverInfo ? serverInfo.password : '');
+      else if (c === 1) savePassword('');
+    },
+  });
+}
+
+function askNewPassword(value) {
+  showDialog({
+    title: t('Set a password'),
+    lines: [t('Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.')],
+    input: { value, placeholder: t('Password'), max: 64 },  // kMaxPassword in src/password.h
+    buttons: [t('Cancel'), t('Save')], cancel: 0, focus: -1,
+    onChoose: (c, d) => {
+      if (c !== 1) return;
+      const pw = d.input.value.trim();
+      if (pw) savePassword(pw);
+      else toast(t('Type a password'));
+    },
+  });
+}
+
+// "" turns it off. A new password signs every other device out.
+async function savePassword(pw) {
+  try {
+    const r = await api('/api/password', 'POST', 'password=' + encodeURIComponent(pw));
+    if (serverInfo) serverInfo.password = r.password;
+    settings.password = !!r.password;
+  } catch (e) {
+    toast(t('Could not change {setting}: {error}', { setting: t('Password'), error: ts(e.message) }));
+  }
+  renderStatus();
+  render();
+}
+
+// Another device, with a password set on the PS5: ask for it over a screen
+// that says so, and start again once it is right. Circle asks again.
+function needPassword() {
+  if (S.screen === 'offline' && S.offline === 'password') return;
+  S.screen = 'offline';
+  S.offline = 'password';
+  fit();
+  askPassword('');
+}
+
+// warning: why the last try failed (Wrong password), or ''.
+function askPassword(warning) {
+  showDialog({
+    title: t('Enter the password'),
+    lines: [t('It is shown on the PS5: Disk Space Analyzer, Settings, Remote Management, Password.')],
+    warning,
+    input: { value: '', placeholder: t('Password'), type: 'password' },
+    buttons: [t('Open')], cancel: -1, focus: -1,
+    onChoose: async (c, d) => {
+      if (c !== 0) { askPassword(warning); return; }
+      try {
+        await api('/api/login', 'POST', 'password=' + encodeURIComponent(d.input.value));
+        location.reload();
+      } catch (e) {
+        askPassword(ts(e.message));
+      }
+    },
   });
 }
 
@@ -732,6 +836,7 @@ const glyphText = (s) => esc(s).replace(/\b(Cross|Circle|Square|Triangle)\b/g,
   (m) => `<span class="ig">${GLYPH[m.toLowerCase()]}</span>`).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 function toast(msg) {
+  if (S.offline === 'password' && S.screen === 'offline') return;  // the password dialog says it all
   const t = $('#toast');
   t.innerHTML = glyphText(msg);
   t.classList.add('show');
@@ -2040,7 +2145,7 @@ function stopPayload() {
 
 // A list to choose from (vertical, more than one choice) whose last button
 // only closes it shows no such button: the hints bar has Circle for it.
-// input ({value, placeholder}): a text field above the buttons, focus -1;
+// input ({value, placeholder, type, max}): a text field above the buttons, focus -1;
 // onChoose gets the dialog too, to read input.value.
 let dialogSeq = 0;
 function showDialog(d) {
@@ -2121,7 +2226,7 @@ const setParts = (d) => (d.kind === 'choice' ? d.values.length : d.kind === 'ste
 // The part focused on arriving at a card: the near edge when coming from the
 // side, the chosen value (or a stepper's +) when coming from above or below.
 function enterPart(i, from) {
-  const d = SETTINGS[i];
+  const d = shownSettings()[i];
   if (from === 'left') return 0;
   if (from === 'right') return setParts(d) - 1;
   if (d.kind === 'stepper') return 1;
@@ -2129,19 +2234,21 @@ function enterPart(i, from) {
 }
 
 function settingsInput(a) {
-  const n = SETTINGS.length;
-  let i = S.sfocus, p = S.spart;
-  const col = i % SET_COLS, row = Math.floor(i / SET_COLS), rows = Math.ceil(n / SET_COLS);
+  const list = shownSettings(), rows = settingRows();
+  let i = Math.min(S.sfocus, list.length - 1), p = S.spart;
+  const r = rows.findIndex((row) => row.includes(i)), col = rows[r].indexOf(i);
+  // Up and Down keep the column, onto the one card of a row that has only one.
+  const toRow = (row) => { i = row[Math.min(col, row.length - 1)]; p = enterPart(i, 'v'); };
   if (a === 'left') {
     if (p > 0) p--;
-    else if (col > 0) { i--; p = enterPart(i, 'right'); }
+    else if (col > 0) { i = rows[r][col - 1]; p = enterPart(i, 'right'); }
   } else if (a === 'right') {
-    if (p < setParts(SETTINGS[i]) - 1) p++;
-    else if (col < SET_COLS - 1 && i + 1 < n) { i++; p = enterPart(i, 'left'); }
+    if (p < setParts(list[i]) - 1) p++;
+    else if (col < rows[r].length - 1) { i = rows[r][col + 1]; p = enterPart(i, 'left'); }
   } else if (a === 'up' || a === 'pageup') {
-    if (row > 0) { i -= SET_COLS; p = enterPart(i, 'v'); }
+    if (r > 0) toRow(rows[r - 1]);
   } else if (a === 'down' || a === 'pagedown') {
-    if (row < rows - 1) { i = Math.min(n - 1, i + SET_COLS); p = enterPart(i, 'v'); }
+    if (r < rows.length - 1) toRow(rows[r + 1]);
   } else if (a === 'confirm') {
     activateSetting(i, p);
     return;
@@ -2506,7 +2613,7 @@ function act(el) {
     // A switch card flips wherever it is clicked; the other cards act on their buttons.
     case 'scard':
       if (S.sfocus !== i) { S.sfocus = i; S.spart = enterPart(i, 'v'); render(); }
-      if (SETTINGS[i].kind === 'switch') activateSetting(i, 0);
+      if (shownSettings()[i].kind === 'switch') activateSetting(i, 0);
       break;
     case 'spart': S.sfocus = i; S.spart = Number(el.dataset.p); activateSetting(i, S.spart); break;
     default: break;
@@ -3784,9 +3891,9 @@ function renderDialog() {
     ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
     ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
     ${d.warning ? `<div class="warn">${esc(d.warning)}</div>` : ''}
-    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="url" value="${esc(d.input.value)}"
+    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="${d.input.type || 'url'}" value="${esc(d.input.value)}"
       placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
-      spellcheck="false" enterkeyhint="search" maxlength="200"></label>` : ''}
+      spellcheck="false" enterkeyhint="search" maxlength="${d.input.max || 200}"></label>` : ''}
     <div class="btns${d.vertical ? ' v' : ''}${d.cols ? ' grid' : ''}${d.list ? ' list' : ''}${one ? ' one' : ''}"${
       d.cols ? ` style="grid-template-columns: repeat(${d.cols}, 1fr)"` : ''}>
       ${d.buttons.slice(0, d.shown).map(btn).join('')}
@@ -3851,7 +3958,9 @@ function noteHtml(n) {
 
 // Settings screen: a card per setting, laid out like the storage cards on home.
 function renderSettings() {
-  const cards = SETTINGS.map((d, i) => {
+  const list = shownSettings();
+  S.sfocus = Math.min(S.sfocus, list.length - 1);  // the password card went with Remote Management
+  const card = (d, i) => {
     const locked = d.locked && d.locked();
     const v = settings[d.key], on = S.sfocus === i, sw = !locked && (d.invert ? !v : v);
     const desc = typeof d.desc === 'function' ? d.desc(v) : t(d.desc);
@@ -3871,12 +3980,17 @@ function renderSettings() {
       : part(0, '&minus;', ' step' + (k <= 0 ? ' off' : '')) + `<div class="sval">${esc(d.show(v))}</div>` +
         part(1, '+', ' step' + (k >= d.values.length - 1 ? ' off' : ''));
     return `<div class="card set${on ? ' focus' : ''}" data-act="scard" data-i="${i}">${text}<div class="sctl">${ctl}</div></div>`;
+  };
+  // Sections as on home: a title, then its cards.
+  const sections = SET_SECTIONS.map(([key, title]) => {
+    const cards = list.map((d, i) => ((d.section || 'general') === key ? card(d, i) : '')).join('');
+    return cards ? `<div class="group-title">${esc(t(title))}</div><div class="grid">${cards}</div>` : '';
   }).join('');
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
     <div class="abs home-sub">${esc(t('Changes apply at once and are kept on the console for every device.'))}</div>
-    <div class="abs cards set-cards"><div class="grid">${cards}</div></div>`;
-  const d = SETTINGS[S.sfocus];
-  const verb = !d ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
+    <div class="abs cards set-cards">${sections}</div>`;
+  const d = list[S.sfocus];
+  const verb = !d || (d.key === 'password' && settings.password) ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
     : S.spart ? t('Bigger') : t('Smaller');
   return [h, hint('cross', verb, 'confirm') + hint('circle', t('Back'), 'back') + hint('dpad', t('navigate|Move'))];
 }
@@ -3903,6 +4017,7 @@ async function loadInfo() {
   appVersion = info.version || '';
   serverInfo = info;
   settings.remote = info.remote === true;
+  settings.password = !!info.password;
   renderStatus();
   if (S.screen === 'settings') render();
 }
@@ -3924,7 +4039,9 @@ function renderStatus() {
   const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : `<b>${esc(t('Off'))}</b>`;
   // The address goes into the translated line already escaped, in bold.
   $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b></span>` +
-    (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '');
+    (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '') +
+    (LOCAL && settings.remote && info.password
+      ? `<span>${esc(t('Password: {password}')).replace('{password}', `<b>${esc(info.password)}</b>`)}</span>` : '');
 }
 
 // ================================================================ layout + start
@@ -3993,7 +4110,10 @@ async function start() {
 // not running (or, on another device, Remote Management is off). Say so, and
 // reload once it answers.
 async function reachServer() {
-  try { await api('/api/info'); return true; } catch (e) { S.offline = e.status === 403 ? 'remote' : 'down'; }
+  try { await api('/api/info'); return true; } catch (e) {
+    if (e.status === 401) { needPassword(); return false; }
+    S.offline = e.status === 403 ? 'remote' : 'down';
+  }
   S.screen = 'offline';
   fit();
   render();
@@ -4007,6 +4127,7 @@ function renderOffline() {
   const [title, line] = S.offline === 'remote'
     ? [t('Remote Management is off'), t('Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.')]
     : [t('Disk Space Analyzer is not running'), t('Start it from your payload manager, or send disk-space-analyzer.elf to the ELF loader on your PS5 (port 9021).')];
+  if (S.offline === 'password') return ['', ''];  // the dialog asks for it
   return [`<div class="abs offline"><div class="face">:(</div><h2>${esc(title)}</h2><p>${esc(line)}</p></div>`,
           `<div class="muted">${esc(t('This screen opens the app by itself once it starts.'))}</div>`];
 }
