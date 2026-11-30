@@ -193,8 +193,8 @@ const SETTINGS = [
   { key: 'theme', label: N_('Theme'), kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
     show: (v) => ({ blue: t('Blue'), black: t('Pure black'), contrast: t('High contrast') })[v],
     desc: N_('Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.') },
-  // Locked off on a firmware the patch has no offsets for. The payload turns a
-  // saved "on" off when it starts there (TurnOffUnsupportedFullscreen).
+  // Locked off on a firmware the patch has no offsets for. A saved "on" is kept
+  // in settings.json, so an app update that adds the firmware turns it back on.
   { key: 'fullscreen', label: N_('Full screen'), kind: 'switch', values: [false, true], def: false, ps5: true,
     locked: () => !fullscreenSupported(),
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
@@ -564,9 +564,9 @@ function fullscreenSupported() {
 function fullscreenUnsupportedText() {
   const f = serverInfo.fullscreen;
   return parseFloat(f.firmware) > parseFloat(f.newest)
-    ? t('Not available on firmware {firmware}. Full screen supports firmware up to {newest}; a newer version of the app may add yours.',
+    ? t("Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.",
         { firmware: f.firmware, newest: f.newest })
-    : t('Not available on firmware {firmware}. A newer version of the app may add it.', { firmware: f.firmware });
+    : t("Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.", { firmware: f.firmware });
 }
 
 // The patched browser gives the page the whole 1920x1080 screen.

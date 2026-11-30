@@ -463,7 +463,7 @@ memory. The patch only lasts until the console reboots.
 | Wake from rest mode | The browser opens windowed, so the app switches once more. |
 | Reboot | The patch is gone. The next start switches again. |
 | Firmware without support | Full screen is locked off in Settings, with the reason. The app never switches or asks. |
-| Firmware update to one without support | The payload turns Full screen off in `settings.json` when it starts, then as above. |
+| Firmware update to one without support | As above. A saved "on" stays in `settings.json`, so an app update that adds the firmware switches again on its own. |
 
 ### First start: "Use full screen?"
 
@@ -510,17 +510,15 @@ untested, so the app does not offer it there.
   for example `{"supported":false,"firmware":"14.00","newest":"13.60"}`. It
   comes from `BrowserPatchSupports()` and `BrowserPatchNewestFirmware()` in
   [src/browser_patch.c](../src/browser_patch.c). It is checked on every start.
-- When the payload starts, `TurnOffUnsupportedFullscreen()` in
-  [src/browser_layout.cpp](../src/browser_layout.cpp) saves
-  `fullscreen: false` in `settings.json` if it was on, and logs it. Once per
-  start is enough: the firmware only changes across a reboot, and the payload
-  has to be started again after one.
+- The saved setting is left as it is. `settings.json` may still have
+  `fullscreen: true`; the page treats it as off while the firmware is not
+  supported.
 - In Settings, Full screen is shown off and greyed out, with the reason:
-  - firmware newer than the newest supported: "Not available on firmware
-    14.00. Full screen supports firmware up to 13.60; a newer version of the
-    app may add yours."
-  - another firmware without offsets: "Not available on firmware X. A newer
-    version of the app may add it."
+  - firmware newer than the newest supported: "Firmware 14.00 isn't
+    supported yet (supported up to 13.60). A future app update may add full
+    screen support for 14.00."
+  - another firmware without offsets: "Firmware X isn't supported yet. A
+    future app update may add full screen support for X."
 - Pressing it shows the same text as a toast.
 - The page does not switch on start and does not ask on the first start.
   `StartBrowserLayout()` refuses too, in case an older page asks.
@@ -529,13 +527,13 @@ untested, so the app does not offer it there.
 
 1. The update reboots the console, which undoes the patch. The browser opens
    windowed.
-2. The payload starts, sees the firmware is not supported, and changes
-   `fullscreen: true` to `false` in `settings.json`.
-3. The page reads Full screen as off, so it does not try the patch: no failed
-   patch, no error notification.
-4. Settings shows Full screen locked off, with the reason.
-5. An app update that adds offsets for that firmware unlocks the switch. Full
-   screen stays off until the user turns it on again.
+2. `settings.json` still has `fullscreen: true`. The page sees the firmware
+   is not supported, so it does not try the patch: no failed patch, no error
+   notification.
+3. Settings shows Full screen locked off, with the reason.
+4. An app update that adds offsets for that firmware unlocks the switch. The
+   saved "on" applies again: the next start switches to full screen on its
+   own, without asking.
 
 ### How the patch works
 

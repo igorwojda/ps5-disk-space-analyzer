@@ -16,12 +16,6 @@ bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port);
 // the patch supports). "" when not on a PS5.
 std::string BrowserFullscreenJson();
 
-// On a firmware the patch does not support, turns a saved Full screen setting
-// off in settings.json (it may have been turned on before a firmware update).
-// Called once when the payload starts: the firmware only changes across a
-// reboot, which starts the payload again.
-void TurnOffUnsupportedFullscreen();
-
 // The console woke from rest mode, which opens the browser in a window again:
 // allow one more automatic switch.
 void BrowserLayoutResumed();

@@ -4,7 +4,6 @@
 // changes how the browser opens next time, so go home, patch, and reopen.
 #include "browser_layout.h"
 
-#include "settings.h"
 #include "system.h"
 
 #if defined(__PROSPERO__)
@@ -42,13 +41,6 @@ std::string BrowserFullscreenJson() {
   return std::string("{\"supported\":") + (Supported() ? "true" : "false") + ",\"firmware\":\"" +
          FirmwareText(kernel_get_fw_version()) + "\",\"newest\":\"" +
          FirmwareText(BrowserPatchNewestFirmware()) + "\"}";
-}
-
-void TurnOffUnsupportedFullscreen() {
-  if (Supported() || !SettingBool("fullscreen", false)) return;
-  SetSetting("fullscreen", false);
-  Log("browser layout: firmware %s has no full screen support, Full screen turned off",
-      FirmwareText(kernel_get_fw_version()).c_str());
 }
 
 static std::atomic<bool> g_busy{false};
@@ -148,7 +140,6 @@ void BrowserLayoutResumed() { g_auto_done = false; }
 
 bool StartBrowserLayout(bool, bool, unsigned short) { return false; }
 std::string BrowserFullscreenJson() { return ""; }
-void TurnOffUnsupportedFullscreen() {}
 void BrowserLayoutResumed() {}
 
 #endif
