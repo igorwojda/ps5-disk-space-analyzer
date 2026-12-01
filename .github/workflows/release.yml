@@ -14,8 +14,8 @@ on:
         type: string
         required: false
 
-# Drafts while the workflow is being tested. A draft creates no tag, so the next
-# run starts from the same released version again. Set to false to publish.
+# Drafts while the workflow is being tested. The bump commit still lands on main;
+# delete a draft and the next run releases its version again. Set to false to publish.
 env:
   DRAFT: true
 
@@ -45,21 +45,44 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
+      # CMakeLists.txt holds the version. When that version has a release (a
+      # draft counts), the run bumps it. When it has none, an earlier run
+      # committed the bump and then failed, or its draft was deleted: the run
+      # releases that version again instead of skipping it.
       - name: Compute version
         id: version
         env:
           BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-          last=${last#v}
-          last=${last:-0.0.0}
-          IFS=. read -r major minor patch <<< "$last"
-          case "$BUMP" in
-            major) version="$((major + 1)).0.0" ;;
-            minor) version="$major.$((minor + 1)).0" ;;
-            patch) version="$major.$minor.$((patch + 1))" ;;
-          esac
-          echo "Last release: $last, new version: $version ($BUMP)"
+          has_release() {
+            local out
+            out=$(gh release view "v$1" --repo "$GITHUB_REPOSITORY" --json tagName 2>&1) && return 0
+            grep -q "release not found" <<< "$out" && return 1
+            echo "::error::Could not look up release v$1: $out"
+            exit 1
+          }
+          current=$(sed -nE 's/^project\(disk-space-analyzer VERSION ([0-9]+\.[0-9]+\.[0-9]+)[ )].*/\1/p' CMakeLists.txt)
+          if [ -z "$current" ]; then
+            echo "::error::Version line not found in CMakeLists.txt"
+            exit 1
+          fi
+          if has_release "$current"; then
+            IFS=. read -r major minor patch <<< "$current"
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              patch) version="$major.$minor.$((patch + 1))" ;;
+            esac
+            echo "CMakeLists.txt: $current (released), new version: $version ($BUMP)"
+          else
+            version=$current
+            echo "::notice::CMakeLists.txt is at $current, which has no release yet: releasing it as is, without a $BUMP bump"
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null || has_release "$version"; then
+            echo "::error::v$version already exists. CMakeLists.txt ($current) is behind the latest release"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Commit version
