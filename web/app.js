@@ -1557,7 +1557,7 @@ function askDelete() {
     lines: [tn(files, '{size} in {n} file will be permanently deleted.', '{size} in {n} files will be permanently deleted.', { size: fmtSize(markedBytes()) }),
             t('This cannot be undone.')],
     // The payload's warnings and this page's one, each in the language shown.
-    warning: warns.slice(0, 3).map((w) => (w === 'Game saves are selected: they will be deleted for good.' ? t(w) : ts(w))).join(' '),
+    warning: warns.slice(0, 3).map((w) => (w === 'Game saves are selected: they will be deleted for good.' ? t(w) : ts(w))).join('\n'),
     buttons: [t('Cancel'), t('Hold to delete')],
     cancel: 0, hold: 1, focus: 1, danger: true,
     onChoose: (i) => { if (i === 1) runDelete(list); },
@@ -1573,6 +1573,9 @@ async function runDelete(list) {
   // on the list being deleted (Cross on the review list opens Folders).
   const back = S.screen;
   S.screen = 'deleting';
+  // The result counts against what was selected: the payload skips protected
+  // and vanished picks without a result of their own.
+  S.delSelected = list.length;
   S.scan = { index: 0, total: list.length, freed: 0, goal: markedBytes(), current: '' };
   render();
   await keepPlace(list);
@@ -1598,15 +1601,23 @@ async function pollDelete() {
   const r = st.result;
   S.marked.clear();
   await reloadAfterChange(st);
+  // Resumed after a reload, the selection is gone: the payload's count is all there is.
+  const selected = Math.max(S.delSelected || 0, r.total);
+  S.delSelected = 0;
+  const skipped = selected - r.total;
+  // Every distinct problem is named, up to three in the payload's words, then how many more.
+  const notes = [...new Set(r.notes || [])];
+  const warns = notes.slice(0, 3).map(ts);
+  if (notes.length > 3) warns.push(tn(notes.length - 3, 'And {n} more problem.', 'And {n} more problems.'));
+  if (r.errors) warns.push(tn(r.errors, '{n} entry could not be deleted (in use or read-only).', '{n} entries could not be deleted (in use or read-only).'));
+  if (skipped > 0) warns.push(tn(skipped, '{n} selected item was skipped: it is protected or no longer there.', '{n} selected items were skipped: they are protected or no longer there.'));
   showDialog({
-    title: r.errors || (r.notes || []).length ? t('Cleanup finished with problems') : t('Cleanup complete'),
+    title: warns.length ? t('Cleanup finished with problems') : t('Cleanup complete'),
     lines: [t('Freed {size}.', { size: fmtSize(r.freed) }),
-            tn(r.total, '{removed} of {n} selected item removed.', '{removed} of {n} selected items removed.', { removed: fmtCount(r.removed) })].concat(
+            tn(selected, '{removed} of {n} selected item removed.', '{removed} of {n} selected items removed.', { removed: fmtCount(r.removed) })].concat(
       r.savesKept ? [tn(r.savesKept, '{n} game save folder was kept: saves are protected (Settings, Protect game saves).',
                         '{n} game save folders were kept: saves are protected (Settings, Protect game saves).')] : []),
-    // The server's own words first (an uninstall the console refused), then the count.
-    warning: (r.notes || []).slice(0, 3).map(ts).concat(
-      r.errors && !(r.notes || []).length ? [tn(r.errors, '{n} entry could not be deleted (in use or read-only).', '{n} entries could not be deleted (in use or read-only).')] : []).join(' '),
+    warning: warns.join('\n'),  // one per line
     buttons: [t('OK')],
   });
 }
@@ -3970,6 +3981,9 @@ function renderReview() {
   h += listRows(list, S.rscroll, RVIS, (x, i) => row(x, i, S.rbtn < 0 && i === S.rfocus, 2, 0), false) + scrollbar(S.rscroll, list.length, RVIS, true);
 
   const bytes = markedBytes();
+  // Only what is on this storage frees space on it: game folders on other
+  // drives (no id in the scanned tree) free theirs.
+  const here = list.reduce((b, m) => b + (typeof m.id === 'number' ? m.size : 0), 0);
   // A game being uninstalled takes its update, add-ons and home screen info
   // with it: their own warnings (about deleting only part of a game) are moot.
   let files = 0;
@@ -3985,10 +3999,10 @@ function renderReview() {
     <div class="abs sum-label">${esc(t('will be freed'))}</div>
     <div class="abs sum-count">${esc(tn(list.length, '{n} item', '{n} items'))} &middot; ${esc(tn(files, '{n} file', '{n} files'))}</div>`;
   if (st.total) {
-    const now = 1 - st.free / st.total, after = Math.max(0, now - bytes / st.total);
+    const now = 1 - st.free / st.total, after = Math.max(0, now - here / st.total);
     h += `<div class="abs sum-space">${esc(t('Storage after cleanup'))}
       <div class="bar"><i class="now" style="width:${(now * 100).toFixed(1)}%"></i><i class="after" style="width:${(after * 100).toFixed(1)}%"></i></div>
-      <div class="row2"><b>${esc(t('{size} available', { size: fmtSize(st.free + bytes) }))}</b><span>${esc(t('now {size}', { size: fmtSize(st.free) }))}</span></div></div>`;
+      <div class="row2"><b>${esc(t('{size} available', { size: fmtSize(st.free + here) }))}</b><span>${esc(t('now {size}', { size: fmtSize(st.free) }))}</span></div></div>`;
   }
   // The payload's warnings in the language shown (the saves one is this page's own, translated above).
   if (warns.length) h += `<div class="abs warns">${warns.map((w) => `<div>${esc(ts(w))}</div>`).join('')}</div>`;
