@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <vector>
 
 #include "game_names.h"
@@ -24,7 +25,12 @@
 namespace {
 
 std::mutex g_mu;
-std::map<std::string, GameInfo> g_cache;
+
+struct CachedGame {
+  GameInfo info;
+  std::set<std::string> folders;  // LookupGame() folders already read
+};
+std::map<std::string, CachedGame> g_cache;
 
 // Dumps (a .pkg or disk image) with a game's cover, by title ID, found by
 // the game scan. Their covers are read from them when shown, never copied.
@@ -46,6 +52,32 @@ bool IsFile(const std::string& path) {
   return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
+// The title is the game's own (param.json / param.sfo), not from AppGameNames().
+bool HasOwnTitle(const GameInfo& info) { return !info.title.empty() && !info.online; }
+
+// Fills in what `info` still lacks from a param.json / param.sfo / icon0.png
+// in `dir`. A name read here replaces one from AppGameNames().
+void ReadMetadata(const std::string& dir, GameInfo& info) {
+  if (!HasOwnTitle(info)) {
+    std::string json = ReadSmallFile(dir + "/param.json");
+    std::string title = TitleFromParamJson(json);
+    if (!title.empty()) {
+      info.title = title;
+      info.online = false;
+      info.kind = AppKindFromParamJson(json);
+      info.platform = "PS5";
+    } else {
+      title = TitleFromParamSfo(ReadSmallFile(dir + "/param.sfo"));
+      if (!title.empty()) {
+        info.title = title;
+        info.online = false;
+        info.platform = "PS4";
+      }
+    }
+  }
+  if (info.icon.empty() && IsFile(dir + "/icon0.png")) info.icon = dir + "/icon0.png";
+}
+
 }  // namespace
 
 bool IsTitleId(const std::string& n) {
@@ -60,59 +92,48 @@ bool IsTitleId(const std::string& n) {
 GameInfo LookupGame(const std::string& id, const std::string& folder) {
   std::lock_guard<std::mutex> lock(g_mu);
   auto it = g_cache.find(id);
-  if (it != g_cache.end()) {
-    // Its name may have come in since (looked up online).
-    if (it->second.title.empty()) {
-      it->second.title = AppGameNames().Name(id);
-      it->second.online = !it->second.title.empty();
+  const bool fresh = it == g_cache.end();
+  if (fresh) {
+    it = g_cache.emplace(id, CachedGame{}).first;
+    GameInfo& info = it->second.info;
+    // System copy first (every installed title), then the home screen's copy
+    // (has the icon; external/ for extended storage), then homebrew.
+    const std::string dirs[] = {
+        "/system_data/priv/appmeta/" + id,
+        "/user/appmeta/" + id,
+        "/user/appmeta/external/" + id,
+        "/system_data/priv/appmeta/external/" + id,
+        "/user/app/" + id + "/sce_sys",
+        "/data/homebrew/" + id + "/sce_sys",
+    };
+    for (const std::string& d : dirs) {
+      ReadMetadata(d, info);
+      if (HasOwnTitle(info) && !info.icon.empty()) break;
     }
-    return it->second;
   }
-
-  // System copy first (every installed title), then the home screen's copy
-  // (has the icon; external/ for extended storage), then homebrew.
-  const std::string dirs[] = {
-      "/system_data/priv/appmeta/" + id,
-      "/user/appmeta/" + id,
-      "/user/appmeta/external/" + id,
-      "/system_data/priv/appmeta/external/" + id,
-      "/user/app/" + id + "/sce_sys",
-      "/data/homebrew/" + id + "/sce_sys",
-      folder + "/sce_sys",
-  };
-  GameInfo info;
-  for (const std::string& d : dirs) {
-    if (info.title.empty()) {
-      std::string json = ReadSmallFile(d + "/param.json");
-      info.title = TitleFromParamJson(json);
-      if (!info.title.empty()) {
-        info.kind = AppKindFromParamJson(json);
-        info.platform = "PS5";
-      }
-    }
-    if (info.title.empty()) {
-      info.title = TitleFromParamSfo(ReadSmallFile(d + "/param.sfo"));
-      if (!info.title.empty()) info.platform = "PS4";
-    }
-    if (info.icon.empty() && IsFile(d + "/icon0.png")) info.icon = d + "/icon0.png";
-    if (!info.title.empty() && !info.icon.empty()) break;
-  }
+  CachedGame& c = it->second;
+  GameInfo& info = c.info;
+  const bool had_own_title = !fresh && HasOwnTitle(info);
+  // The folder being shown (homebrew on USB drives, an extracted dump), the
+  // last place searched. Each folder is read once, also when the title was
+  // looked up first without one.
+  if (!folder.empty() && (!HasOwnTitle(info) || info.icon.empty()) && c.folders.insert(folder).second)
+    ReadMetadata(folder + "/sce_sys", info);
   // A dump's cover (LearnFromDump).
   auto dump = g_dump_icons.find(id);
   if (info.icon.empty() && dump != g_dump_icons.end()) info.icon = dump->second;
   if (info.kind.empty()) info.kind = "game";
   // Kept, so its saves and updates are named after it is uninstalled;
-  // without metadata, the name it had or the one found online.
-  if (!info.title.empty()) {
-    AppGameNames().Remember(id, info.title);
-  } else {
+  // without metadata, the name it had or the one found online (may come in later).
+  if (HasOwnTitle(info)) {
+    if (!had_own_title) AppGameNames().Remember(id, info.title);
+  } else if (info.title.empty()) {
     info.title = AppGameNames().Name(id);
     info.online = !info.title.empty();
   }
   // No metadata: the title ID's prefix still tells the console it was made for.
   if (info.platform.empty() && id.compare(0, 4, "PPSA") == 0) info.platform = "PS5";
   if (info.platform.empty() && id.compare(0, 4, "CUSA") == 0) info.platform = "PS4";
-  g_cache.emplace(id, info);
   return info;
 }
 

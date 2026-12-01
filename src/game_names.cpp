@@ -16,6 +16,8 @@ namespace {
 
 // A title no source knows is asked again after this long: new games show up online.
 const int64_t kRetryMissSec = 7 * 24 * 60 * 60;
+// A title that could not be asked (offline, a site down) is asked again after this long.
+const int64_t kRetryFailSec = 5 * 60;
 // A scan names many titles at once: the worker waits this long to take them together.
 const auto kBatchWait = std::chrono::milliseconds(500);
 
@@ -162,6 +164,11 @@ std::string GameNames::Name(const std::string& id) {
     if ((int64_t)std::time(nullptr) - it->second.time < kRetryMissSec) return "";
   }
   if (!IsStoreTitle(id) || !fetch_ || asked_.count(id)) return "";
+  auto failed = failed_.find(id);
+  if (failed != failed_.end()) {
+    if ((int64_t)std::time(nullptr) - failed->second < kRetryFailSec) return "";
+    failed_.erase(failed);
+  }
   asked_.insert(id);
   queue_.push_back(id);
   StartLocked();
@@ -219,11 +226,16 @@ void GameNames::Run() {
       std::vector<Found> found = LookUp(ids);
       lock.lock();
       for (Found& f : found) {
+        asked_.erase(f.id);
         Entry& e = entries_[f.id];
         if (e.source == "game") continue;  // the game's own name, read meanwhile
         e = std::move(f.entry);
         dirty_ = true;
       }
+      // Not answered (offline, a site down): asked again a while later.
+      const int64_t now = (int64_t)std::time(nullptr);
+      for (const std::string& id : ids)
+        if (asked_.erase(id)) failed_[id] = now;
       busy_ = !queue_.empty();
     }
     if (dirty_) {

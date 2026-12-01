@@ -13,7 +13,7 @@
 //      of github.com/andshrew/PlayStation-Titles
 // Name() never waits for the network: an unknown title reads "" until its
 // lookup is done. A title found nowhere is asked again after a week; one
-// that could not be asked (offline) on the next run.
+// that could not be asked (offline, a site down) after five minutes.
 #pragma once
 
 #include <pthread.h>
@@ -81,7 +81,8 @@ class GameNames {
   std::condition_variable cv_;
   std::map<std::string, Entry> entries_;
   std::vector<std::string> queue_;  // to look up
-  std::set<std::string> asked_;     // queued, being looked up, or could not be asked this run
+  std::set<std::string> asked_;     // queued or being looked up
+  std::map<std::string, int64_t> failed_;  // could not be asked, and when (Unix seconds)
   bool busy_ = false;               // the worker is looking up
   bool dirty_ = false;              // entries_ changed since the file was written
   bool stop_ = false;

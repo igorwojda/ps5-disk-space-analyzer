@@ -25,7 +25,9 @@ struct GameInfo {
 };
 
 // Looks the title up once and caches it. `folder` is the folder being shown,
-// whose own sce_sys/ is the last place searched (homebrew on USB drives).
+// whose own sce_sys/ is the last place searched (homebrew on USB drives); a
+// folder not seen before is still read when the cached title lacks its own
+// name or icon.
 // A name read there is kept in AppGameNames(); a title with none takes its
 // name from there, which may come in later (looked up online).
 GameInfo LookupGame(const std::string& id, const std::string& folder);
