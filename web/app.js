@@ -4178,10 +4178,17 @@ function renderStatus() {
 
 // ================================================================ layout + start
 
+// Fits the 1920x1080 stage in the window, centred. zoom, not transform: scale(),
+// so the browser draws text at its final size; a scaled stage is resized as a
+// picture and its text goes soft (the windowed PS5 browser is a bit smaller
+// than 1920x1080). Offsets are whole pixels: text on a half pixel blurs too.
+// zoom also multiplies the stage's own left and top, so they are divided by k.
 function fit() {
   const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
   const stage = $('#stage');
-  stage.style.transform = `translate(${(window.innerWidth - 1920 * k) / 2}px, ${(window.innerHeight - 1080 * k) / 2}px) scale(${k})`;
+  stage.style.zoom = k;
+  stage.style.left = `${Math.round((window.innerWidth - 1920 * k) / 2) / k}px`;
+  stage.style.top = `${Math.round((window.innerHeight - 1080 * k) / 2) / k}px`;
 }
 window.addEventListener('resize', fit);
 
