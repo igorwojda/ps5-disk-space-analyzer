@@ -89,11 +89,12 @@ it is not encrypted on the way.
 
 ## Build from source
 
-Needs `cmake`, `clang` and `lld` (and libcurl for `make run`; macOS has it). On
-macOS: `brew install llvm lld cmake`.
+Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK
+versions are set in the Makefile (`LLVM_VERSION`, `PS5_PAYLOAD_SDK_VERSION`).
 
 ```sh
-make toolchain              # download the PS5 payload SDK (once, ~700 MB)
+make toolchain              # install LLVM (Homebrew, or unpacked from apt.llvm.org on Ubuntu) and
+                            # download the PS5 payload SDK (~700 MB); skips what is there
 make package                # build dist/disk-space-analyzer.elf
 make send PS5_HOST=<ps5-ip> # send it to your console
 ```
