@@ -217,7 +217,7 @@ const SETTINGS = [
   // delete keeps every save folder, even inside a selected folder (the payload
   // checks too).
   { key: 'deleteSaves', label: N_('Protect game saves'), section: 'danger', kind: 'switch', invert: true, values: [false, true], def: false,
-    desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder.')
+    desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.')
                     : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
 const SET_SECTIONS = [['display', N_('section|Display')], ['remote', N_('Remote Management')], ['danger', N_('section|Danger')]];
@@ -437,7 +437,7 @@ function askUnprotectSaves(d) {
   showDialog({
     title: t('Turn off game save protection?'),
     lines: [t('Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.'),
-            t('Uninstalling a game never deletes its saves, whatever this is set to.')],
+            t('Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.')],
     buttons: [t('Keep protected'), t('Turn off')], cancel: 0, focus: 0, danger: true,
     onChoose: (c) => { if (c === 1) setSetting(d, true); },
   });
