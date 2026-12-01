@@ -22,9 +22,17 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # LLVM and the SDK, at the versions pinned in the Makefile, cached.
+      # The SDK compiles with the host clang and lld. Keep both versions in sync
+      # with LLVM_VERSION and PS5_PAYLOAD_SDK_VERSION in the Makefile (local builds).
+      - name: Set up LLVM
+        uses: ./.github/actions/setup-llvm
+        with:
+          version: 23
+
       - name: Set up PS5 payload SDK
         uses: ./.github/actions/setup-ps5-payload-sdk
+        with:
+          version: v0.41.1
 
       - name: Build
         run: make package
