@@ -13,7 +13,7 @@
   --fs: 1; --row: 66px;
   --text: #eaf2ff; --dim: #8fb0d3; --faint: rgba(143, 176, 211, .55);
   --accent: #2f7de1; --panel: rgba(255, 255, 255, .05);
-  --good: #5cd67b; --danger: #e5484d; --warn: #ffd77f; --chart-bg: #0b2a4a;
+  --good: #5cd67b; --danger: #e5484d; --warn: #ffd77f;
   --bg: #081d36; --stage-bg: linear-gradient(#0f3a63, #081d36);
   --focus-bg: #1f63c4; --focus-ring: rgba(255, 255, 255, .8);
   --size: #a9c8ee; --bar-bg: rgba(0, 0, 0, .27); --status-bg: rgba(0, 0, 0, .45);
@@ -287,7 +287,7 @@ html[data-screen="browse"] .center { --fs: var(--rings-fs); }  /* its text, to f
 .mapcol .ctitle { position: static; width: auto; flex: none; height: calc(126px * var(--fs));
                   display: flex; flex-direction: column; overflow: hidden; }
 .mapcol .ctitle .ct-n { -webkit-line-clamp: 2; flex: none; }
-.mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; background: var(--chart-bg); }
+.mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
 .mapinfo b { color: var(--text); }
 /* Under the chart, every tab: Clean Up's reason for the focused item and its warning, as Review & clean would give it.
@@ -303,7 +303,7 @@ html[data-screen="browse"] .center { --fs: var(--rings-fs); }  /* its text, to f
 .cinfo div:not(:only-child) { -webkit-line-clamp: 2; }  /* a note and a warning: two lines each */
 /* Over .mapbox, not inside it: placeChart sets its box, and the screen is redrawn around it. */
 #tmap { position: absolute; border-radius: var(--r-md); overflow: hidden; }
-#tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--chart-bg); overflow: hidden;
+#tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid transparent; background-clip: padding-box; overflow: hidden;
               transition: opacity .15s ease, box-shadow .15s ease; }
 #tmap .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .3); }
 #tmap .tile.dim { opacity: .38; }
