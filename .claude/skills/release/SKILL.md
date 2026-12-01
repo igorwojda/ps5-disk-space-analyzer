@@ -29,17 +29,17 @@ Two gates come before the workflow runs: **translations complete** (step 2) and 
 
    Done when `node scripts/i18n.mjs check` exits 0 on the updated `origin/main` and its Build run is green.
 
-3. **Gate: version verified.** The workflow bumps from the latest `vX.Y.Z` tag, not from `CMakeLists.txt`. Read both:
+3. **Gate: version verified.** The workflow bumps the version in `CMakeLists.txt` on `main`. Read it and check whether it has a release (a draft counts):
 
    ```sh
    git fetch --tags origin
-   git tag -l 'v*' --sort=-v:refname | head -1
    git show origin/main:CMakeLists.txt | grep '^project('
+   gh release view vX.Y.Z --json tagName,isDraft
    ```
 
-   - **Equal**: the normal state; the workflow commits the bump.
-   - **`CMakeLists.txt` ahead of the tag**: someone bumped it by hand, or an unpublished draft release committed its bump (see [Draft mode](#draft-mode)). Only the bump that lands on that version is valid; the workflow then makes no commit.
-   - **`CMakeLists.txt` behind the tag**: the last release's bump commit never reached `main`. Stop and tell the user; a release from here would ship the wrong version.
+   - **Released**: the normal state; the workflow bumps it by the picked step and commits the bump.
+   - **No release**: an earlier run committed its bump and then failed, a draft was deleted, or someone bumped it by hand. The workflow releases that version as is and ignores the bump input. Tell the user and skip the bump question.
+   - **Behind the latest tag** (`git tag -l 'v*' --sort=-v:refname | head -1`): the last release's bump commit never reached `main`. The workflow stops with `already exists`. Stop and tell the user.
 
    Then **suggest** a bump from `git log <last-tag>..origin/main --oneline`, by semantic versioning:
    - `major`: breaking changes (settings reset, dropped firmware, a different way to install).
@@ -72,7 +72,7 @@ Two gates come before the workflow runs: **translations complete** (step 2) and 
 
 ## Draft mode
 
-While the workflow is being tested, `env.DRAFT` in `release.yml` is `true` and every run creates a **draft**: only people with write access see it, it has no tag yet, and the app's update check and the Payload Manager catalog ignore it. The bump commit still lands on `main` for real.
+While the workflow is being tested, `env.DRAFT` in `release.yml` is `true` and every run creates a **draft**: only people with write access see it, it has no tag yet, and the app's update check and the Payload Manager catalog ignore it. The bump commit still lands on `main` for real, so the next run bumps past a draft. To redo a draft, delete it first (`gh release delete vX.Y.Z`); the next run then releases the same version again.
 
 To publish a checked draft: `gh release edit vX.Y.Z --draft=false`. That creates the tag. Once drafts have proven reliable, set `DRAFT: false` so runs publish directly.
 
