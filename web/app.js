@@ -1034,7 +1034,6 @@ async function loadCleanup() {
   if (!hasTab(S.tab)) { S.tab = 0; S.mfocus = -1; S.hover = null; }
   if (S.screen === 'browse' && (S.tab === 4 || shownTabs().join() !== tabsBefore)) render();
 }
-const cleanBytes = (safe) => S.clean.reduce((t, x) => t + (x.safe === safe ? x.size : 0), 0);
 
 async function startScan(storage) {
   try { await api('/api/scan?path=' + encodeURIComponent(storage.path), 'POST'); } catch (e) {
@@ -3906,11 +3905,8 @@ function folderPanel(n, fk, sk) {
 // Clean Up: likely leftovers, safe first. The chart shows them on the drive.
 function renderCleanup() {
   const counting = S.cstate !== 'ready';
-  const safe = S.clean.filter((x) => x.safe).length;
-  const meta = S.clean.length
-    ? [safe ? esc(t('{size} safe to delete', { size: fmtSize(cleanBytes(true)) })) : '',
-       safe < S.clean.length ? esc(t('{size} to check', { size: fmtSize(cleanBytes(false)) })) : '']
-      .filter(Boolean).join(' &middot; ') + (counting ? ` &middot; ${esc(t('still looking…'))}` : sortMeta())
+  // At the top right, once there is a list: these are guesses, and deleting is the user's call.
+  const meta = S.clean.length ? `<span class="risk">${esc(t('Best guesses only: delete at your own risk'))}</span>`
     : counting ? esc(t('Looking for leftovers…')) : '';
   let h = `<div class="abs panel-title">${esc(t('Clean up'))}</div><div class="abs panel-meta">${meta}</div>`;
   h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus));
