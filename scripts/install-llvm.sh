@@ -2,16 +2,17 @@
 # Install clang, lld and the llvm-* tools of one LLVM major version, if missing.
 # Called by `make toolchain`.
 #
-#   scripts/install-llvm.sh <version> <deb-dir>
+#   scripts/install-llvm.sh <version> <dir>
 #
-# macOS: Homebrew's llvm@<version> and lld.
-# Ubuntu: packages from apt.llvm.org (needs sudo). The .deb files are kept in
-# <deb-dir> (inside .toolchain), so a restored .toolchain installs without
-# downloading anything.
+# macOS: Homebrew's llvm@<version> and lld (<dir> is unused).
+# Ubuntu: the apt.llvm.org packages are downloaded and unpacked into <dir>
+# (inside .toolchain), not installed, so no sudo is needed and a restored
+# .toolchain needs no install step at all. The Makefile points LLVM_CONFIG and
+# LD_LIBRARY_PATH at <dir>.
 set -euo pipefail
 
 version=$1
-debs=$2
+dir=$2
 
 if [ "$(uname -s)" = Darwin ]; then
   if brew --prefix --installed "llvm@$version" > /dev/null 2>&1; then
@@ -22,26 +23,45 @@ if [ "$(uname -s)" = Darwin ]; then
   exit 0
 fi
 
-if command -v "llvm-config-$version" > /dev/null; then
-  echo "LLVM $version already installed"
+if [ -x "$dir/usr/lib/llvm-$version/bin/llvm-config" ]; then
+  echo "LLVM $version already in $dir"
   exit 0
 fi
 
-if ls "$debs"/*.deb > /dev/null 2>&1; then
-  echo "LLVM $version packages found in $debs"
-else
-  codename=$(lsb_release -cs)
-  curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
-  echo "deb http://apt.llvm.org/$codename/ llvm-toolchain-$codename-$version main" | sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
-  sudo apt-get update
-  # Packages of other LLVM versions would only make the cache bigger.
-  rm -rf "$(dirname "$debs")"/llvm-*-debs
-  mkdir -p "$debs/partial"
-  # Recommended packages (llvm-dev, clang-tools, cmake) aren't needed to compile.
-  sudo apt-get install -y --no-install-recommends --download-only -o Dir::Cache::archives="$debs" \
-    "clang-$version" "lld-$version" "llvm-$version"
-  sudo rm -rf "$debs/partial" "$debs/lock"
-  sudo chown -R "$(id -u):$(id -g)" "$debs"
-fi
+# What the PS5 SDK runs: clang, ld.lld, llvm-ar/nm/objcopy/ranlib/strip and
+# llvm-config, plus the libraries and clang's built-in headers they need.
+packages="clang-$version lld-$version llvm-$version libllvm$version libclang-cpp$version libclang-common-$version-dev"
 
-sudo apt-get install -y --no-install-recommends "$debs"/*.deb
+codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+arch=$(dpkg --print-architecture)
+base="https://apt.llvm.org/$codename"
+# Next to <dir>, so the final move is a rename.
+mkdir -p "$(dirname "$dir")"
+tmp=$(mktemp -d "$(dirname "$dir")/.llvm-download.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+echo "Downloading LLVM $version for $codename/$arch from apt.llvm.org"
+curl -fsSL --retry 3 "$base/dists/llvm-toolchain-$codename-$version/main/binary-$arch/Packages.gz" | gunzip > "$tmp/Packages"
+mkdir -p "$tmp/root"
+for pkg in $packages; do
+  read -r file sha < <(awk -v p="$pkg" '
+    /^Package: / { n = $2 }
+    n == p && /^Filename: / { f = $2 }
+    n == p && /^SHA256: / { s = $2 }
+    END { if (f) print f, s }' "$tmp/Packages") || true
+  if [ -z "${file:-}" ]; then
+    echo "error: $pkg not found on apt.llvm.org for $codename" >&2
+    exit 1
+  fi
+  curl -fsSL --retry 3 "$base/$file" -o "$tmp/$pkg.deb"
+  echo "$sha  $tmp/$pkg.deb" | sha256sum --check --quiet
+  dpkg-deb -x "$tmp/$pkg.deb" "$tmp/root"
+  echo "  $pkg"
+  unset file sha
+done
+
+# Other LLVM versions would only make the cache bigger.
+rm -rf "$(dirname "$dir")"/llvm-*
+mv "$tmp/root" "$dir"
+full=$(LD_LIBRARY_PATH="$(echo "$dir"/usr/lib/*-linux-gnu)" "$dir/usr/lib/llvm-$version/bin/llvm-config" --version)
+echo "LLVM $full unpacked in $dir"

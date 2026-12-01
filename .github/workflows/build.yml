@@ -22,7 +22,7 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # Like Gradle's cache: restore .toolchain (the PS5 SDK and LLVM's .deb files),
+      # Like Gradle's cache: restore .toolchain (the PS5 SDK and unpacked LLVM),
       # let `make toolchain` fetch only what the restored copy lacks, then save it.
       # After a version bump in the Makefile the key misses, the newest older cache
       # is restored, make downloads the new version, and a cache under the new key

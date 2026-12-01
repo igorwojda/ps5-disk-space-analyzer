@@ -27,9 +27,15 @@ PS5_PORT ?= 9021
 ifeq ($(shell uname -s),Darwin)
   # Homebrew LLVM (with the separate lld keg) works with the SDK.
   LLVM_CONFIG ?= $(shell brew --prefix llvm@$(LLVM_VERSION) 2>/dev/null)/bin/llvm-config
-else ifneq ($(wildcard /usr/bin/llvm-config-$(LLVM_VERSION)),)
-  # apt.llvm.org packages, as installed by `make toolchain`.
-  LLVM_CONFIG ?= /usr/bin/llvm-config-$(LLVM_VERSION)
+else
+  # apt.llvm.org packages, unpacked (not installed) by `make toolchain`.
+  LLVM_DIR := $(CURDIR)/.toolchain/llvm-$(LLVM_VERSION)
+  ifneq ($(wildcard $(LLVM_DIR)/usr/lib/llvm-$(LLVM_VERSION)/bin/llvm-config),)
+    LLVM_CONFIG ?= $(LLVM_DIR)/usr/lib/llvm-$(LLVM_VERSION)/bin/llvm-config
+    # libLLVM and libclang-cpp sit in usr/lib/<arch>-linux-gnu, where the
+    # loader only looks when told to.
+    export LD_LIBRARY_PATH := $(firstword $(wildcard $(LLVM_DIR)/usr/lib/*-linux-gnu))$(if $(LD_LIBRARY_PATH),:$(LD_LIBRARY_PATH))
+  endif
 endif
 export LLVM_CONFIG
 
@@ -45,7 +51,7 @@ toolchain-versions:
 	@echo "llvm$(LLVM_VERSION)-sdk$(PS5_PAYLOAD_SDK_VERSION)"
 
 llvm:
-	scripts/install-llvm.sh $(LLVM_VERSION) $(CURDIR)/.toolchain/llvm-$(LLVM_VERSION)-debs
+	scripts/install-llvm.sh $(LLVM_VERSION) $(CURDIR)/.toolchain/llvm-$(LLVM_VERSION)
 
 # .toolchain/ps5-payload-sdk.version records the installed release, so a
 # restored or existing .toolchain is only replaced when the version changes.
