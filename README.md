@@ -89,37 +89,21 @@ it is not encrypted on the way.
 
 ## Build from source
 
-Works on macOS and Ubuntu. Needs `cmake`, `curl`, `make` (and `python3` for
-`make test`); `make toolchain` gets the rest:
-
-- **LLVM** (clang, lld, llvm tools): Homebrew's `llvm@<version>` and `lld` on
-  macOS. On Ubuntu, the apt.llvm.org packages are downloaded, checked and
-  unpacked into `.toolchain` (no sudo, nothing installed system-wide).
-- **PS5 payload SDK** with SDL2, libcurl and OpenSSL (~700 MB), into `.toolchain`.
-
-Both versions are pinned in the [Makefile](Makefile) (`LLVM_VERSION`,
-`PS5_PAYLOAD_SDK_VERSION`). `make toolchain` skips what is already there and
-replaces only what a version change makes out of date.
+Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK
+versions are set in the Makefile (`LLVM_VERSION`, `PS5_PAYLOAD_SDK_VERSION`).
 
 ```sh
-make toolchain              # LLVM and the PS5 payload SDK
+make toolchain              # install LLVM (Homebrew, or unpacked from apt.llvm.org on Ubuntu) and
+                            # download the PS5 payload SDK (~700 MB); skips what is there
 make package                # build dist/disk-space-analyzer.elf
 make send PS5_HOST=<ps5-ip> # send it to your console
 ```
-
-CI ([build.yml](.github/workflows/build.yml)) runs the same commands on Ubuntu
-and caches `.toolchain` between runs, so it downloads only after a version
-change.
 
 To try the app on your computer without a PS5:
 
 ```sh
 make run                    # then open http://localhost:8833/
-make test                   # check the Clean Up rules on a fake console
 ```
-
-On Ubuntu, both first install the libcurl and zlib development packages with
-apt (`make desktop-deps`, asks for sudo once).
 
 To try it on something that looks like a PS5 (a fake `/user` partition with
 games, patches and saves, made of sparse files that take no disk space):
