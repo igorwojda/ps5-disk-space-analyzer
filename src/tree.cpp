@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -459,31 +460,78 @@ void Mover::SetCurrent(const std::string& path) {
   current_ = path;
 }
 
+namespace {
+
+// True when `path`, or anything in it, was modified after `scanned` (a Node's
+// mtime; 0: not known, never changed).
+bool ChangedSince(const std::string& path, int64_t scanned) {
+  struct stat st;
+  return scanned > 0 && lstat(path.c_str(), &st) == 0 && NewerInside(path, st, scanned);
+}
+
+// The access and modification times of `st`, for futimes and utimes: the
+// console's libkernel has those, not futimens or utimensat.
+void TimesOf(const struct stat& st, struct timeval tv[2]) {
+  tv[0] = {st.st_atime, 0};
+  tv[1] = {st.st_mtime, 0};
+}
+
+// Flushes a folder's entries to the drive. A file system that cannot sync a
+// folder this way (EINVAL, ENOTSUP) writes them with its files.
+bool SyncDir(const std::string& path) {
+  int fd = open(path.c_str(), O_RDONLY | O_DIRECTORY);
+  if (fd < 0) return false;
+  bool ok = fsync(fd) == 0 || errno == EINVAL || errno == ENOTSUP || errno == EOPNOTSUPP;
+  if (!ok) Log("move: fsync %s: %s", path.c_str(), std::strerror(errno));
+  close(fd);
+  return ok;
+}
+
+}  // namespace
+
 void* Mover::ThreadMain(void* p) {
   auto* self = static_cast<Mover*>(p);
   for (size_t i = 0; i < self->targets_.size(); i++) {
     self->index_ = (int)i;
     const Target& t = self->targets_[i];
+    if (self->cancel_) {  // left where it is, as scanned
+      self->results_.push_back({t.node, false, nullptr});
+      continue;
+    }
     self->SetCurrent(t.path);
     size_t slash = t.path.find_last_of('/');
     std::string name = slash == std::string::npos ? t.path : t.path.substr(slash + 1);
     std::string dst = Join(self->dest_, name.c_str());
+    int64_t scanned = t.node && !t.node->isMount ? t.node->mtime : 0;
+    auto changed = [&]() {
+      Log("move: changed since the scan, kept %s", t.path.c_str());
+      self->notes_.push_back(name + " changed since the scan, so it was not moved. Scan again to check it.");
+    };
     struct stat st;
     if (lstat(dst.c_str(), &st) == 0) {  // never overwrite
       Log("move: %s already exists", dst.c_str());
       self->errors_++;
+    } else if (ChangedSince(t.path, scanned)) {
+      // An upload or install may be writing it.
+      changed();
     } else if (rename(t.path.c_str(), dst.c_str()) == 0) {
       self->moved_ += t.size;
     } else if (errno == EXDEV && lstat(t.path.c_str(), &st) == 0) {
-      // Another volume: copy all of it, then remove the original.
+      // Another volume: copy all of it to the drive, then remove the original.
       uint64_t before = self->moved_;
-      if (self->Copy(t.path, dst, (uint64_t)st.st_dev)) {
+      bool ok = self->Copy(t.path, dst, (uint64_t)st.st_dev) && SyncDir(self->dest_);
+      bool cancelled = !ok && self->cancel_;
+      // Written while it was copied: the copy may hold a half-written file.
+      bool written = ok && ChangedSince(t.path, scanned);
+      if (ok && !written) {
         if (!RemoveTree(t.path)) self->errors_++;
       } else {
-        Log("move: copy of %s failed, removing the partial copy", t.path.c_str());
+        Log("move: copy of %s %s, removing the partial copy", t.path.c_str(),
+            cancelled ? "cancelled" : written ? "changed meanwhile" : "failed");
         RemoveTree(dst);
         self->moved_ = before;
-        self->errors_++;
+        if (written) changed();
+        else if (!cancelled) self->errors_++;
       }
     } else {
       Log("move: %s: %s", t.path.c_str(), std::strerror(errno));
@@ -502,10 +550,15 @@ void* Mover::ThreadMain(void* p) {
   return nullptr;
 }
 
+// Copies `src` to `dst` with its dates, each file and folder flushed to the
+// drive. False when anything failed, or Cancel() was called.
 bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
+  if (cancel_) return false;
   struct stat st;
   if (lstat(src.c_str(), &st) != 0) return false;
   SetCurrent(src);
+  struct timeval times[2];
+  TimesOf(st, times);
   if (S_ISDIR(st.st_mode)) {
     if ((uint64_t)st.st_dev != dev) return false;  // a volume mounted inside
     if (mkdir(dst.c_str(), (st.st_mode & 07777) | 0700) != 0) return false;
@@ -520,16 +573,25 @@ bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
     closedir(d);
     for (auto& nm : names)
       if (!Copy(Join(src, nm.c_str()), Join(dst, nm.c_str()), dev)) return false;
-    return true;
+    // Last: adding the entries above set the folder's date to now.
+    if (utimes(dst.c_str(), times) != 0)
+      Log("move: dates of %s: %s", dst.c_str(), std::strerror(errno));
+    return SyncDir(dst);
   }
   if (S_ISLNK(st.st_mode)) {
     char buf[4096];
     ssize_t n = readlink(src.c_str(), buf, sizeof buf - 1);
     if (n < 0) return false;
     buf[n] = 0;
-    return symlink(buf, dst.c_str()) == 0;
+    // Dated now: lutimes is not in the console's libkernel, and an unknown
+    // system call would stop the app.
+    return symlink(buf, dst.c_str()) == 0;  // its folder's sync writes it
   }
   if (!S_ISREG(st.st_mode)) return false;
+  return CopyFile(src, dst, st);
+}
+
+bool Mover::CopyFile(const std::string& src, const std::string& dst, const struct stat& st) {
   int in = open(src.c_str(), O_RDONLY);
   if (in < 0) return false;
   int out = open(dst.c_str(), O_WRONLY | O_CREAT | O_EXCL, (st.st_mode & 07777) | 0600);
@@ -537,9 +599,17 @@ bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
     close(in);
     return false;
   }
+  // Flushed every so often too, not only at the end: the progress then shows
+  // what is on the drive, and a big file's last flush does not take minutes.
+  const uint64_t kSyncEvery = 128ull << 20;
+  uint64_t unsynced = 0;
   std::vector<char> buf(1 << 20);
   bool ok = true;
-  for (;;) {
+  while (ok) {
+    if (cancel_) {
+      ok = false;
+      break;
+    }
     ssize_t n = read(in, buf.data(), buf.size());
     if (n == 0) break;
     if (n < 0) {
@@ -557,9 +627,22 @@ bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
       off += w;
       moved_ += (uint64_t)w;
     }
-    if (!ok) break;
+    unsynced += (uint64_t)n;
+    if (ok && unsynced >= kSyncEvery) {
+      if (fsync(out) != 0) ok = false;
+      unsynced = 0;
+    }
   }
   close(in);
+  if (ok) {
+    struct timeval times[2];
+    TimesOf(st, times);
+    if (futimes(out, times) != 0) Log("move: dates of %s: %s", dst.c_str(), std::strerror(errno));
+    if (fsync(out) != 0) {
+      Log("move: fsync %s: %s", dst.c_str(), std::strerror(errno));
+      ok = false;
+    }
+  }
   if (close(out) != 0) ok = false;
   return ok;
 }

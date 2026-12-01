@@ -1790,6 +1790,11 @@ async function pollMove(seq, back, failed, onStart) {
   const r = st.result;
   const from = S.moveFrom;
   await reloadAfterChange(st);
+  const notes = [...new Set(r.notes || [])];
+  const warns = notes.slice(0, 3).map(ts);
+  if (notes.length > 3) warns.push(tn(notes.length - 3, 'And {n} more problem.', 'And {n} more problems.'));
+  if (r.errors) warns.push(tn(r.errors, '{n} item could not be moved (a file with that name exists there, in use, or read-only).',
+                              '{n} items could not be moved (a file with that name exists there, in use, or read-only).'));
   const lines = [S.moveTo ? tn(r.total, '{moved} of {n} item moved to {folder}.', '{moved} of {n} items moved to {folder}.', { moved: fmtCount(r.removed), folder: S.moveTo })
                           : tn(r.total, '{moved} of {n} item moved.', '{moved} of {n} items moved.', { moved: fmtCount(r.removed) })];
   let freed = 0;
@@ -1799,11 +1804,12 @@ async function pollMove(seq, back, failed, onStart) {
     if (now) freed = now.free - from.free;
   }
   if (freed > 0) lines.push(t('Freed {size} on {drive}.', { size: fmtSize(freed), drive: from.name }));
+  if (r.cancelled && r.removed < r.total) lines.push(t('The rest is still where it was.'));
   showDialog({
-    title: r.errors ? t('Move finished with problems') : t('Move complete'),
+    title: r.cancelled ? t('Move cancelled') : warns.length ? t('Move finished with problems') : t('Move complete'),
     lines,
-    warning: r.errors ? tn(r.errors, '{n} item could not be moved (a file with that name exists there, in use, or read-only).',
-                           '{n} items could not be moved (a file with that name exists there, in use, or read-only).') : '',
+    // The server's own words first (changed since the scan), then the count.
+    warning: warns.join('\n'),  // one per line
     buttons: [t('OK')],
   });
 }
@@ -1856,6 +1862,15 @@ async function changeLost(title, line) {
   await loadStorages();
   render();
   showDialog({ title, lines: [line], buttons: [t('OK')] });
+}
+
+// Stops the move after the item being copied: its partial copy is removed, and
+// it and the items after it stay where they are. The result dialog follows.
+function cancelMove() {
+  if (!S.scan || S.scan.cancelling) return;
+  api('/api/move/cancel', 'POST').catch(() => {});
+  S.scan = { ...S.scan, cancelling: true };
+  render();
 }
 
 // Where the user is as a delete or move starts: the open folders and the row
@@ -2432,6 +2447,7 @@ function input(a, src) {
     case 'home': homeInput(a); break;
     case 'scanning': if (a === 'back') cancelScan(); break;
     case 'reporting': if (a === 'back') cancelReport(); break;
+    case 'moving': if (a === 'back') cancelMove(); break;
     case 'browse': browseInput(a); break;
     case 'review': reviewInput(a); break;
     case 'settings': settingsInput(a); break;
@@ -3521,11 +3537,13 @@ function renderProgress(op) {
     const frac = p.goal ? Math.min(1, (p.moved || 0) / p.goal) : 0;
     h = `<div class="abs spinner"></div>
       <div class="abs spin-label">${fmtSize(Math.min(p.moved || 0, p.goal || Infinity))}</div>
-      <div class="abs big-label">${esc(t('Moving to {folder}…', { folder: S.moveTo || p.dest || '' }))}</div>
+      <div class="abs big-label${p.cancelling ? ' stopping' : ''}">${esc(p.cancelling ? t('Stopping the move…')
+        : t('Moving to {folder}…', { folder: S.moveTo || p.dest || '' }))}</div>
       <div class="abs mid-label">${esc(t('Item {index} of {total} · {size} in all', { index: fmtNum(Math.min((p.index || 0) + 1, p.total || 1)), total: fmtNum(p.total || 1), size: fmtSize(p.goal || 0) }))}</div>
       <div class="abs progress"><i class="move" style="width:${(frac * 100).toFixed(1)}%"></i></div>
       <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
-    return [h, `<div class="muted">${esc(t('Please wait, do not turn off the console or unplug the drive.'))}</div>`];
+    const wait = `<div class="muted">${esc(t('Please wait, do not turn off the console or unplug the drive.'))}</div>`;
+    return [h, p.cancelling ? wait : hint('circle', t('Cancel'), 'back') + wait];
   }
   if (op === 'report') {
     const many = p.total > 1;

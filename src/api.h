@@ -16,6 +16,8 @@
 //                                 (a storage or an unprotected scanned folder);
 //                                 srcs=a\nb&sizes=1,2 adds cut items by path,
 //                                 from any listed storage
+//   POST /api/move/cancel         stop the running move: the item being copied
+//                                 and those after it stay where they are
 //   POST /api/browser-layout?full=1|0[&auto=1]
 //                                 switch the PS5 browser to full screen or back
 //                                 to its window, then reopen it on this app

@@ -153,6 +153,11 @@ const SERVER_TEXT = [
   // {name}: a file's name. Something (an upload, an install) wrote it after the scan.
   '{name} changed since the scan, so it was not deleted. Scan again to check it.',
 
+  // ---------------------------------------------------------------- src/tree.cpp: move notes
+
+  // {name}: a file's name. Something (an upload, an install) wrote it after the scan, or while it was copied.
+  '{name} changed since the scan, so it was not moved. Scan again to check it.',
+
   // ---------------------------------------------------------------- src/update/*.cpp: app update
 
   'Payload Manager could not check for updates',
