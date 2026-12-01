@@ -330,6 +330,15 @@ class Finder {
 #if defined(__PROSPERO__)
     if (bases_.empty()) bases_.push_back("/user");
 #endif
+    // Every folder a game runs from (its app folder's mount.lnk).
+    for (const std::string& b : bases_) {
+      DIR* d = opendir((b + "/app").c_str());
+      if (!d) continue;
+      while (dirent* e = readdir(d))
+        if (e->d_name[0] != '.')
+          for (const std::string& src : GameSources(e->d_name)) runs_from_.insert(src);
+      closedir(d);
+    }
   }
 
   void Walk(Node* n, const std::string& path) {
@@ -358,6 +367,9 @@ class Finder {
       return;
     }
     if (n->parent && Folder(n, path)) return;
+    // A game's own folder: whatever its files are named (effects.part,
+    // engine.log), they are the game's data.
+    if (n->parent && GameFolder(n, path)) return;
     for (Node* c : n->children) Walk(c, path == "/" ? "/" + c->name : path + "/" + c->name);
   }
 
@@ -549,6 +561,14 @@ class Finder {
         if (c->isDir && c->name == "coredumps" && c->size) Add(c, true, "Crash dumps saved by the core dump payload");
       return true;
     }
+    return false;
+  }
+
+  // A folder a game runs from (mount.lnk), or a game dump (its sce_sys, or eboot.bin).
+  bool GameFolder(const Node* n, const std::string& path) {
+    if (runs_from_.count(UserPath(path))) return true;
+    for (const Node* c : n->children)
+      if ((c->isDir && c->name == "sce_sys") || (!c->isDir && Lower(c->name) == "eboot.bin")) return true;
     return false;
   }
 
@@ -771,6 +791,7 @@ class Finder {
   int64_t now_;
   std::vector<std::string> bases_;
   std::set<std::string> kraken_;
+  std::set<std::string> runs_from_;  // folders games run from, as UserPath()
   // title ID -> games directly in a homebrew folder, with their paths
   std::map<std::string, std::vector<std::pair<Node*, std::string>>> homebrew_;
   std::vector<CleanItem> out_;
