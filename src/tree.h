@@ -95,7 +95,9 @@ struct PathTarget {
 // whose plan names a title (or a title's update or add-ons) has it uninstalled
 // through the system first, and is left alone when that fails. Unless saves
 // may be deleted (SavesDeletable() as it starts), every save folder is kept,
-// even inside a selected folder.
+// even inside a selected folder. A file or folder written since the scan (a
+// modification time in it newer than the scan saw) is left alone, with a
+// note: something, an upload or an install, may be using it.
 class Deleter {
  public:
   using Target = PathTarget;
@@ -130,6 +132,7 @@ class Deleter {
   bool started_ = false;
   std::mutex mutex_;
   std::vector<Node*> targets_;
+  std::vector<int64_t> mtimes_;  // each target's newest modification time as scanned (Node::mtime), 0 unknown
   std::vector<std::string> paths_;
   std::vector<DeletePlan> plans_;
   std::vector<Result> results_;

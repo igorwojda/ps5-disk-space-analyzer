@@ -150,6 +150,8 @@ const SERVER_TEXT = [
   'Uninstalling {id} through the console',
   // After a delete; {game} is Playden's ID for the game (a Steam app ID, gog-<id> or local-<id>).
   'Playden could not be told about game {game}: uninstall it in Playden too.',
+  // {name}: a file's name. Something (an upload, an install) wrote it after the scan.
+  '{name} changed since the scan, so it was not deleted. Scan again to check it.',
 
   // ---------------------------------------------------------------- src/update/*.cpp: app update
 
@@ -190,15 +192,30 @@ const SERVER_TEXT = [
   // A PS5 system software update (.pup) file.
   'System software update file: the console can install it from here',
   'Unfinished transfer, untouched for {age}',
+  // ps5upload keeps an unfinished upload (.ava-part) 7 days to resume it.
+  'Unfinished ps5upload upload, untouched for {age}',
+  // A .partial file: ps5upload can keep these to finish the download later.
+  'Unfinished download, untouched for {age}: check you will not finish it',
+  // A .tmp file: any program's working file.
+  'Temporary file, untouched for {age}',
   'Crash dump',
   'Log file',
-  'PS4 version: the PS5 version of {game} is installed too. Saves stay.',
+  // A log a program may still have open: the console frees a deleted file's space when the program closes it.
+  'Log file, written in the last hour: its space may come back only when the app writing it stops',
+  // {game}: the name of the PS5 game whose name matches this PS4 game's.
+  'PS4 version: a PS5 game named the same, {game}, is installed too. Check it is the same game and your saves have moved. Saves stay.',
   // Homebrew: the folder of games run by homebrew loaders.
   'The same game is in homebrew more than once: keep one',
+  // A second copy of a game in homebrew, when the game runs from the other one.
+  'The game runs from another copy of it in homebrew: check this one is not needed',
+  // A package whose game, update or add-on was written by an install in the last hour.
+  '{game} was being installed in the last hour, maybe from this: scan again later',
   // Package (.pkg) files. {reason} is one of the "This is its installer." texts
   // below; this is added on a USB or extended drive, where packages are often
   // kept on purpose.
   '{reason} Kept on this drive on purpose?',
+  // Added to {reason} for a package in /data/homebrew or /data/etaHEN/games, where game loaders find games.
+  '{reason} A game loader may run it from this folder: check it is not used.',
   'This add-on of {game} is installed. This is its installer.',
   'Update v{version} of {game} is installed. This is its installer.',
   'Update of {game} is installed. This is its installer.',
@@ -211,7 +228,9 @@ const SERVER_TEXT = [
   '{game} is installed, but runs from elsewhere: check it does not need this file',
   '{game} v{version} is installed. This is its installer.',
   '{game} is installed. This is its installer.',
-  // How long ago, inside "untouched for {age}": one day or less, and 2 or more days.
+  // How long ago, inside "untouched for {age}": up to 2 hours, 2 hours to a day, a day to 2 days, and 2 or more days.
+  'an hour',
+  '{n} hours',
   'a day',
   '{n} days',
 ];

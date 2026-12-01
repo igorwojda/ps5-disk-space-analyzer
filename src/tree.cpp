@@ -220,6 +220,33 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
 
 // ---------------------------------------------------------------- Deleter
 
+namespace {
+
+// True when `path` (st: its lstat), or anything in it on the same volume, was
+// modified after `t`: the newest time the scan saw there, as Node::mtime
+// counts it.
+bool NewerInside(const std::string& path, const struct stat& st, int64_t t) {
+  if ((int64_t)st.st_mtime > t) return true;
+  if (!S_ISDIR(st.st_mode)) return false;
+  DIR* d = opendir(path.c_str());
+  if (!d) return false;
+  bool newer = false;
+  while (!newer) {
+    struct dirent* e = readdir(d);
+    if (!e) break;
+    if (!std::strcmp(e->d_name, ".") || !std::strcmp(e->d_name, "..")) continue;
+    std::string p = path + "/" + e->d_name;
+    struct stat cs;
+    if (lstat(p.c_str(), &cs) != 0) continue;
+    if ((int64_t)cs.st_mtime > t) newer = true;
+    else if (S_ISDIR(cs.st_mode) && cs.st_dev == st.st_dev) newer = NewerInside(p, cs, t);
+  }
+  closedir(d);
+  return newer;
+}
+
+}  // namespace
+
 Deleter::~Deleter() {
   if (started_) pthread_join(thread_, nullptr);
 }
@@ -227,6 +254,7 @@ Deleter::~Deleter() {
 void Deleter::Start(const std::vector<Target>& targets, const std::vector<DeletePlan>& plans) {
   for (const Target& t : targets) {
     targets_.push_back(t.node);
+    mtimes_.push_back(t.node && !t.node->isMount ? t.node->mtime : 0);
     paths_.push_back(t.path);
   }
   plans_ = plans;
@@ -307,6 +335,17 @@ void* Deleter::ThreadMain(void* p) {
       }
       if (all) self->freed_ += plan.system_bytes;
       keep = !all;
+    }
+    // Plain files and folders changed since the scan: an upload or install may be writing them.
+    if (!keep && plan.uninstall.empty() && plan.uninstall_update.empty() && plan.addon_title.empty() &&
+        self->mtimes_[i] > 0) {
+      struct stat now_st;
+      if (lstat(path.c_str(), &now_st) == 0 && NewerInside(path, now_st, self->mtimes_[i])) {
+        Log("delete: changed since the scan, kept %s", path.c_str());
+        self->notes_.push_back(path.substr(path.find_last_of('/') + 1) +
+                               " changed since the scan, so it was not deleted. Scan again to check it.");
+        keep = true;
+      }
     }
     if (!keep) {
       for (const std::string& a : plan.also) self->RemovePath(a);
