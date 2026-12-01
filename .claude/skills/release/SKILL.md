@@ -7,25 +7,55 @@ description: Release a new version of the app through the Release GitHub Actions
 
 A release is one run of the **Release** workflow ([.github/workflows/release.yml](../../../.github/workflows/release.yml)). The workflow is the only release path: it bumps the version in `CMakeLists.txt`, commits it to `main`, builds the ELF on CI and creates the GitHub release with `disk-space-analyzer-vX.Y.Z.elf` attached. Version commits, tags, ELF uploads and `gh release create` all belong to the workflow; a hand-made release skips the CI build and drifts from the version in `CMakeLists.txt`.
 
+Two gates come before the workflow runs: **translations complete** (step 2) and **version verified** (step 3). Each one passes on `origin/main`, not on a local branch.
+
 ## Steps
 
 1. **Check `main` is ready.** Everything to release is pushed to `origin/main`, and the latest **Build** run on `main` is green: `gh run list --workflow build.yml --branch main -L 1`. Done when the run shows `success`.
 
-2. **Pick the bump.** The workflow bumps from the latest `vX.Y.Z` tag (`git tag -l 'v*' --sort=-v:refname | head -1`), not from `CMakeLists.txt`.
-   - `patch`: bug fixes only.
-   - `minor`: new features or visible improvements.
+2. **Gate: translations complete.** Development adds English text only ([development skill](../development/SKILL.md)), so the release is where every language catches up. Run on a fresh `origin/main`:
+
+   ```sh
+   node scripts/i18n.mjs check
+   ```
+
+   Exit code 0 means every language is complete: go to step 3. Otherwise fill them in:
+
+   1. Branch from `origin/main`: `git switch -c translations-<yyyy-mm-dd> origin/main`.
+   2. Run `node scripts/i18n.mjs prune` to drop texts the source no longer has.
+   3. Translate every `missing:` line into each `web/i18n/<code>.json`, and fix every other problem `check` lists. Follow the rules at the top of [web/i18n.js](../../../web/i18n.js): `{placeholders}` and `**bold**` kept, button names (Cross, Circle, Square, Triangle) unchanged, plural entries as objects with the language's plural categories. `node scripts/i18n.mjs keys` shows where each text is used, for context. Write the text as a native speaker would, matching the tone of the file's existing entries.
+   4. Run `check` again until it exits 0.
+   5. Commit (`Translate the texts added since vX.Y.Z`), push, and open a PR. `main` takes changes only through a PR whose **Build PS5 payload** check passed: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
+
+   Done when `node scripts/i18n.mjs check` exits 0 on the updated `origin/main` and its Build run is green.
+
+3. **Gate: version verified.** The workflow bumps from the latest `vX.Y.Z` tag, not from `CMakeLists.txt`. Read both:
+
+   ```sh
+   git fetch --tags origin
+   git tag -l 'v*' --sort=-v:refname | head -1
+   git show origin/main:CMakeLists.txt | grep '^project('
+   ```
+
+   - **Equal**: the normal state; the workflow commits the bump.
+   - **`CMakeLists.txt` ahead of the tag**: someone bumped it by hand, or an unpublished draft release committed its bump (see [Draft mode](#draft-mode)). Only the bump that lands on that version is valid; the workflow then makes no commit.
+   - **`CMakeLists.txt` behind the tag**: the last release's bump commit never reached `main`. Stop and tell the user; a release from here would ship the wrong version.
+
+   Then **suggest** a bump from `git log <last-tag>..origin/main --oneline`, by semantic versioning:
    - `major`: breaking changes (settings reset, dropped firmware, a different way to install).
+   - `minor`: new features or visible improvements.
+   - `patch`: bug fixes only.
 
-   If `CMakeLists.txt` is already ahead of the tag (someone bumped it by hand), pick the bump that lands on that version; the workflow then makes no commit. Done when the user has confirmed the bump and the resulting version.
+   Ask the user with `AskUserQuestion`: one option per bump, each label showing the resulting version (`minor → 1.5.0`), the suggested one first and marked `(Recommended)`, with a one-line reason from the commit list. The user picks; their pick is the bump, even when it differs from the suggestion. Done when the user has picked and the resulting version passed the checks above.
 
-3. **Write the release notes** to a file in the scratchpad. The app's update dialog on the PS5 shows these notes to players ([src/update/release_notes.cpp](../../../src/update/release_notes.cpp)), so write them for players, never as a commit list. Gather the changes with `git log <last-tag>..origin/main --oneline`. Match the earlier releases (`gh release view v1.2.0`):
+4. **Write the release notes** to a file in the scratchpad. The app's update dialog on the PS5 shows these notes to players ([src/update/release_notes.cpp](../../../src/update/release_notes.cpp)), so write them for players, never as a commit list. Gather the changes with `git log <last-tag>..origin/main --oneline`, leaving out the translation commit from step 2 unless a new language arrived. Match the earlier releases (`gh release view v1.2.0`):
    - `## New features`, `## Improvements`, `## Bug fixes`, using only the sections that have entries.
    - `### <area>` groups under a section when it has several entries.
    - One bullet per change, saying what the player now sees or can do. UI names in **bold**, file names and IDs in `code`.
 
    Done when the user has approved the notes.
 
-4. **Run the workflow** from `main`:
+5. **Run the workflow** from `main`:
 
    ```sh
    gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f notes="$(cat <notes-file>)"
@@ -33,7 +63,12 @@ A release is one run of the **Release** workflow ([.github/workflows/release.yml
 
    Then watch it: `gh run list --workflow release.yml -L 1`, then `gh run watch <run-id> --exit-status`. Done when all three jobs (Bump version, Build, Create release) are green. On failure, read `gh run view <run-id> --log-failed`, fix the cause on `main`, and run again.
 
-5. **Check the release.** `gh release view vX.Y.Z` lists `disk-space-analyzer-vX.Y.Z.elf` and the notes. Run `git pull` so the local `main` has the bump commit.
+6. **Check the release.** All three show the version the user picked in step 3:
+   - `gh release view vX.Y.Z` lists `disk-space-analyzer-vX.Y.Z.elf` and the notes.
+   - `git fetch origin && git show origin/main:CMakeLists.txt | grep '^project('` shows `VERSION X.Y.Z`.
+   - `node scripts/i18n.mjs check` still exits 0 on `origin/main`.
+
+   Run `git pull` so the local `main` has the bump commit. Done when all three match.
 
 ## Draft mode
 

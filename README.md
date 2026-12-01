@@ -115,7 +115,9 @@ scripts/fake-ps5.sh         # then open the address it prints, pick "user"
 
 The English text is the key: each other language has a file
 `web/i18n/<code>.json` (see the top of [web/i18n.js](web/i18n.js) for how text
-is written in the code). After changing text, check every language file:
+is written in the code). New text is added in English only; a missing
+translation shows in English until every language is filled in right before a
+release. To see where each language stands:
 
 ```sh
 node scripts/i18n.mjs check # missing texts, placeholders, plural forms

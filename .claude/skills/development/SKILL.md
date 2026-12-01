@@ -1,0 +1,26 @@
+---
+name: development
+description: Rules for changing the app during development - UI text, translations, version, building and trying a change. Use when adding or changing features, fixing bugs, or editing text in web/ or src/.
+---
+
+# Development
+
+Commands live in the [Makefile](../../../Makefile) header: `make run` serves the UI from `web/` on <http://localhost:8833/> so edits show on reload, `make ps5` builds the ELF. To try a change on the console, use the [deploy-ps5 skill](../deploy-ps5/SKILL.md).
+
+## UI text: English only
+
+Every text the player sees goes through `t()`, `tn()` or `N_()`, written by the rules at the top of [web/i18n.js](../../../web/i18n.js). The English text is the key.
+
+During development, write the **English text only** and leave `web/i18n/*.json` as they are. A text missing from a language file shows in English, so the app works in every language meanwhile. The [release skill](../release/SKILL.md) fills in every language in one pass right before a release, once the text has settled; that keeps one translation per text instead of one per wording tried along the way.
+
+After changing text, run `node scripts/i18n.mjs check` and read only its `source:` lines: those are calls the key list cannot read (a non-literal first argument, for example), and they must be gone before the change is done. `missing:` and `unknown` lines are the expected state between releases.
+
+## Version
+
+`project(disk-space-analyzer VERSION X.Y.Z)` in `CMakeLists.txt` stays as it is. The Release workflow owns it and bumps it in the release itself.
+
+## Done
+
+A change is done when:
+- `make run` shows it working in the browser (or `make ps5` builds, for payload-only changes);
+- `node scripts/i18n.mjs check` prints no `source:` lines.
