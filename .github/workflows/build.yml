@@ -36,7 +36,23 @@ jobs:
           echo "LLVM_CONFIG=/usr/bin/llvm-config-$LLVM_VERSION" >> "$GITHUB_ENV"
           "/usr/bin/llvm-config-$LLVM_VERSION" --version
 
-      - name: Install PS5 toolchain
+      # The version is pinned in the Makefile; read it so the cache key follows it.
+      - name: Read PS5 SDK version
+        id: sdk
+        run: |
+          version=$(sed -n 's/^PS5_PAYLOAD_SDK_VERSION ?= //p' Makefile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore PS5 SDK from cache
+        id: sdk-cache
+        uses: actions/cache@v6
+        with:
+          path: .toolchain
+          key: ps5-payload-sdk-${{ steps.sdk.outputs.version }}
+
+      - name: Install PS5 SDK ${{ steps.sdk.outputs.version }}
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: make toolchain
 
       - name: Build

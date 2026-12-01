@@ -10,8 +10,8 @@
 
 # Pinned so a new SDK release can't break the build. To upgrade, change the tag
 # and check that `make package` still builds.
-TOOLCHAIN_VERSION ?= v0.41.1
-TOOLCHAIN_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(TOOLCHAIN_VERSION)/ps5-payload-dev.tar.gz
+PS5_PAYLOAD_SDK_VERSION ?= v0.41.1
+PS5_PAYLOAD_SDK_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(PS5_PAYLOAD_SDK_VERSION)/ps5-payload-dev.tar.gz
 # Prefer the project-local toolchain, then a system-wide install.
 ifneq ($(wildcard .toolchain/opt/ps5-payload-sdk),)
   PS5_PAYLOAD_SDK ?= $(CURDIR)/.toolchain/opt/ps5-payload-sdk
@@ -33,7 +33,7 @@ ELF := build-ps5/disk-space-analyzer.elf
 
 toolchain:
 	mkdir -p .toolchain
-	curl -L $(TOOLCHAIN_URL) | tar xz -C .toolchain
+	curl -L $(PS5_PAYLOAD_SDK_URL) | tar xz -C .toolchain
 	@echo "SDK installed in .toolchain/opt/ps5-payload-sdk"
 
 ps5:
