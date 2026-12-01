@@ -34,7 +34,7 @@ void Stop() {
 }
 
 unsigned short FindFreePort(unsigned short start) {
-  for (unsigned p = start; p < start + 50 && p <= 65535; p++) {
+  for (unsigned p = start; p < start + 1000 && p <= 65535; p++) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return 0;
     int one = 1;
