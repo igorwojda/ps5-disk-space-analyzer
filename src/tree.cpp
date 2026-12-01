@@ -68,7 +68,7 @@ void Index::Add(Node* subtree) {
   while (!stack.empty()) {
     Node* n = stack.back();
     stack.pop_back();
-    n->id = (uint32_t)v_.size();
+    n->id = base_ + (uint32_t)v_.size();
     v_.push_back(n);
     for (Node* c : n->children) stack.push_back(c);
   }
@@ -79,7 +79,7 @@ void Index::Remove(Node* subtree) {
   while (!stack.empty()) {
     Node* n = stack.back();
     stack.pop_back();
-    if (n->id < v_.size() && v_[n->id] == n) v_[n->id] = nullptr;
+    if (Get(n->id) == n) v_[n->id - base_] = nullptr;
     for (Node* c : n->children) stack.push_back(c);
   }
 }

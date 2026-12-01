@@ -456,7 +456,7 @@ std::string BiggestJson(const std::vector<Node*>& biggest) {
     std::string parent = n->parent ? n->parent->path() : "";
     o << (i ? "," : "") << "{";
     ItemFields(o, n, JoinPath(parent, n->name));
-    o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : 0);
+    o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : g.root->id);
     // Ancestors below the root, so the chart can light up the path.
     std::vector<uint32_t> chain;
     for (Node* a = n; a && a != g.root; a = a->parent) chain.push_back(a->id);
@@ -483,7 +483,7 @@ std::string CleanupJson() {
     std::string parent = n->parent ? n->parent->path() : "";
     o << (i ? "," : "") << "{";
     bool named = ItemFields(o, n, JoinPath(parent, n->name));
-    o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : 0)
+    o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : g.root->id)
       << ",\"safe\":" << Bool(c.safe) << ",\"reason\":" << Str(c.reason);
     // A file or a folder not named by title ID: the game it is for, with its icon.
     if (!named && !c.title.empty() && (!n->isDir || !IsTitleId(n->name))) {
