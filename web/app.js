@@ -23,7 +23,7 @@
 // Every screen lists its buttons in the hints bar at the bottom, in one order:
 // Cross, Circle, Square, Triangle, D-pad, left stick.
 // Browse lists have a menu bar above them (Select All, Sort, Show on Biggest
-// Files, Rescan, then the Map | Rings switch in the chart's top-right corner):
+// Files, Rescan, then the Map or Rings button at the bar's right end):
 // Up from the first row moves focus into it, Down goes back to the list.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
 // The Gamepad API is used when the browser offers it; otherwise the PS5
@@ -297,6 +297,17 @@ function applySettings() {
   root.style.setProperty('--menu-h', menuH + 'px');
   root.style.setProperty('--list-top', listTop + 'px');
   root.style.setProperty('--list-h', LIST_H + 'px');
+  // Browse, the rings: below the name above them (two lines and the game's,
+  // as tall as the map's, app.css .ctitle) and above the warnings under them
+  // (.cinfo), as big as fits up to their usual size, centred in the space.
+  const ringsTop = 132 + pathH + Math.round(126 * fs) + 8;
+  const ringsEnd = 1080 - 116 - Math.round(4 * 1.25 * 22 * fs) - 8;
+  const ringsSz = Math.min(740 - 100 * fs, ringsEnd - ringsTop);
+  root.style.setProperty('--rings-top', Math.round(ringsTop + (ringsEnd - ringsTop - ringsSz) / 2) + 'px');
+  root.style.setProperty('--rings-sz', ringsSz + 'px');
+  // The text in their hole, smaller when the rings are (big interface
+  // sizes), so it stays inside: a hole of 160 px fits it at size 1.
+  root.style.setProperty('--rings-fs', Math.min(fs, Math.floor(0.3 * ringsSz / 160 * 100) / 100));
   VIS = Math.floor((LIST_H + ROW_GAP) / (rowH + ROW_GAP));
   PVIS = Math.floor((LIST_H + ROW_GAP) / (tallH + ROW_GAP));
   GVIS = Math.floor((LIST_H + ROW_GAP) / (gameH + ROW_GAP));
@@ -1336,7 +1347,7 @@ function menuItems() {
   ];
   if (S.tab === 1) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
   items.push({ label: () => t('Rescan'), opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
-  // Last, so Right from Rescan reaches it, but drawn in the chart's top-right corner.
+  // Last, so Right from Rescan reaches it: drawn at the right end of the bar.
   items.push({ corner: true, run: toggleChart });
   return items;
 }
@@ -1363,21 +1374,23 @@ function menuBar() {
   return `<div class="abs menubar">${bar}</div>${corner}`;
 }
 
-// The chart's top-right corner: Map | Rings, the one shown lit. Cross swaps
-// them; a click on one shows that one.
+// At the right end of the menu bar, level with it: the chart shown (Map or
+// Rings), as an icon only. Cross or a click shows the other one.
 function chartSwitch(i) {
-  const seg = (v, name) => `<span class="cseg${S.chart === v || (v === 'map' && S.chart !== 'rings') ? ' on' : ''}" data-act="mbtn" data-i="${i}" data-v="${v}" title="${name}">${ICON[v]}</span>`;
-  // The lit background is one pill under both segments, which slides across.
-  const pill = `<i class="cpill${S.chart === 'rings' ? ' rings' : ''}" data-slide="chart"></i>`;
-  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">${pill}${seg('map', esc(t('Map')))}${seg('rings', esc(t('Rings')))}</div>`;
+  const rings = S.chart === 'rings';
+  const name = esc(rings ? t('Rings') : t('Map'));
+  return `<div class="abs mbtn chartsw${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}" title="${name}" aria-label="${name}">
+    <span class="mico">${ICON[rings ? 'rings' : 'map']}</span></div>`;
 }
 
-// Keep the menu bar inside its panel, as far from its right edge as from its left.
+// Keep the menu bar inside its panel, as far from its right edge as from its
+// left, and clear of the chart button at its right end.
 function fitMenuBar() {
-  const bar = $('.menubar'), panel = $('.panel');
+  const bar = $('.menubar'), panel = $('.panel'), sw = $('.chartsw');
   if (!bar || !panel) return;
   const p = panel.getBoundingClientRect();
-  const limit = p.right - (bar.getBoundingClientRect().left - p.left);
+  let limit = p.right - (bar.getBoundingClientRect().left - p.left);
+  if (sw) limit = Math.min(limit, sw.getBoundingClientRect().left - 16 * (p.width / panel.offsetWidth || 1));
   for (const cls of ['fit1', 'fit2']) {
     if (bar.getBoundingClientRect().right <= limit) return;
     bar.classList.add(cls);
@@ -2638,8 +2651,7 @@ function act(el) {
       const m = menuItems()[i];
       S.mfocus = i;
       render();
-      // Chart switch: clicking the one already shown keeps it.
-      if (m && !(el.dataset.v && el.dataset.v === (S.chart === 'rings' ? 'rings' : 'map'))) m.run();
+      if (m) m.run();
       break;
     }
     case 'dlg': if (S.dialog && i !== S.dialog.hold) closeDialog(i); break;
@@ -2680,7 +2692,7 @@ function hover(el) {
     if (S.hover !== s) {
       S.hover = s;
       // A segment selects its list item (or the list item it lives in) and scrolls to it,
-      // taking focus from the menu bar (say, after a click on Map | Rings) so the row shows it.
+      // taking focus from the menu bar (say, after a click on the chart button) so the row shows it.
       if (s && S.screen === 'browse') S.mfocus = -1;
       if (s && S.tab === 0 && S.node) {
         const j = S.node.children.findIndex((c) => c.id === s.chain[0]);
