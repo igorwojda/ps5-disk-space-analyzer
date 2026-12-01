@@ -22,16 +22,18 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # The SDK compiles with the host clang and lld from setup-llvm.
-      - name: Set up LLVM
-        uses: ./.github/actions/setup-llvm
+      # Like Gradle's cache: restore .toolchain (the PS5 SDK and LLVM's .deb files),
+      # let `make toolchain` fetch only what is missing for the versions in the
+      # Makefile, and save .toolchain after the job when the Makefile changed.
+      - name: Restore toolchain cache
+        uses: actions/cache@v6
         with:
-          version: 23
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'scripts/install-llvm.sh') }}
+          restore-keys: toolchain-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Set up PS5 payload SDK
-        uses: ./.github/actions/setup-ps5-payload-sdk
-        with:
-          version: v0.41.1
+      - name: Install toolchain
+        run: make toolchain
 
       - name: Build
         run: make package

@@ -1,6 +1,7 @@
 # Convenience wrapper around CMake.
 #
-#   make toolchain  download the PS5 SDK + SDL2 libs into .toolchain (no sudo)
+#   make toolchain  install LLVM and download the PS5 SDK + SDL2 libs into .toolchain
+#                   (skips what is already there)
 #   make ps5        build build-ps5/disk-space-analyzer.elf
 #   make package    dist/disk-space-analyzer.elf
 #   make send       send it to elfldr: make send PS5_HOST=192.168.1.50
@@ -8,8 +9,8 @@
 #   make run        run it locally: http://localhost:8833/
 #   make clean
 
-# Tool versions for local builds, pinned so a new release can't break the build.
-# CI sets the same versions in .github/workflows/build.yml; keep them in sync.
+# Tool versions, pinned so a new release can't break the build. Local builds and
+# CI both use these. To upgrade, change one and run `make toolchain package`.
 PS5_PAYLOAD_SDK_VERSION ?= v0.41.1
 LLVM_VERSION ?= 23
 PS5_PAYLOAD_SDK_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(PS5_PAYLOAD_SDK_VERSION)/ps5-payload-dev.tar.gz
@@ -25,17 +26,33 @@ PS5_PORT ?= 9021
 ifeq ($(shell uname -s),Darwin)
   # Homebrew LLVM (with the separate lld keg) works with the SDK.
   LLVM_CONFIG ?= $(shell brew --prefix llvm@$(LLVM_VERSION) 2>/dev/null)/bin/llvm-config
-  export LLVM_CONFIG
+else ifneq ($(wildcard /usr/bin/llvm-config-$(LLVM_VERSION)),)
+  # apt.llvm.org packages, as installed by `make toolchain`.
+  LLVM_CONFIG ?= /usr/bin/llvm-config-$(LLVM_VERSION)
 endif
+export LLVM_CONFIG
 
 ELF := build-ps5/disk-space-analyzer.elf
 
-.PHONY: toolchain ps5 package send desktop run clean
+.PHONY: toolchain llvm sdk ps5 package send desktop run clean
 
-toolchain:
-	mkdir -p .toolchain
-	curl -L $(PS5_PAYLOAD_SDK_URL) | tar xz -C .toolchain
-	@echo "SDK installed in .toolchain/opt/ps5-payload-sdk"
+toolchain: llvm sdk
+
+llvm:
+	scripts/install-llvm.sh $(LLVM_VERSION) $(CURDIR)/.toolchain/llvm-$(LLVM_VERSION)-debs
+
+# .toolchain/ps5-payload-sdk.version records the installed release, so a
+# restored or existing .toolchain is only replaced when the version changes.
+sdk:
+	@if [ "$$(cat .toolchain/ps5-payload-sdk.version 2>/dev/null)" = "$(PS5_PAYLOAD_SDK_VERSION)" ]; then \
+	  echo "PS5 payload SDK $(PS5_PAYLOAD_SDK_VERSION) already in .toolchain"; \
+	else \
+	  set -e; rm -rf .toolchain/opt; mkdir -p .toolchain; \
+	  echo "Downloading PS5 payload SDK $(PS5_PAYLOAD_SDK_VERSION)"; \
+	  curl -fL $(PS5_PAYLOAD_SDK_URL) | tar xz -C .toolchain; \
+	  echo "$(PS5_PAYLOAD_SDK_VERSION)" > .toolchain/ps5-payload-sdk.version; \
+	  echo "SDK installed in .toolchain/opt/ps5-payload-sdk"; \
+	fi
 
 ps5:
 	$(PS5_PAYLOAD_SDK)/bin/prospero-cmake -S . -B build-ps5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=OFF
