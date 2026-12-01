@@ -13,9 +13,6 @@ on:
         type: string
         required: true
 
-env:
-  LLVM_VERSION: 23
-
 jobs:
   ps5:
     name: Build PS5 payload
@@ -25,8 +22,16 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
+      # Versions are pinned in the Makefile, so CI and local builds share them.
+      - name: Read tool versions
+        run: |
+          for name in LLVM_VERSION PS5_PAYLOAD_SDK_VERSION; do
+            value=$(sed -n "s/^$name ?= //p" Makefile)
+            test -n "$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
       # The SDK uses the host clang and lld, found through LLVM_CONFIG.
-      # Same major version as Homebrew's llvm used for local builds.
       # apt.llvm.org is slow (about a minute for 170 MB), so the .deb files are
       # cached. They stay at the version first downloaded until the key changes.
       - name: Restore LLVM ${{ env.LLVM_VERSION }} packages from cache
@@ -44,7 +49,7 @@ jobs:
           sudo apt-get update
           mkdir -p ~/llvm-debs/partial
           sudo apt-get install -y --download-only -o Dir::Cache::archives="$HOME/llvm-debs" \
-            cmake "clang-$LLVM_VERSION" "lld-$LLVM_VERSION" "llvm-$LLVM_VERSION"
+            "clang-$LLVM_VERSION" "lld-$LLVM_VERSION" "llvm-$LLVM_VERSION"
           sudo rm -rf ~/llvm-debs/partial ~/llvm-debs/lock
           sudo chown -R "$USER" ~/llvm-debs
 
@@ -54,22 +59,14 @@ jobs:
           echo "LLVM_CONFIG=/usr/bin/llvm-config-$LLVM_VERSION" >> "$GITHUB_ENV"
           "/usr/bin/llvm-config-$LLVM_VERSION" --version
 
-      # The version is pinned in the Makefile; read it so the cache key follows it.
-      - name: Read PS5 SDK version
-        id: sdk
-        run: |
-          version=$(sed -n 's/^PS5_PAYLOAD_SDK_VERSION ?= //p' Makefile)
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
       - name: Restore PS5 SDK from cache
         id: sdk-cache
         uses: actions/cache@v6
         with:
           path: .toolchain
-          key: ps5-payload-sdk-${{ steps.sdk.outputs.version }}
+          key: ps5-payload-sdk-${{ env.PS5_PAYLOAD_SDK_VERSION }}
 
-      - name: Install PS5 SDK ${{ steps.sdk.outputs.version }}
+      - name: Install PS5 SDK ${{ env.PS5_PAYLOAD_SDK_VERSION }}
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: make toolchain
 

@@ -89,7 +89,8 @@ it is not encrypted on the way.
 ## Build from source
 
 Needs `cmake`, `clang` and `lld` (and libcurl for `make run`; macOS has it). On
-macOS: `brew install llvm lld cmake`.
+macOS: `brew install llvm@23 lld cmake` (the LLVM version is `LLVM_VERSION` in the
+Makefile).
 
 ```sh
 make toolchain              # download the PS5 payload SDK (once, ~700 MB)

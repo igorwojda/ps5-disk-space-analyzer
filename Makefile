@@ -8,9 +8,10 @@
 #   make run        run it locally: http://localhost:8833/
 #   make clean
 
-# Pinned so a new SDK release can't break the build. To upgrade, change the tag
-# and check that `make package` still builds.
+# Tool versions, pinned so a new release can't break the build. CI reads them
+# from here. To upgrade, change one and check that `make package` still builds.
 PS5_PAYLOAD_SDK_VERSION ?= v0.41.1
+LLVM_VERSION ?= 23
 PS5_PAYLOAD_SDK_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(PS5_PAYLOAD_SDK_VERSION)/ps5-payload-dev.tar.gz
 # Prefer the project-local toolchain, then a system-wide install.
 ifneq ($(wildcard .toolchain/opt/ps5-payload-sdk),)
@@ -23,7 +24,7 @@ PS5_PORT ?= 9021
 
 ifeq ($(shell uname -s),Darwin)
   # Homebrew LLVM (with the separate lld keg) works with the SDK.
-  LLVM_CONFIG ?= $(shell brew --prefix llvm 2>/dev/null)/bin/llvm-config
+  LLVM_CONFIG ?= $(shell brew --prefix llvm@$(LLVM_VERSION) 2>/dev/null)/bin/llvm-config
   export LLVM_CONFIG
 endif
 
