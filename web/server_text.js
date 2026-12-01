@@ -126,8 +126,8 @@ const SERVER_TEXT = [
   // One game's saves folder: the first while deleting saves is off in Settings.
   'Game saves. Protected: allow deleting saves in Settings.',
   'Game saves. Deleted saves can\'t be recovered.',
-  'Contains user profile data such as saves.',
-  'Contains user profile data. Game saves in it are kept.',
+  'Part of a user profile: it can hold game saves. Trophies are kept.',
+  'Part of a user profile. Game saves and trophies are kept.',
 
   // ---------------------------------------------------------------- src/uninstall.cpp: delete refusals and results
 

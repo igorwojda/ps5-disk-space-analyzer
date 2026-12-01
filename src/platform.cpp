@@ -230,6 +230,8 @@ bool IsProtected(const std::string& p) {
       "/system", "/system_ex", "/system_data", "/system_tmp", "/preinst", "/preinst2",
       "/update", "/dev", "/proc", "/mnt/sandbox", "/user/system", "/user/license",
       "/user/settings",
+      // Trophy progress and account data: an offline console can't get it back.
+      "/user/trophy", "/user/trophy2", "/user/np_uds",
 #else
       "/System", "/bin", "/sbin", "/usr", "/dev", "/private/var/db", "/Library/Apple",
 #endif
@@ -244,6 +246,16 @@ bool IsProtected(const std::string& p) {
                                 "/data/homebrew", "/user/data/homebrew", "/mnt/ext0", "/mnt/ext1"};
   for (const char* e : exact)
     if (p == e) return true;
+  // A user's profile folder (/user/home/10000000) is the profile itself, and
+  // its trophy and account data can't be restored offline. What else is in it
+  // (saves, caches) can go one folder at a time.
+  if (p.compare(0, 11, "/user/home/") == 0) {
+    size_t s = p.find('/', 11);
+    if (s == std::string::npos) return true;
+    size_t e = p.find('/', s + 1);
+    std::string sub = p.substr(s + 1, e == std::string::npos ? std::string::npos : e - s - 1);
+    if (sub.compare(0, 6, "trophy") == 0 || sub == "np_uds") return true;
+  }
   if (p.compare(0, 8, "/mnt/usb") == 0 && p.find('/', 8) == std::string::npos) return true;
   // Folders holding installed games: deleting one whole would take the games
   // without telling the console or Playden. Games go one at a time.
@@ -340,9 +352,11 @@ std::string DeleteWarning(const std::string& p) {
     return IsAppTitle(title_in("/user/appmeta"))
                ? "The app's home screen info: its tile can lose its name or picture."
                : "The game's home screen info: its tile can lose its name or picture.";
+  // Profile folders and their trophy data are protected (IsProtected): this
+  // is a folder inside one.
   if (HasPrefix(p, "/user/home"))
-    return SavesDeletable() ? "Contains user profile data such as saves."
-                            : "Contains user profile data. Game saves in it are kept.";
+    return SavesDeletable() ? "Part of a user profile: it can hold game saves. Trophies are kept."
+                            : "Part of a user profile. Game saves and trophies are kept.";
 #else
   (void)p;
 #endif
