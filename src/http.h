@@ -29,7 +29,7 @@ struct Response {
 
 using Handler = std::function<void(const Request&, Response&)>;
 
-// First free port starting at `port`, or 0.
+// First free port among the 1000 from `port` (capped at 65535), or 0.
 unsigned short FindFreePort(unsigned short port);
 
 // IPv4 address of the LAN interface (the one with the default route), or "".
