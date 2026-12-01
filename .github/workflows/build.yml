@@ -22,8 +22,7 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # The SDK compiles with the host clang and lld. Keep both versions in sync
-      # with LLVM_VERSION and PS5_PAYLOAD_SDK_VERSION in the Makefile (local builds).
+      # The SDK compiles with the host clang and lld from setup-llvm.
       - name: Set up LLVM
         uses: ./.github/actions/setup-llvm
         with:
