@@ -8,7 +8,10 @@
 #   make run        run it locally: http://localhost:8833/
 #   make clean
 
-TOOLCHAIN_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/latest/download/ps5-payload-dev.tar.gz
+# Pinned so a new SDK release can't break the build. To upgrade, change the tag
+# and check that `make package` still builds.
+TOOLCHAIN_VERSION ?= v0.41.1
+TOOLCHAIN_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(TOOLCHAIN_VERSION)/ps5-payload-dev.tar.gz
 # Prefer the project-local toolchain, then a system-wide install.
 ifneq ($(wildcard .toolchain/opt/ps5-payload-sdk),)
   PS5_PAYLOAD_SDK ?= $(CURDIR)/.toolchain/opt/ps5-payload-sdk
