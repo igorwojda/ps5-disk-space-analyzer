@@ -3,6 +3,7 @@
 #pragma once
 
 #include <pthread.h>
+#include <sys/stat.h>
 
 #include <atomic>
 #include <cstdint>
@@ -153,9 +154,12 @@ class Deleter {
 };
 
 // Moves a list of paths into a folder on its own thread. Never touches the tree.
-// Within a volume an item is renamed; to another volume it is copied, and the
-// original is removed only once the whole copy succeeded. An item whose name
-// already exists in the folder is left alone.
+// Within a volume an item is renamed; to another volume it is copied with its
+// dates, flushed to the drive (fsync), and the original is removed only once
+// the whole copy succeeded. An item whose name already exists in the folder is
+// left alone, and so is one written since the scan (as Deleter does), or
+// written while it was being copied. Cancel() stops the copy in progress: its
+// partial copy is removed, and it and the items after it stay where they are.
 class Mover {
  public:
   using Target = PathTarget;
@@ -175,10 +179,15 @@ class Mover {
   uint64_t Errors() const { return errors_.load(); }
   std::string CurrentPath();
   const std::vector<Result>& Results() const { return results_; }
+  void Cancel() { cancel_ = true; }
+  bool Cancelled() const { return cancel_.load(); }
+  // Valid once Done(): what was left in place and why, in words.
+  const std::vector<std::string>& Notes() const { return notes_; }
 
  private:
   static void* ThreadMain(void* self);
   bool Copy(const std::string& src, const std::string& dst, uint64_t dev);
+  bool CopyFile(const std::string& src, const std::string& dst, const struct stat& st);
   void SetCurrent(const std::string& path);
 
   pthread_t thread_{};
@@ -189,8 +198,10 @@ class Mover {
   bool scan_dest_ = false;
   Node* dest_scan_ = nullptr;
   std::vector<Result> results_;
+  std::vector<std::string> notes_;
   std::string current_;
   std::atomic<bool> done_{false};
+  std::atomic<bool> cancel_{false};
   std::atomic<int> index_{0};
   std::atomic<uint64_t> moved_{0};
   std::atomic<uint64_t> errors_{0};

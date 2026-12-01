@@ -62,6 +62,7 @@ struct State {
   uint64_t result_freed = 0, result_errors = 0, result_removed = 0, result_total = 0;
   std::vector<std::string> result_notes;  // what went wrong, in words
   uint64_t result_saves_kept = 0;         // save folders a delete left in place
+  bool result_cancelled = false;          // a move stopped by /api/move/cancel
   std::string error;  // last scan error
   time_t scanned = 0;  // when the scan finished
   // Which scan the node ids belong to: a new scan numbers its nodes from 0
@@ -875,6 +876,7 @@ void FinishDeleteLocked() {
   g.result_removed = 0;
   g.result_notes = g.deleter->Notes();
   g.result_saves_kept = g.deleter->SavesKept();
+  g.result_cancelled = false;
   std::vector<std::string> touched = g.deleter->Touched();
   g.deleter.reset();
   for (auto& res : results) {
@@ -916,8 +918,9 @@ void FinishMoveLocked() {
   g.result_errors = g.mover->Errors();
   g.result_total = results.size();
   g.result_removed = 0;
-  g.result_notes.clear();
+  g.result_notes = g.mover->Notes();
   g.result_saves_kept = 0;
+  g.result_cancelled = g.mover->Cancelled();
   Node* dest_scan = g.mover->TakeDestScan();
   g.mover.reset();
   for (auto& res : results) {
@@ -1365,10 +1368,12 @@ void ApiHandle(const Request& req, Response& res) {
     if (g.mover)
       o << ",\"index\":" << g.mover->Index() << ",\"total\":" << g.mover->Total()
         << ",\"moved\":" << g.mover->Moved() << ",\"goal\":" << g.move_bytes
-        << ",\"dest\":" << Str(g.move_dest) << ",\"current\":" << Str(g.mover->CurrentPath());
+        << ",\"dest\":" << Str(g.move_dest) << ",\"current\":" << Str(g.mover->CurrentPath())
+        << ",\"cancelling\":" << (g.mover->Cancelled() ? "true" : "false");
     o << ",\"result\":{\"op\":" << Str(g.result_op) << ",\"seq\":" << g.result_seq << ",\"freed\":" << g.result_freed
       << ",\"errors\":" << g.result_errors << ",\"removed\":" << g.result_removed
-      << ",\"total\":" << g.result_total << ",\"savesKept\":" << g.result_saves_kept << ",\"notes\":[";
+      << ",\"total\":" << g.result_total << ",\"savesKept\":" << g.result_saves_kept
+      << ",\"cancelled\":" << (g.result_cancelled ? "true" : "false") << ",\"notes\":[";
     for (size_t i = 0; i < g.result_notes.size(); i++) o << (i ? "," : "") << Str(g.result_notes[i]);
     o << "]}}";
     Json(res, 200, o.str());
@@ -1401,6 +1406,12 @@ void ApiHandle(const Request& req, Response& res) {
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/cancel" && req.method == "POST") {
     if (g.scanner) g.scanner->Cancel();
+    Json(res, 200, "{\"ok\":true}");
+  } else if (p == "/api/move/cancel" && req.method == "POST") {
+    if (g.mover) {
+      g.mover->Cancel();
+      Log("move cancelled");
+    }
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/forget" && req.method == "POST") {
     // Back on Home: the scan is dropped, so reopening the app stays on Home.
