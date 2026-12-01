@@ -104,6 +104,13 @@ To try the app on your computer without a PS5:
 make run                    # then open http://localhost:8833/
 ```
 
+To try it on something that looks like a PS5 (a fake `/user` partition with
+games, patches and saves, made of sparse files that take no disk space):
+
+```sh
+scripts/fake-ps5.sh         # then open the address it prints, pick "user"
+```
+
 ### Translations
 
 The English text is the key: each other language has a file
