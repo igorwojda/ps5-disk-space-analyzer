@@ -1,0 +1,79 @@
+name: Set up PS5 payload SDK
+description: >
+  Install LLVM and the PS5 payload SDK at the versions pinned in the Makefile,
+  restoring both from the GitHub Actions cache. Sets LLVM_CONFIG for later steps.
+  Ubuntu 24.04 only.
+
+outputs:
+  llvm-version:
+    description: LLVM major version (LLVM_VERSION in the Makefile)
+    value: ${{ steps.versions.outputs.llvm }}
+  sdk-version:
+    description: PS5 payload SDK release tag (PS5_PAYLOAD_SDK_VERSION in the Makefile)
+    value: ${{ steps.versions.outputs.sdk }}
+
+runs:
+  using: composite
+  steps:
+    # Versions are pinned in the Makefile, so CI and local builds share them.
+    - name: Read versions from the Makefile
+      id: versions
+      shell: bash
+      run: |
+        read_version() {
+          local value
+          value=$(sed -n "s/^$1 ?= //p" "$GITHUB_WORKSPACE/Makefile")
+          test -n "$value" || { echo "::error::$1 not found in the Makefile"; exit 1; }
+          echo "$value"
+        }
+        llvm=$(read_version LLVM_VERSION)
+        sdk=$(read_version PS5_PAYLOAD_SDK_VERSION)
+        echo "llvm=$llvm" >> "$GITHUB_OUTPUT"
+        echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+
+    # The SDK uses the host clang, lld and llvm-* tools, found through
+    # LLVM_CONFIG. Recommended packages (llvm-dev, clang-tools, cmake) aren't needed.
+    # apt.llvm.org is slow (about a minute for 170 MB), so the .deb files are
+    # cached. They stay at the version first downloaded until the key changes.
+    - name: Restore LLVM packages from cache
+      id: llvm-cache
+      uses: actions/cache@v6
+      with:
+        path: ~/llvm-debs
+        key: llvm-${{ steps.versions.outputs.llvm }}-debs-no-recommends-ubuntu-24.04-${{ runner.arch }}
+
+    - name: Download LLVM packages
+      if: steps.llvm-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        LLVM_VERSION: ${{ steps.versions.outputs.llvm }}
+      run: |
+        wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+        echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        sudo apt-get update
+        mkdir -p ~/llvm-debs/partial
+        sudo apt-get install -y --no-install-recommends --download-only -o Dir::Cache::archives="$HOME/llvm-debs" \
+          "clang-$LLVM_VERSION" "lld-$LLVM_VERSION" "llvm-$LLVM_VERSION"
+        sudo rm -rf ~/llvm-debs/partial ~/llvm-debs/lock
+        sudo chown -R "$USER" ~/llvm-debs
+
+    - name: Install LLVM
+      shell: bash
+      env:
+        LLVM_VERSION: ${{ steps.versions.outputs.llvm }}
+      run: |
+        sudo apt-get install -y --no-install-recommends ~/llvm-debs/*.deb
+        echo "LLVM_CONFIG=/usr/bin/llvm-config-$LLVM_VERSION" >> "$GITHUB_ENV"
+        "/usr/bin/llvm-config-$LLVM_VERSION" --version
+
+    - name: Restore PS5 SDK from cache
+      id: sdk-cache
+      uses: actions/cache@v6
+      with:
+        path: .toolchain
+        key: ps5-payload-sdk-${{ steps.versions.outputs.sdk }}
+
+    - name: Download PS5 SDK
+      if: steps.sdk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: make toolchain
