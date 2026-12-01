@@ -488,9 +488,13 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 .sum-space .row2 b { color: var(--text); font-size: calc(26px * var(--fs)); }
 .warns { left: 1160px; width: 680px; bottom: 400px; font-size: calc(22px * var(--fs)); color: var(--warn); }
 .warns div { margin-top: 14px; padding-left: 40px; position: relative; }
-.warns div::before, .cinfo div::before { content: "!"; position: absolute; left: 0; top: -2px; width: 28px; height: 26px;
+.warns div::before, .cinfo div::before, .risk::before { content: "!"; position: absolute; left: 0; top: -2px; width: 28px; height: 26px;
   background: var(--warn); color: #1a1a1a; font-weight: 700; text-align: center; line-height: 28px;
   clip-path: polygon(50% 0, 100% 100%, 0 100%); font-size: calc(16px * var(--fs)); }
+/* Clean Up's note at the top right: room for its "!", cut before it reaches the title. */
+.panel-meta .risk { position: relative; display: inline-block; vertical-align: bottom; padding-left: calc(34px * var(--fs));
+  font-size: calc(22px * var(--fs)); max-width: calc(910px - 140px * var(--fs)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.risk::before { top: calc(2px * var(--fs)); width: calc(26px * var(--fs)); height: calc(24px * var(--fs)); line-height: calc(26px * var(--fs)); }
 .rbtn {
   height: 92px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
   font-size: calc(34px * var(--fs)); font-weight: 700; gap: 20px;
