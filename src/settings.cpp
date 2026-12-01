@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings.h"
 
+#include <cerrno>
 #include <cstdio>
-#include <fstream>
 #include <map>
 #include <mutex>
-#include <sstream>
 
 #include "system.h"
 #include "update/json.h"
@@ -97,18 +96,31 @@ void Save() {
   }
 }
 
-// Reads the file into g_values; none, or not valid, is every setting at its default.
+// Reads the file into g_values. Only a missing file means every setting is at its default:
+// a file that cannot be read or is not valid leaves g_values at the last good read, so a
+// passing fault (no free file handle, a half-edited file) never turns the Remote Management
+// password off and the next save never wipes the other settings.
 // Caller holds g_mu.
 void Load() {
   if (!kFile) return;  // computer: g_values is all there is
-  g_values.clear();
-  std::ifstream in(kFile, std::ios::binary);
-  if (!in) return;
-  std::stringstream ss;
-  ss << in.rdbuf();
+  FILE* f = std::fopen(kFile, "rb");
+  if (!f) {
+    if (errno == ENOENT) {
+      g_values.clear();
+    } else {
+      Log("settings: cannot read %s (errno %d), keeping the last values", kFile, errno);
+    }
+    return;
+  }
+  std::string text;
+  char buf[4096];
+  size_t n;
+  while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, n);
+  bool read_ok = !std::ferror(f);
+  std::fclose(f);
   std::map<std::string, std::string> values;
-  if (!Parse(ss.str(), values)) {
-    Log("settings: %s is not valid, using the defaults", kFile);
+  if (!read_ok || !Parse(text, values)) {
+    Log("settings: %s is not valid, keeping the last values", kFile);
     return;
   }
   g_values = std::move(values);
