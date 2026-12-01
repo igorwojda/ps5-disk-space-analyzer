@@ -5,7 +5,8 @@
 #   make ps5        build build-ps5/disk-space-analyzer.elf
 #   make package    dist/disk-space-analyzer.elf
 #   make send       send it to elfldr: make send PS5_HOST=192.168.1.50
-#   make desktop    build the same server for macOS/Linux (development)
+#   make desktop    build the same server for macOS/Linux (development; on Ubuntu
+#                   it installs libcurl and zlib first: make desktop-deps)
 #   make run        run it locally: http://localhost:8833/
 #   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py)
 #   make clean
@@ -41,7 +42,7 @@ export LLVM_CONFIG
 
 ELF := build-ps5/disk-space-analyzer.elf
 
-.PHONY: toolchain toolchain-versions llvm sdk ps5 package send desktop run test clean
+.PHONY: toolchain toolchain-versions llvm sdk ps5 package send desktop-deps desktop run test clean
 
 toolchain: llvm sdk
 
@@ -79,7 +80,14 @@ package: ps5
 send: ps5
 	socat -t 99999999 - TCP:$(PS5_HOST):$(PS5_PORT) < $(ELF)
 
-desktop:
+# Ubuntu: libcurl and zlib from apt, their .deb files kept in .toolchain so CI
+# can cache them. macOS has both.
+desktop-deps:
+ifneq ($(shell uname -s),Darwin)
+	scripts/install-desktop-deps.sh $(CURDIR)/.toolchain/desktop-debs
+endif
+
+desktop: desktop-deps
 	cmake -S . -B build-desktop -DCMAKE_BUILD_TYPE=RelWithDebInfo
 	cmake --build build-desktop -j
 

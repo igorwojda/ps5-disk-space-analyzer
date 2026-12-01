@@ -13,6 +13,12 @@ on:
         type: string
         required: true
 
+# A new push to a pull request replaces its running build. Builds of main and
+# releases always finish.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   ps5:
     name: Build PS5 payload
@@ -76,10 +82,31 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # The desktop build links the system libcurl.
-      - name: Install libcurl
-        run: dpkg -s libcurl4-openssl-dev > /dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev; }
+      # Same pattern as the toolchain: the .deb files of libcurl and zlib are
+      # cached, so a warm run installs them without apt-get update or a download.
+      # They must match the image's runtime libraries, hence the image in the key.
+      - name: Read runner image
+        id: image
+        run: echo "id=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore desktop libraries cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .toolchain/desktop-debs
+          key: desktop-debs-${{ steps.image.outputs.id }}-${{ runner.arch }}-${{ hashFiles('scripts/install-desktop-deps.sh') }}
+
+      - name: Install desktop libraries
+        id: deps
+        run: make desktop-deps
 
       # Builds the desktop server and runs tests/cleanup_test.py on a fake console.
       - name: Build and test
         run: make test
+
+      - name: Save desktop libraries cache
+        if: always() && steps.deps.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .toolchain/desktop-debs
+          key: ${{ steps.cache.outputs.cache-primary-key }}
