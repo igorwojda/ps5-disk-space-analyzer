@@ -31,7 +31,8 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
-      # The SDK uses the host clang and lld, found through LLVM_CONFIG.
+      # The SDK uses the host clang, lld and llvm-* tools, found through
+      # LLVM_CONFIG. Recommended packages (llvm-dev, clang-tools, cmake) aren't needed.
       # apt.llvm.org is slow (about a minute for 170 MB), so the .deb files are
       # cached. They stay at the version first downloaded until the key changes.
       - name: Restore LLVM ${{ env.LLVM_VERSION }} packages from cache
@@ -39,7 +40,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/llvm-debs
-          key: llvm-${{ env.LLVM_VERSION }}-debs-ubuntu-24.04-${{ runner.arch }}
+          key: llvm-${{ env.LLVM_VERSION }}-debs-no-recommends-ubuntu-24.04-${{ runner.arch }}
 
       - name: Download LLVM ${{ env.LLVM_VERSION }} packages
         if: steps.llvm-cache.outputs.cache-hit != 'true'
@@ -48,14 +49,14 @@ jobs:
           echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update
           mkdir -p ~/llvm-debs/partial
-          sudo apt-get install -y --download-only -o Dir::Cache::archives="$HOME/llvm-debs" \
+          sudo apt-get install -y --no-install-recommends --download-only -o Dir::Cache::archives="$HOME/llvm-debs" \
             "clang-$LLVM_VERSION" "lld-$LLVM_VERSION" "llvm-$LLVM_VERSION"
           sudo rm -rf ~/llvm-debs/partial ~/llvm-debs/lock
           sudo chown -R "$USER" ~/llvm-debs
 
       - name: Install LLVM ${{ env.LLVM_VERSION }}
         run: |
-          sudo apt-get install -y ~/llvm-debs/*.deb
+          sudo apt-get install -y --no-install-recommends ~/llvm-debs/*.deb
           echo "LLVM_CONFIG=/usr/bin/llvm-config-$LLVM_VERSION" >> "$GITHUB_ENV"
           "/usr/bin/llvm-config-$LLVM_VERSION" --version
 
