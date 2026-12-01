@@ -90,8 +90,7 @@ it is not encrypted on the way.
 ## Build from source
 
 Works on macOS and Ubuntu. Needs `cmake`, `curl`, `make` (and `python3` for
-`make test`); `make toolchain`
-gets the rest:
+`make test`); `make toolchain` gets the rest:
 
 - **LLVM** (clang, lld, llvm tools): Homebrew's `llvm@<version>` and `lld` on
   macOS. On Ubuntu, the apt.llvm.org packages are downloaded, checked and
