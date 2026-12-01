@@ -1107,6 +1107,7 @@ async function enterBrowse(st, place) {
   S.storage = st.storage;
   S.rootId = st.root;
   S.rootNode = null;
+  S.node = null;  // its ids are from the last scan; a key press before the new list loads must not use them
   S.tab = 0;
   S.resultSeq = st.result ? st.result.seq : 0;
   S.scanSeq = st.scan || 0;

@@ -20,7 +20,7 @@ struct Node {
   uint64_t size = 0;             // bytes on disk, including all descendants
   uint64_t files = 0;            // regular files (and links) inside, incl. self
   int64_t mtime = 0;             // newest modification time inside, incl. self (Unix seconds)
-  uint32_t id = 0;               // index in the Index, stable while the node lives
+  uint32_t id = 0;               // its number in the Index; never reused, even by a later scan
   bool isDir = false;
   bool isMount = false;          // another volume mounted here; not descended
   bool error = false;            // could not be read completely
@@ -30,15 +30,21 @@ struct Node {
   bool isAncestorOf(const Node* n) const;  // true also when n == this
 };
 
-// id -> node, so the web UI can refer to nodes by number.
+// id -> node, so the web UI can refer to nodes by number. Ids keep counting
+// up across Clear(), so an id the page still holds from an earlier scan finds
+// nothing instead of whatever now has the same number.
 class Index {
  public:
   void Add(Node* subtree);
   void Remove(Node* subtree);  // before freeing it
-  Node* Get(uint32_t id) const { return id < v_.size() ? v_[id] : nullptr; }
-  void Clear() { v_.clear(); }
+  Node* Get(uint32_t id) const { return id >= base_ && id - base_ < v_.size() ? v_[id - base_] : nullptr; }
+  void Clear() {
+    base_ += (uint32_t)v_.size();
+    v_.clear();
+  }
 
  private:
+  uint32_t base_ = 0;  // id of v_[0]
   std::vector<Node*> v_;
 };
 

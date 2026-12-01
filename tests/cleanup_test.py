@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -407,6 +408,26 @@ def main():
             print('%s delete: %s' % ('ok  ' if ok else 'FAIL', what))
             if not ok:
                 failures.append('delete: %s (notes: %s)' % (what, notes))
+
+        # Ids from an earlier scan, sent with the new scan's number (a mark
+        # pressed while the page loads the new list), delete nothing: ids are
+        # never reused, so they cannot name a different item now.
+        old = [x['id'] for x in items]
+        before = app.get('/api/status')['scan']
+        app.scan()
+        scan = app.get('/api/status')['scan']
+        on_disk = sorted(os.path.join(d, n) for d, _, ns in os.walk(console.user) for n in ns)
+        try:
+            app.post('/api/delete?ids=%s&scan=%s' % (','.join(str(i) for i in old), scan))
+            refused = False
+        except urllib.error.HTTPError as e:
+            refused = e.code == 400
+        time.sleep(1)
+        kept = sorted(os.path.join(d, n) for d, _, ns in os.walk(console.user) for n in ns) == on_disk
+        ok = scan > before and refused and kept
+        print('%s rescan: ids from the last scan delete nothing' % ('ok  ' if ok else 'FAIL'))
+        if not ok:
+            failures.append('rescan: old ids (scan %s -> %s) refused=%s, files kept=%s' % (before, scan, refused, kept))
     finally:
         if app:
             app.stop()
