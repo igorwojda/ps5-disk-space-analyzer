@@ -12,7 +12,7 @@
 
 # Tool versions, pinned so a new release can't break the build. Local builds and
 # CI both use these. To upgrade, change one and run `make toolchain package`.
-PS5_PAYLOAD_SDK_VERSION ?= v0.40.3
+PS5_PAYLOAD_SDK_VERSION ?= v0.41.1
 LLVM_VERSION ?= 23
 PS5_PAYLOAD_SDK_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/$(PS5_PAYLOAD_SDK_VERSION)/ps5-payload-dev.tar.gz
 # Prefer the project-local toolchain, then a system-wide install.
