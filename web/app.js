@@ -1348,7 +1348,8 @@ function menuItems() {
   if (S.tab === 1) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
   items.push({ label: () => t('Rescan'), opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
   // Last, so Right from Rescan reaches it: drawn at the right end of the bar.
-  items.push({ corner: true, run: toggleChart });
+  // Not while the open list is empty: there is no chart to switch.
+  if (browseList().list.length) items.push({ corner: true, run: toggleChart });
   return items;
 }
 
