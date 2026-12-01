@@ -123,6 +123,8 @@ std::string GameCategory(const std::string& path);
 // data, else a game dump.
 std::string EmbeddedIdCategory(const std::string& path);
 
+// `p` with /data read as /user/data (how the console names it) and no trailing '/'.
+std::string UserPath(std::string p);
 // What game `id` runs from when ShadowMountPlus started it from a dump: the
 // paths its app folder's mount_img.lnk (a disk image) and mount.lnk (a
 // folder) name, /data read as /user/data. Empty for a game run from its own

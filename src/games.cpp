@@ -214,14 +214,13 @@ std::string EmbeddedIdCategory(const std::string& path) {
   return area.empty() ? "Game dump" : area;
 }
 
-namespace {
-
-// /data is how the console names /user/data.
 std::string UserPath(std::string p) {
   if (p.compare(0, 5, "/data") == 0 && (p.size() == 5 || p[5] == '/')) p = "/user" + p;
   while (p.size() > 1 && p.back() == '/') p.pop_back();
   return p;
 }
+
+namespace {
 
 // A link file's text: one path, maybe ending in a newline.
 std::string ReadLinkFile(const std::string& path) {

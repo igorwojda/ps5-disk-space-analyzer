@@ -186,6 +186,25 @@ def build(c):
     c.file('user/app/CUSA90011/mount.lnk', data=c.path('user/data/homebrew/CUSA90011').encode() + b'\n')
     want('data/homebrew/CUSA90011', ABSENT)
     want('data/homebrew/CUSA90011-copy', CHECK, 'runs from another copy')
+    # A game's own files are never listed by their names, in the folder it
+    # runs from or in any dump (sce_sys, eboot.bin).
+    c.file('user/data/homebrew/CUSA90011/data/effects.part', 2 * MIB)
+    want('data/homebrew/CUSA90011/data/effects.part', ABSENT)
+    c.file('user/data/homebrew/CUSA90011/logs/engine.log', 11 * MIB)
+    want('data/homebrew/CUSA90011/logs/engine.log', ABSENT)
+    c.folder('user/data/games/MyGame')
+    c.file('user/app/CUSA90012/mount.lnk', data=c.path('user/data/games/MyGame').encode() + b'\n')
+    c.file('user/data/games/MyGame/effects.part', 2 * MIB)
+    want('data/games/MyGame/effects.part', ABSENT)
+    c.file('user/data/dumps/Other/sce_sys/param.json', data=b'{}')
+    c.file('user/data/dumps/Other/effects.part', 2 * MIB)
+    want('data/dumps/Other/effects.part', ABSENT)
+    c.file('user/data/dumps/Third/eboot.bin', 1024)
+    c.file('user/data/dumps/Third/debug.log', 11 * MIB)
+    want('data/dumps/Third/debug.log', ABSENT)
+    # Outside a game folder the same names still are.
+    c.file('user/data/dumps/stray.part', 2 * MIB)
+    want('data/dumps/stray.part', SAFE, 'Unfinished transfer')
 
     # Logs.
     c.file('user/data/logs/app.log', 11 * MIB)
