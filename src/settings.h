@@ -7,6 +7,7 @@
 // On the PS5: a flat JSON object of key/value pairs in
 // /data/disk-space-analyzer/settings.json. It is read again on every call and
 // rewritten on every change, so deleting it brings back the defaults at once.
+// A file that cannot be read or is not valid keeps the values last read.
 // On a computer: kept for this run only.
 
 // The whole object, as JSON text, without the private keys (the Remote
