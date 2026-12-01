@@ -12,7 +12,8 @@ up space, so you can choose what to remove.
 ## What you can do
 
 - 🔍 **Scan any drive:** to see where the space goes, as a map of boxes
-  sized by space (or rings: switch with Chart above the list) beside each list.
+  sized by space (or rings: switch with the button at the right end of the
+  menu above the list) beside each list.
 - 🎮 **Check each game's real size:** the game, its updates, add-ons, saves,
   screenshots, clips and downloads, all added up in one place, with the game's
   cover and name.
