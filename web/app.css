@@ -514,7 +514,7 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 .dlg { width: 980px; padding: 40px 50px 44px; border-radius: var(--r-lg); background: var(--dlg-bg); }
 .dlg h2 { margin: 0 0 22px; font-size: calc(40px * var(--fs)); }
 .dlg p { margin: 0 0 8px; font-size: calc(28px * var(--fs)); color: var(--dim); }
-.dlg .warn { margin: 18px 0 0; padding: 14px 24px; border-radius: var(--r-md); background: rgba(255, 215, 127, .12); color: var(--warn); font-size: calc(22px * var(--fs)); }
+.dlg .warn { margin: 18px 0 0; padding: 14px 24px; border-radius: var(--r-md); background: rgba(255, 215, 127, .12); color: var(--warn); font-size: calc(22px * var(--fs)); white-space: pre-line; }
 .dlg .warn.error { background: rgba(229, 72, 77, .16); color: #ff8a8a; }
 .dlg .notes { max-height: 470px; overflow-y: auto; margin: 22px 0 0; padding: 4px 24px 4px 0; }
 .dlg .notes::-webkit-scrollbar { width: 8px; }
