@@ -629,6 +629,7 @@
   "Uninstalling the update of {id} through the console": "Menghapus instalan pembaruan {id} melalui konsol",
   "Uninstalling {id} through the console": "Menghapus instalan {id} melalui konsol",
   "Playden could not be told about game {game}: uninstall it in Playden too.": "Playden tidak dapat diberi tahu tentang game {game}: hapus instalannya di Playden juga.",
+  "{name} changed since the scan, so it was not deleted. Scan again to check it.": "{name} berubah sejak pemindaian, jadi tidak dihapus. Pindai lagi untuk memeriksanya.",
   "Payload Manager could not check for updates": "Payload Manager tidak dapat memeriksa pembaruan",
   "Payload Manager has v{version}, which is not newer than this version": "Payload Manager memiliki v{version}, yang tidak lebih baru dari versi ini",
   "An update is already being installed": "Pembaruan sedang diinstal",
@@ -655,11 +656,18 @@
   "Left from an earlier Playden install, untouched for {age}": "Sisa instalasi Playden sebelumnya, tidak disentuh selama {age}",
   "System software update file: the console can install it from here": "File pembaruan perangkat lunak sistem: konsol dapat menginstalnya dari sini",
   "Unfinished transfer, untouched for {age}": "Transfer yang belum selesai, tidak disentuh selama {age}",
+  "Unfinished ps5upload upload, untouched for {age}": "Unggahan ps5upload yang belum selesai, tidak disentuh selama {age}",
+  "Unfinished download, untouched for {age}: check you will not finish it": "Unduhan yang belum selesai, tidak disentuh selama {age}: periksa bahwa Anda tidak akan menyelesaikannya",
+  "Temporary file, untouched for {age}": "File sementara, tidak disentuh selama {age}",
   "Crash dump": "Crash dump",
   "Log file": "File log",
-  "PS4 version: the PS5 version of {game} is installed too. Saves stay.": "Versi PS4: versi PS5 dari {game} juga terinstal. Data tersimpan tetap ada.",
+  "Log file, written in the last hour: its space may come back only when the app writing it stops": "File log, ditulis dalam satu jam terakhir: ruangnya mungkin baru kembali saat aplikasi yang menulisnya berhenti",
+  "PS4 version: a PS5 game named the same, {game}, is installed too. Check it is the same game and your saves have moved. Saves stay.": "Versi PS4: game PS5 dengan nama yang sama, {game}, juga terinstal. Periksa bahwa itu game yang sama dan data tersimpan Anda sudah dipindahkan. Data tersimpan tetap ada.",
   "The same game is in homebrew more than once: keep one": "Game yang sama ada lebih dari sekali di homebrew: simpan satu saja",
+  "The game runs from another copy of it in homebrew: check this one is not needed": "Game ini berjalan dari salinan lainnya di homebrew: periksa bahwa salinan ini tidak dibutuhkan",
+  "{game} was being installed in the last hour, maybe from this: scan again later": "{game} sedang diinstal dalam satu jam terakhir, mungkin dari file ini: pindai lagi nanti",
   "{reason} Kept on this drive on purpose?": "{reason} Sengaja disimpan di drive ini?",
+  "{reason} A game loader may run it from this folder: check it is not used.": "{reason} Game loader mungkin menjalankannya dari folder ini: periksa bahwa ini tidak digunakan.",
   "This add-on of {game} is installed. This is its installer.": "Add-on {game} ini sudah terinstal. Ini adalah penginstalnya.",
   "Update v{version} of {game} is installed. This is its installer.": "Pembaruan v{version} dari {game} sudah terinstal. Ini adalah penginstalnya.",
   "Update of {game} is installed. This is its installer.": "Pembaruan {game} sudah terinstal. Ini adalah penginstalnya.",
@@ -670,6 +678,10 @@
   "{game} is installed, but runs from elsewhere: check it does not need this file": "{game} terinstal, tetapi berjalan dari tempat lain: periksa bahwa file ini tidak dibutuhkan",
   "{game} v{version} is installed. This is its installer.": "{game} v{version} sudah terinstal. Ini adalah penginstalnya.",
   "{game} is installed. This is its installer.": "{game} sudah terinstal. Ini adalah penginstalnya.",
+  "an hour": "sejam",
+  "{n} hours": {
+    "other": "{n} jam"
+  },
   "a day": "sehari",
   "{n} days": {
     "other": "{n} hari"

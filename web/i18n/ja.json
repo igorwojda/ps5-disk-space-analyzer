@@ -629,6 +629,7 @@
   "Uninstalling the update of {id} through the console": "本体経由で{id}のアップデートをアンインストールしています",
   "Uninstalling {id} through the console": "本体経由で{id}をアンインストールしています",
   "Playden could not be told about game {game}: uninstall it in Playden too.": "ゲーム{game}についてPlaydenに伝えられませんでした: Playdenでもアンインストールしてください。",
+  "{name} changed since the scan, so it was not deleted. Scan again to check it.": "{name}はスキャン後に変更されたため、削除されませんでした。もう一度スキャンして確認してください。",
   "Payload Manager could not check for updates": "Payload Managerがアップデートを確認できませんでした",
   "Payload Manager has v{version}, which is not newer than this version": "Payload Managerにあるのはv{version}で、このバージョンより新しくありません",
   "An update is already being installed": "すでにアップデートをインストール中です",
@@ -648,18 +649,25 @@
   "Download data of a game that is not installed": "インストールされていないゲームのダウンロードデータ",
   "Home screen info of a game that is not installed": "インストールされていないゲームのホーム画面情報",
   "Install data of a game that is not installed": "インストールされていないゲームのインストールデータ",
-  "ps5upload temporary file, untouched for {age}": "ps5uploadの一時ファイル（{age}間変更なし）",
+  "ps5upload temporary file, untouched for {age}": "ps5uploadの一時ファイル（{age}変更なし）",
   "Crash dumps saved by the core dump payload": "コアダンプペイロードが保存したクラッシュダンプ",
-  "Unfinished Playden download, untouched for {age}": "未完了のPlaydenダウンロード（{age}間変更なし）",
+  "Unfinished Playden download, untouched for {age}": "未完了のPlaydenダウンロード（{age}変更なし）",
   "Playden game files that Playden does not list as installed": "Playdenがインストール済みとして表示していないPlaydenのゲームファイル",
-  "Left from an earlier Playden install, untouched for {age}": "以前のPlaydenインストールの残り（{age}間変更なし）",
+  "Left from an earlier Playden install, untouched for {age}": "以前のPlaydenインストールの残り（{age}変更なし）",
   "System software update file: the console can install it from here": "システムソフトウェアのアップデートファイル: 本体はここからインストールできます",
-  "Unfinished transfer, untouched for {age}": "未完了の転送（{age}間変更なし）",
+  "Unfinished transfer, untouched for {age}": "未完了の転送（{age}変更なし）",
+  "Unfinished ps5upload upload, untouched for {age}": "未完了のps5uploadアップロード（{age}変更なし）",
+  "Unfinished download, untouched for {age}: check you will not finish it": "未完了のダウンロード（{age}変更なし）: 今後完了させないか確認してください",
+  "Temporary file, untouched for {age}": "一時ファイル（{age}変更なし）",
   "Crash dump": "クラッシュダンプ",
   "Log file": "ログファイル",
-  "PS4 version: the PS5 version of {game} is installed too. Saves stay.": "PS4版: {game}のPS5版もインストールされています。セーブデータは残ります。",
+  "Log file, written in the last hour: its space may come back only when the app writing it stops": "ログファイル（直近1時間以内に書き込みあり）: 書き込んでいるアプリが終了するまで容量が戻らない場合があります",
+  "PS4 version: a PS5 game named the same, {game}, is installed too. Check it is the same game and your saves have moved. Saves stay.": "PS4版: 同じ名前のPS5ゲーム（{game}）もインストールされています。同じゲームか、セーブデータが移行済みか確認してください。セーブデータは残ります。",
   "The same game is in homebrew more than once: keep one": "同じゲームがhomebrewフォルダーに複数あります: 1つだけ残してください",
+  "The game runs from another copy of it in homebrew: check this one is not needed": "このゲームはhomebrewフォルダー内の別のコピーから実行されています: こちらが不要か確認してください",
+  "{game} was being installed in the last hour, maybe from this: scan again later": "{game}は直近1時間以内にインストール中でした（このファイルからの可能性があります）: 後でもう一度スキャンしてください",
   "{reason} Kept on this drive on purpose?": "{reason}意図的にこのドライブに置いていますか？",
+  "{reason} A game loader may run it from this folder: check it is not used.": "{reason}ゲームローダーがこのフォルダーから実行している可能性があります: 使われていないか確認してください。",
   "This add-on of {game} is installed. This is its installer.": "{game}のこの追加コンテンツはインストール済みです。これはそのインストーラーです。",
   "Update v{version} of {game} is installed. This is its installer.": "{game}のアップデートv{version}はインストール済みです。これはそのインストーラーです。",
   "Update of {game} is installed. This is its installer.": "{game}のアップデートはインストール済みです。これはそのインストーラーです。",
@@ -670,8 +678,12 @@
   "{game} is installed, but runs from elsewhere: check it does not need this file": "{game}はインストールされていますが、別の場所から実行されています: このファイルが不要か確認してください",
   "{game} v{version} is installed. This is its installer.": "{game} v{version}はインストール済みです。これはそのインストーラーです。",
   "{game} is installed. This is its installer.": "{game}はインストール済みです。これはそのインストーラーです。",
-  "a day": "1日",
+  "an hour": "1時間",
+  "{n} hours": {
+    "other": "{n}時間"
+  },
+  "a day": "1日間",
   "{n} days": {
-    "other": "{n}日"
+    "other": "{n}日間"
   }
 }

@@ -6,6 +6,7 @@
 #   make send       send it to elfldr: make send PS5_HOST=192.168.1.50
 #   make desktop    build the same server for macOS/Linux (development)
 #   make run        run it locally: http://localhost:8833/
+#   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py)
 #   make clean
 
 TOOLCHAIN_URL := https://github.com/ps5-payload-dev/pacbrew-repo/releases/latest/download/ps5-payload-dev.tar.gz
@@ -26,7 +27,7 @@ endif
 
 ELF := build-ps5/disk-space-analyzer.elf
 
-.PHONY: toolchain ps5 package send desktop run clean
+.PHONY: toolchain ps5 package send desktop run test clean
 
 toolchain:
 	mkdir -p .toolchain
@@ -53,6 +54,9 @@ desktop:
 # Serves the UI from web/ so edits show up on reload.
 run: desktop
 	./build-desktop/disk-space-analyzer --web web
+
+test: desktop
+	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
 
 clean:
 	rm -rf build-ps5 build-desktop dist

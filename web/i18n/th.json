@@ -629,6 +629,7 @@
   "Uninstalling the update of {id} through the console": "กำลังถอนการติดตั้งอัปเดตของ {id} ผ่านคอนโซล",
   "Uninstalling {id} through the console": "กำลังถอนการติดตั้ง {id} ผ่านคอนโซล",
   "Playden could not be told about game {game}: uninstall it in Playden too.": "แจ้ง Playden เรื่องเกม {game} ไม่ได้: ถอนการติดตั้งใน Playden ด้วย",
+  "{name} changed since the scan, so it was not deleted. Scan again to check it.": "{name} เปลี่ยนไปหลังการสแกน จึงไม่ได้ลบ สแกนอีกครั้งเพื่อตรวจสอบ",
   "Payload Manager could not check for updates": "Payload Manager ตรวจหาอัปเดตไม่ได้",
   "Payload Manager has v{version}, which is not newer than this version": "Payload Manager มี v{version} ซึ่งไม่ใหม่กว่าเวอร์ชันนี้",
   "An update is already being installed": "กำลังติดตั้งอัปเดตอยู่แล้ว",
@@ -655,11 +656,18 @@
   "Left from an earlier Playden install, untouched for {age}": "เหลือจากการติดตั้ง Playden ครั้งก่อน ไม่ได้ใช้งานมา {age}",
   "System software update file: the console can install it from here": "ไฟล์อัปเดตซอฟต์แวร์ระบบ: คอนโซลติดตั้งจากที่นี่ได้",
   "Unfinished transfer, untouched for {age}": "การโอนย้ายที่ไม่เสร็จ ไม่ได้ใช้งานมา {age}",
+  "Unfinished ps5upload upload, untouched for {age}": "การอัปโหลดของ ps5upload ที่ไม่เสร็จ ไม่ได้ใช้งานมา {age}",
+  "Unfinished download, untouched for {age}: check you will not finish it": "การดาวน์โหลดที่ไม่เสร็จ ไม่ได้ใช้งานมา {age}: ตรวจสอบว่าคุณจะไม่ดาวน์โหลดต่อให้เสร็จ",
+  "Temporary file, untouched for {age}": "ไฟล์ชั่วคราว ไม่ได้ใช้งานมา {age}",
   "Crash dump": "แครชดัมพ์",
   "Log file": "ไฟล์ล็อก",
-  "PS4 version: the PS5 version of {game} is installed too. Saves stay.": "เวอร์ชัน PS4: ติดตั้งเวอร์ชัน PS5 ของ {game} ไว้ด้วย ข้อมูลที่บันทึกยังอยู่",
+  "Log file, written in the last hour: its space may come back only when the app writing it stops": "ไฟล์ล็อก ถูกเขียนในชั่วโมงที่ผ่านมา: พื้นที่อาจกลับคืนมาก็ต่อเมื่อแอปที่เขียนไฟล์นี้หยุดทำงาน",
+  "PS4 version: a PS5 game named the same, {game}, is installed too. Check it is the same game and your saves have moved. Saves stay.": "เวอร์ชัน PS4: ติดตั้งเกม PS5 ชื่อเดียวกัน {game} ไว้ด้วย ตรวจสอบว่าเป็นเกมเดียวกันและย้ายข้อมูลที่บันทึกไปแล้ว ข้อมูลที่บันทึกยังอยู่",
   "The same game is in homebrew more than once: keep one": "เกมเดียวกันอยู่ในโฮมบรูมากกว่าหนึ่งครั้ง: เก็บไว้ชุดเดียว",
+  "The game runs from another copy of it in homebrew: check this one is not needed": "เกมนี้ทำงานจากอีกชุดหนึ่งในโฮมบรู: ตรวจสอบว่าไม่จำเป็นต้องใช้ชุดนี้",
+  "{game} was being installed in the last hour, maybe from this: scan again later": "{game} กำลังติดตั้งอยู่ในชั่วโมงที่ผ่านมา อาจติดตั้งจากไฟล์นี้: สแกนอีกครั้งภายหลัง",
   "{reason} Kept on this drive on purpose?": "{reason} ตั้งใจเก็บไว้บนไดรฟ์นี้หรือเปล่า?",
+  "{reason} A game loader may run it from this folder: check it is not used.": "{reason} ตัวโหลดเกมอาจเรียกใช้จากโฟลเดอร์นี้: ตรวจสอบว่าไม่ได้ใช้งานอยู่",
   "This add-on of {game} is installed. This is its installer.": "ส่วนเสริมนี้ของ {game} ติดตั้งแล้ว นี่คือตัวติดตั้งของส่วนเสริมนั้น",
   "Update v{version} of {game} is installed. This is its installer.": "อัปเดต v{version} ของ {game} ติดตั้งแล้ว นี่คือตัวติดตั้งของอัปเดตนั้น",
   "Update of {game} is installed. This is its installer.": "อัปเดตของ {game} ติดตั้งแล้ว นี่คือตัวติดตั้งของอัปเดตนั้น",
@@ -670,6 +678,10 @@
   "{game} is installed, but runs from elsewhere: check it does not need this file": "{game} ติดตั้งแล้ว แต่ทำงานจากที่อื่น: ตรวจสอบว่าไม่จำเป็นต้องใช้ไฟล์นี้",
   "{game} v{version} is installed. This is its installer.": "{game} v{version} ติดตั้งแล้ว นี่คือตัวติดตั้งของเกม",
   "{game} is installed. This is its installer.": "{game} ติดตั้งแล้ว นี่คือตัวติดตั้งของเกม",
+  "an hour": "หนึ่งชั่วโมง",
+  "{n} hours": {
+    "other": "{n} ชั่วโมง"
+  },
   "a day": "หนึ่งวัน",
   "{n} days": {
     "other": "{n} วัน"
