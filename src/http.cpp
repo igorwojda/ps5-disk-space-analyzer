@@ -137,8 +137,10 @@ static void* Connection(void* arg) {
   timeval tv{15, 0};
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+#ifdef SO_NOSIGPIPE  // not on Linux, where main() ignores SIGPIPE instead
   int one = 1;
   setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
 
   std::string buf;
   char chunk[4096];

@@ -23,20 +23,36 @@ jobs:
           ref: ${{ inputs.ref || github.ref }}
 
       # Like Gradle's cache: restore .toolchain (the PS5 SDK and LLVM's .deb files),
-      # let `make toolchain` fetch only what is missing for the versions in the
-      # Makefile, and save .toolchain after the job when the Makefile changed.
+      # let `make toolchain` fetch only what the restored copy lacks, then save it.
+      # After a version bump in the Makefile the key misses, the newest older cache
+      # is restored, make downloads the new version, and a cache under the new key
+      # is saved.
+      - name: Read toolchain versions
+        id: versions
+        run: echo "id=$(make -s toolchain-versions)" >> "$GITHUB_OUTPUT"
+
       - name: Restore toolchain cache
-        uses: actions/cache@v6
+        id: cache
+        uses: actions/cache/restore@v6
         with:
           path: .toolchain
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile', 'scripts/install-llvm.sh') }}
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.id }}-${{ hashFiles('scripts/install-llvm.sh') }}
           restore-keys: toolchain-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install toolchain
+        id: toolchain
         run: make toolchain
 
       - name: Build
         run: make package
+
+      # Also after a failed build: the toolchain itself installed fine.
+      - name: Save toolchain cache
+        if: always() && steps.toolchain.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .toolchain
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       # Unzipped: the artifact is the .elf itself, named after the file.
       - name: Upload ELF
@@ -54,13 +70,15 @@ jobs:
 
   cleanup-rules:
     name: Test Clean Up rules
-    # The desktop build needs a BSD statfs (f_mntonname) and sysctl, as the
-    # PS5 has: macOS, not Linux.
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+
+      # The desktop build links the system libcurl.
+      - name: Install libcurl
+        run: dpkg -s libcurl4-openssl-dev > /dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev; }
 
       # Builds the desktop server and runs tests/cleanup_test.py on a fake console.
       - name: Build and test

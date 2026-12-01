@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "platform.h"
 
+#if defined(__linux__)
+#include <sys/vfs.h>  // statfs; FreeBSD (PS5) and macOS have it in sys/mount.h
+#else
 #include <sys/mount.h>
+#endif
 #include <sys/param.h>
 #include <sys/stat.h>
 #include <fcntl.h>

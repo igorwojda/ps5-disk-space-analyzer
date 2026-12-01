@@ -35,9 +35,14 @@ export LLVM_CONFIG
 
 ELF := build-ps5/disk-space-analyzer.elf
 
-.PHONY: toolchain llvm sdk ps5 package send desktop run test clean
+.PHONY: toolchain toolchain-versions llvm sdk ps5 package send desktop run test clean
 
 toolchain: llvm sdk
+
+# The pinned versions in one line. CI names its toolchain cache after it, so a
+# version change saves a new cache.
+toolchain-versions:
+	@echo "llvm$(LLVM_VERSION)-sdk$(PS5_PAYLOAD_SDK_VERSION)"
 
 llvm:
 	scripts/install-llvm.sh $(LLVM_VERSION) $(CURDIR)/.toolchain/llvm-$(LLVM_VERSION)-debs
