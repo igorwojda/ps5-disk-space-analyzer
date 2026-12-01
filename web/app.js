@@ -1577,24 +1577,35 @@ async function runDelete(list) {
   S.scan = { index: 0, total: list.length, freed: 0, goal: markedBytes(), current: '' };
   render();
   await keepPlace(list);
+  const seq = await resultSeq();
+  let failed = null;
   try { await api('/api/delete', 'POST', body); } catch (e) {
-    S.screen = back;
-    render();
-    if (e.data && e.data.stale) return reloadStale(e.message);
-    toast(t('Delete failed to start: {error}', { error: ts(e.message) }));
-    return;
+    if (e.status) {
+      S.screen = back;
+      render();
+      if (e.data && e.data.stale) return reloadStale(e.message);
+      toast(t('Delete failed to start: {error}', { error: ts(e.message) }));
+      return;
+    }
+    failed = e;  // no reply: the delete may have started all the same
   }
-  pollDelete();
+  pollDelete(seq, back, failed);
 }
 
-async function pollDelete() {
-  let st;
-  try { st = await api('/api/status'); } catch (e) { setTimeout(pollDelete, 1000); return; }
-  if (st.phase === 'deleting') {
-    S.scan = st;
-    refreshProgress('delete');
-    setTimeout(pollDelete, 300);
+// seq: the server's result count before the delete started. back, failed: the
+// screen to go back to and the request's error when its reply was lost.
+async function pollDelete(seq, back, failed) {
+  const st = await waitChange('deleting', 'delete', seq);
+  if (!st) return;
+  if (st === 'unstarted') {
+    S.screen = back || 'home';
+    render();
+    toast(t('Delete failed to start: {error}', { error: ts(failed ? failed.message : '') }));
     return;
+  }
+  if (st === 'lost') {
+    return changeLost(t('Cleanup stopped'),
+                      t('Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.'));
   }
   const r = st.result;
   S.marked.clear();
@@ -1735,26 +1746,35 @@ async function runMove(list, dest, destName, onStart, from, paste) {
   S.scan = { index: 0, total: list.length, moved: 0, goal: list.reduce((t, m) => t + m.size, 0), current: '', dest };
   render();
   await keepPlace(list);
+  const seq = await resultSeq();
+  let failed = null;
   try { await api('/api/move', 'POST', body); } catch (e) {
-    S.screen = back;
-    render();
-    if (e.data && e.data.stale) return reloadStale(e.message);
-    if (e.data && e.data.need) toast(t('Not enough space on {folder}: needs {size}, {free} free', { folder: destName, size: fmtSize(e.data.need), free: fmtSize(e.data.free) }));
-    else toast(t('Move failed to start: {error}', { error: ts(e.message) }));
-    return;
+    if (e.status) {
+      S.screen = back;
+      render();
+      if (e.data && e.data.stale) return reloadStale(e.message);
+      if (e.data && e.data.need) toast(t('Not enough space on {folder}: needs {size}, {free} free', { folder: destName, size: fmtSize(e.data.need), free: fmtSize(e.data.free) }));
+      else toast(t('Move failed to start: {error}', { error: ts(e.message) }));
+      return;
+    }
+    failed = e;  // no reply: the move may have started all the same
   }
-  if (onStart) onStart();
-  pollMove();
+  pollMove(seq, back, failed, onStart);
 }
 
-async function pollMove() {
-  let st;
-  try { st = await api('/api/status'); } catch (e) { setTimeout(pollMove, 1000); return; }
-  if (st.phase === 'moving') {
-    S.scan = st;
-    refreshProgress('move');
-    setTimeout(pollMove, 300);
+// As pollDelete; onStart runs once the move is known to have started.
+async function pollMove(seq, back, failed, onStart) {
+  const st = await waitChange('moving', 'move', seq, onStart);
+  if (!st) return;
+  if (st === 'unstarted') {
+    S.screen = back || 'home';
+    render();
+    toast(t('Move failed to start: {error}', { error: ts(failed ? failed.message : '') }));
     return;
+  }
+  if (st === 'lost') {
+    return changeLost(t('Move stopped'),
+                      t('Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.'));
   }
   const r = st.result;
   const from = S.moveFrom;
@@ -1775,6 +1795,56 @@ async function pollMove() {
                            '{n} items could not be moved (a file with that name exists there, in use, or read-only).') : '',
     buttons: [t('OK')],
   });
+}
+
+// The server counts every delete and move it finishes (result.seq): the count
+// before one starts tells its end from an earlier one's. The last one this page
+// saw when the server cannot say (it then cannot take the request either).
+async function resultSeq() {
+  try { return (await api('/api/status')).result.seq; } catch (e) { return S.resultSeq; }
+}
+
+// Shows the progress of the delete or move (phase 'deleting' or 'moving') that
+// started after result `seq`, until it ends. Returns the status once it has
+// finished, 'unstarted' when the server never took it (ready, same count, as a
+// request lost on the way does), 'lost' when the payload restarted meanwhile
+// (the count went back, the scan is gone), or null when the payload stops
+// answering (the offline screen takes over) or asks for the password.
+// onStart: run once the change is seen to have started.
+async function waitChange(phase, kind, seq, onStart) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let fails = 0; ;) {
+    let st;
+    try { st = await api('/api/status'); } catch (e) {
+      if (e.status === 401) return null;
+      if (++fails >= 5 && !(await reachServer())) return null;
+      await wait(1000);
+      continue;
+    }
+    fails = 0;
+    const done = st.root != null && st.result.seq > seq;
+    if (onStart && (st.phase === phase || done)) { onStart(); onStart = null; }
+    if (st.phase === phase) {
+      S.scan = st;
+      refreshProgress(kind);
+      await wait(300);
+      continue;
+    }
+    if (done) return st;
+    return st.phase === 'ready' && st.root != null && st.result.seq === seq ? 'unstarted' : 'lost';
+  }
+}
+
+// The payload restarted during a delete or move: its scan is gone, and how much
+// was done is not known. Home, saying so.
+async function changeLost(title, line) {
+  keptPlace = null;
+  S.marked.clear();
+  S.screen = 'home';
+  await forgetScan();
+  await loadStorages();
+  render();
+  showDialog({ title, lines: [line], buttons: [t('OK')] });
 }
 
 // Where the user is as a delete or move starts: the open folders and the row
@@ -4237,13 +4307,13 @@ async function start() {
     S.screen = 'deleting';
     S.scan = st;
     render();
-    pollDelete();
+    pollDelete(st.result.seq);
   } else if (st && st.phase === 'moving') {
     S.storage = st.storage;
     S.screen = 'moving';
     S.scan = st;
     render();
-    pollMove();
+    pollMove(st.result.seq);
   } else if (st && st.phase === 'ready' && st.root != null) {
     // Files may have changed while the app was closed: rescan, same folder.
     S.storage = st.storage;
