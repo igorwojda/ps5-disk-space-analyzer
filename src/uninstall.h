@@ -26,7 +26,7 @@
 // Where titles and Playden's games live. PS5 paths on the console; on a
 // computer, the same layout below $DSA_CONSOLE_ROOT (for testing), else empty.
 struct ConsoleLayout {
-  std::vector<std::string> title_bases;    // /user, /mnt/ext1/user: their app/, patch/, addcont/, appmeta/
+  std::vector<std::string> title_bases;    // /user, /mnt/ext0/user (USB extended storage), /mnt/ext1/user (M.2): their app/, patch/, addcont/, appmeta/
   std::string homebrew;                    // /user/data/homebrew
   std::string playden_app;                 // /user/data/homebrew/FAKE77031: Playden itself
   std::string playden_bottles;             // /user/data/playden/games: each game's Windows folder and saves

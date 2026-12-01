@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "cleanup.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -10,6 +11,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <utility>
 
 #include "platform.h"
 #include "uninstall.h"
@@ -20,7 +22,11 @@ const uint64_t kMiB = 1024 * 1024;
 const uint64_t kLogMin = 10 * kMiB;      // smaller logs are not worth a row
 const uint64_t kPartMin = 1 * kMiB;      // ... nor smaller unfinished files
 const int64_t kPartAge = 24 * 3600;      // an upload may still be running before that
-const int64_t kTempAge = 30 * 60;        // ps5upload's own temporary files: in use before that
+// ps5upload's own temporary files: an install still reads pkg_temp before that
+// (ps5upload's computer app waits as long, engine/crates/ps5upload-core/src/health.rs).
+const int64_t kTempAge = 60 * 60;
+const int64_t kAvaAge = 7 * 24 * 3600;   // ps5upload resumes an upload until then
+const int64_t kQuiet = 60 * 60;          // a file written since then may still be in use
 
 std::string Lower(const std::string& s) {
   std::string o;
@@ -41,15 +47,42 @@ std::string GameName(const std::string& id) {
   return gi.title.empty() ? id : gi.title;
 }
 
-// The size of the title's installed app.pkg on any drive, or 0 when it has none.
+// The size of the title's installed app.pkg on any drive, or 0 when it has
+// none, or when one is a link: PS4Mount links app.pkg to the package the game
+// runs from, wherever that is.
 uint64_t InstalledAppSize(const std::string& id) {
   uint64_t best = 0;
   for (const std::string& b : Console().title_bases) {
     struct stat st;
-    if (stat((b + "/app/" + id + "/app.pkg").c_str(), &st) == 0 && S_ISREG(st.st_mode))
-      best = std::max<uint64_t>(best, (uint64_t)st.st_size);
+    if (lstat((b + "/app/" + id + "/app.pkg").c_str(), &st) != 0) continue;
+    if (S_ISLNK(st.st_mode)) return 0;
+    if (S_ISREG(st.st_mode)) best = std::max<uint64_t>(best, (uint64_t)st.st_size);
   }
   return best;
+}
+
+bool SameFile(const std::string& p, const struct stat& want) {
+  struct stat st;
+  return stat(p.c_str(), &st) == 0 && st.st_dev == want.st_dev && st.st_ino == want.st_ino;
+}
+
+// True when the title's installed app.pkg, patch.pkg or an add-on's ac.pkg is
+// this very file, through a link (PS4Mount runs games from the package where
+// it sits this way) or as a second name of it: deleting it would break the
+// game, or free nothing.
+bool InstalledFrom(const std::string& id, const struct stat& pkg) {
+  for (const std::string& b : Console().title_bases) {
+    if (SameFile(b + "/app/" + id + "/app.pkg", pkg) || SameFile(b + "/patch/" + id + "/patch.pkg", pkg)) return true;
+    std::string dir = b + "/addcont/" + id;
+    if (DIR* d = opendir(dir.c_str())) {
+      bool same = false;
+      while (struct dirent* e = readdir(d))
+        if (e->d_name[0] != '.' && SameFile(dir + "/" + e->d_name + "/ac.pkg", pkg)) same = true;
+      closedir(d);
+      if (same) return true;
+    }
+  }
+  return false;
 }
 
 // What a package name hints at when its header can't be read.
@@ -157,6 +190,10 @@ bool KeepDownloads(const std::string& id) {
 
 std::string Ago(int64_t t, int64_t now) {
   int64_t d = (now - t) / 86400;
+  if (d < 1) {
+    int64_t h = (now - t) / 3600;
+    return h < 2 ? "an hour" : std::to_string(h) + " hours";
+  }
   if (d < 2) return "a day";
   return std::to_string(d) + " days";
 }
@@ -166,7 +203,7 @@ struct PkgInfo {
   std::string content;  // EP0700-PPSA24913_00-ACECOMBAT8000000
   std::string title;    // PPSA24913
   std::string version;  // contentVersion (PS5) or APP_VER (PS4), "" unknown
-  char kind = 0;        // 'b' game, 'p' update, 'd' add-on, 0 unknown
+  char kind = 0;        // 'b' game, 'p' update, 'd' add-on, 'l' license only, 0 unknown
 };
 
 PkgInfo ReadPkgInfo(const std::string& path, uint64_t size) {
@@ -190,7 +227,11 @@ PkgInfo ReadPkgInfo(const std::string& path, uint64_t size) {
       pi.content = cid;
       pi.title = id;
       uint32_t type = Be32(cnt, 0x74), flags = Be32(cnt, 0x78);
+      // Content types (LibOrbisPkg Enums.cs, LibProsperoPKG): 0x1A game or
+      // update, 0x1B add-on, 0x1C add-on license without data; PS5: 0x20 game,
+      // 0x21 add-on, 0x22 add-on license without data. 0x26 as ps5upload reads it.
       if (type == 0x1B || type == 0x21) pi.kind = 'd';
+      else if (type == 0x1C || type == 0x22) pi.kind = 'l';
       else if (flags & 0x40100000u) pi.kind = 'p';
       else if (type == 0x1A || type == 0x20 || type == 0x26) pi.kind = 'b';
       uint32_t entries = Be32(cnt, 0x10), table = Be32(cnt, 0x18);
@@ -306,7 +347,9 @@ class Finder {
     std::string parent = path.substr(0, path.find_last_of('/'));
     if (EndsWith(parent, "/homebrew")) {
       std::string id = EmbeddedGameId(n->name);
-      if (!id.empty() && n->name.compare(0, 9, id) == 0) homebrew_[id].push_back(n);
+      // Only games: a game and its update or add-on side by side are not two copies.
+      if (!id.empty() && n->name.compare(0, 9, id) == 0 && HomebrewKind(n, path) == 'b')
+        homebrew_[id].push_back({n, path});
     }
     // Kraken Mount runs these games where they sit: never listed, never looked into.
     if (kraken_.count(parent) && (n->isDir || EndsWith(Lower(n->name), ".pkg"))) return;
@@ -341,18 +384,33 @@ class Finder {
         if (part.category != "Game") continue;
         Node* n = Find(root, part.path);
         if (!n || IsLocked(part.path) || IsSavePath(part.path)) continue;
-        Add(n, false, "PS4 version: the PS5 version of " + GameName(it->second) + " is installed too. Saves stay.",
+        // By name only: a remake can share the name (Resident Evil 4, Until
+        // Dawn), and some games take saves only from their installed PS4
+        // version (Marvel's Avengers, Final Fantasy VII Remake).
+        Add(n, false,
+            "PS4 version: a PS5 game named the same, " + GameName(it->second) +
+                ", is installed too. Check it is the same game and your saves have moved. Saves stay.",
             gt.id);
       }
     }
   }
 
-  // The same title twice directly in homebrew (two dumps, or a dump and a package).
+  // The same game twice directly in homebrew (two dumps, or a dump and a
+  // package). The copy the game runs from (its mount.lnk or mount_img.lnk) is
+  // never listed.
   void HomebrewTwice() {
     for (const auto& kv : homebrew_) {
       if (kv.second.size() < 2) continue;
-      for (Node* n : kv.second)
-        Add(n, false, "The same game is in homebrew more than once: keep one", kv.first);
+      std::string runs;
+      for (const auto& e : kv.second)
+        if (!GameRunsFrom(e.second).empty()) runs = e.second;
+      for (const auto& e : kv.second) {
+        if (e.second == runs) continue;
+        Add(e.first, false,
+            runs.empty() ? "The same game is in homebrew more than once: keep one"
+                         : "The game runs from another copy of it in homebrew: check this one is not needed",
+            kv.first);
+      }
     }
   }
 
@@ -365,6 +423,21 @@ class Finder {
   }
 
  private:
+  // What an entry directly in homebrew is: 'b' a game, 'p' an update, 'd' an
+  // add-on, 'l' a license, 0 a package of unknown kind; by a package's header,
+  // else by its name.
+  static char HomebrewKind(const Node* n, const std::string& path) {
+    std::string low = Lower(n->name);
+    if (!n->isDir && EndsWith(low, ".pkg")) {
+      struct stat st;
+      PkgInfo pi = stat(path.c_str(), &st) == 0 ? ReadPkgInfo(path, (uint64_t)st.st_size) : PkgInfo{};
+      if (!pi.title.empty()) return pi.kind;
+    }
+    if (NamedLikeUpdate(low)) return 'p';
+    if (Has(low, "dlc") || Has(low, "addon") || Has(low, "add-on") || Has(low, "addcont")) return 'd';
+    return 'b';
+  }
+
   void Add(Node* n, bool safe, const std::string& reason, const std::string& title = "") {
     for (const CleanItem& c : out_)
       if (c.node == n) return;
@@ -412,32 +485,51 @@ class Finder {
     return false;
   }
 
+  // The game is on the console: its app folder on any drive (also where some
+  // loaders keep it on an extended drive, <drive>/ps5/user/app, as Kraken
+  // Mount's installed.rs looks for it), or Playden has it ready.
+  bool Installed(const std::string& id) {
+    if (TitleListed(id) || installed_.count(id)) return true;
+    std::string root = ConsoleRoot();
+    for (const char* d : {"/mnt/ext0", "/mnt/ext1"}) {
+      struct stat st;
+      if (lstat((root + d + "/ps5/user/app/" + id).c_str(), &st) == 0) return true;
+    }
+    return false;
+  }
+
+  // True when the file at <base><rel> on any drive was written in the last
+  // hour: an install may still be writing it.
+  bool WrittenLately(const std::string& rel) {
+    for (const std::string& b : bases_) {
+      struct stat st;
+      if (lstat((b + rel).c_str(), &st) == 0 && now_ - (int64_t)st.st_mtime < kQuiet) return true;
+    }
+    return false;
+  }
+
   // A folder listed whole, or one never looked into. True: do not go inside.
   bool Folder(Node* n, const std::string& path) {
     std::string id;
     if (!(id = TitleFolder(path, "patch")).empty()) {
-      if (!TitleListed(id) && !installed_.count(id))
-        Add(n, false, "Update of a game that is not installed", id);
+      if (!Installed(id)) Add(n, false, "Update of a game that is not installed", id);
       return true;
     }
     if (!(id = TitleFolder(path, "addcont")).empty()) {
-      if (!TitleListed(id) && !installed_.count(id))
-        Add(n, false, "Add-ons of a game that is not installed", id);
+      if (!Installed(id)) Add(n, false, "Add-ons of a game that is not installed", id);
       return true;
     }
     if (!(id = TitleFolder(path, "download")).empty()) {
-      if (!KeepDownloads(id) && !TitleListed(id) && !installed_.count(id) && n->size >= kMiB)
+      if (!KeepDownloads(id) && !Installed(id) && n->size >= kMiB)
         Add(n, false, "Download data of a game that is not installed", id);
       return true;
     }
     if (!(id = TitleFolder(path, "appmeta")).empty()) {
-      if (!TitleListed(id) && !installed_.count(id))
-        Add(n, false, "Home screen info of a game that is not installed", id);
+      if (!Installed(id)) Add(n, false, "Home screen info of a game that is not installed", id);
       return true;
     }
     if (!(id = PlaygoTitle(path)).empty()) {
-      if (!TitleListed(id) && !installed_.count(id))
-        Add(n, false, "Install data of a game that is not installed", id);
+      if (!Installed(id)) Add(n, false, "Install data of a game that is not installed", id);
       return true;
     }
     if (UnderTitles(path)) return true;  // installed titles: their own tabs handle them
@@ -450,8 +542,11 @@ class Finder {
     if (Playden(n, path)) return true;
     // Backports ShadowMountPlus applies when the game starts.
     if (EndsWith(path, "/homebrew/backports")) return true;
+    // PS5-CoreDump-Dumper: only its coredumps folder. Its log, its lock
+    // (held while it runs) and its runs (recordings) stay.
     if (EndsWith(path, "/data/ps5-coredump-dumper")) {
-      if (n->size) Add(n, true, "Crash dumps saved by the core dump payload");
+      for (Node* c : n->children)
+        if (c->isDir && c->name == "coredumps" && c->size) Add(c, true, "Crash dumps saved by the core dump payload");
       return true;
     }
     return false;
@@ -485,6 +580,10 @@ class Finder {
     if (!l.playden_bottles.empty()) {
       std::string staging = l.playden_bottles.substr(0, l.playden_bottles.find_last_of('/')) + "/staging";
       if (parent == staging) {
+        // staging/title-<install id>, staging/bottle-<install id> (package_installer.cpp).
+        for (const char* pre : {"title-", "bottle-"})
+          if (n->name.compare(0, std::strlen(pre), pre) == 0 && playden_.busy.count(n->name.substr(std::strlen(pre))))
+            return true;
         if (n->mtime > 0 && now_ - n->mtime > kPartAge && n->size)
           Add(n, false, "Left from an earlier Playden install, untouched for " + Ago(n->mtime, now_));
         return true;
@@ -503,10 +602,29 @@ class Finder {
       Add(n, false, "System software update file: the console can install it from here");
       return;
     }
-    for (const char* tail : {".pkg.part", ".part", ".partial", ".ferry-part", ".crdownload", ".tmp"}) {
+    bool old = n->size >= kPartMin && n->mtime > 0 && now_ - n->mtime > kPartAge;
+    // ps5upload resumes an upload from x.ava-part for 7 days, then clears it itself (its API.md, FAQ.md).
+    if (EndsWith(name, ".ava-part")) {
+      if (n->size >= kPartMin && n->mtime > 0 && now_ - n->mtime > kAvaAge)
+        Add(n, true, "Unfinished ps5upload upload, untouched for " + Ago(n->mtime, now_));
+      return;
+    }
+    // Exact tails: split packages (x.pkg.part0, x.pkg.part1) are whole files.
+    for (const char* tail : {".pkg.part", ".part", ".ferry-part", ".crdownload"}) {
       if (!EndsWith(name, tail)) continue;
-      if (n->size >= kPartMin && n->mtime > 0 && now_ - n->mtime > kPartAge)
-        Add(n, true, "Unfinished transfer, untouched for " + Ago(n->mtime, now_));
+      if (old) Add(n, true, "Unfinished transfer, untouched for " + Ago(n->mtime, now_));
+      return;
+    }
+    // ps5upload resumes a link download from x.partial while x.partial.json is
+    // next to it, and keeps an unchecked x.pkg.partial, which can be whole.
+    if (EndsWith(name, ".partial")) {
+      if (old && !(n->parent && HasChild(n->parent, (n->name + ".json").c_str())))
+        Add(n, false, "Unfinished download, untouched for " + Ago(n->mtime, now_) + ": check you will not finish it");
+      return;
+    }
+    // Any program can name its working files so: not safe without knowing which.
+    if (EndsWith(name, ".tmp")) {
+      if (old) Add(n, false, "Temporary file, untouched for " + Ago(n->mtime, now_));
       return;
     }
     if (EndsWith(name, ".prosperodmp")) {
@@ -521,7 +639,16 @@ class Finder {
     if (dot != std::string::npos && dot + 1 < base.size() &&
         std::all_of(base.begin() + dot + 1, base.end(), [](char c) { return c >= '0' && c <= '9'; }))
       base.resize(dot);
-    if (EndsWith(base, ".log") && n->size >= kLogMin) Add(n, true, "Log file");
+    if (!EndsWith(base, ".log") || n->size < kLogMin) return;
+    // 000123.log is a LevelDB or RocksDB database's own data, not a log.
+    std::string stem = base.substr(0, base.size() - 4);
+    if (!stem.empty() && std::all_of(stem.begin(), stem.end(), [](char c) { return c >= '0' && c <= '9'; })) return;
+    // A log still open: deleting it frees the space only when the program
+    // writing it closes it (unlink(2)).
+    if (n->mtime > 0 && now_ - n->mtime < kQuiet)
+      Add(n, false, "Log file, written in the last hour: its space may come back only when the app writing it stops");
+    else
+      Add(n, true, "Log file");
   }
 
   // A package's installed counterpart, from its header: the game, its update
@@ -529,12 +656,18 @@ class Finder {
   // collection is usually kept on purpose: listed to check, never as safe.
   void Package(Node* n, const std::string& path, const std::string& lower) {
     struct stat st;
-    uint64_t len = stat(path.c_str(), &st) == 0 ? (uint64_t)st.st_size : n->size;
+    bool have_st = stat(path.c_str(), &st) == 0;
+    uint64_t len = have_st ? (uint64_t)st.st_size : n->size;
     PkgInfo pi = ReadPkgInfo(path, len);
     std::string id = pi.title;
     if (id.empty()) id = EmbeddedGameId(n->name);
     for (Node* a = n->parent; id.empty() && a && a->parent; a = a->parent) id = EmbeddedGameId(a->name);
     if (id.empty()) return;
+    // An installed game, update or add-on that is this file: never listed.
+    if (!have_st || InstalledFrom(id, st)) return;
+    // A license without data, or a kind the header does not tell: nothing to
+    // compare it with, so not guessed from the name.
+    if (pi.kind == 'l' || (!pi.title.empty() && !pi.kind)) return;
     char kind = pi.kind ? pi.kind : NamedLikeUpdate(lower) ? 'p' : 'b';
     std::string game = GameName(id);
     std::string ver = pi.version.empty() ? "" : " v" + pi.version;
@@ -542,22 +675,35 @@ class Finder {
     for (const std::string& b : bases_)
       if (!b.empty() && path.compare(0, b.size() + 1, b + "/") == 0 && b.find("/mnt/") == std::string::npos)
         internal = true;
-    auto add = [&](bool safe, const std::string& why) {
-      if (safe && !internal) Add(n, false, why + " Kept on this drive on purpose?", id);
+    // installed: the installed file it stands for, below a title base.
+    // Directly in a folder game loaders scan: some (Kraken Mount and
+    // ShadowMountPlus forks such as UniMount) run packages from there, even
+    // when Kraken Mount's own folder is not on this console.
+    std::string dir = path.substr(0, path.find_last_of('/'));
+    bool loader = false;
+    for (const char* d : {"/data/homebrew", "/data/etaHEN/games"})
+      if (dir == DataPath(ConsoleRoot(), d)) loader = true;
+    auto add = [&](bool safe, const std::string& why, const std::string& installed) {
+      if (safe && WrittenLately(installed))
+        Add(n, false, game + " was being installed in the last hour, maybe from this: scan again later", id);
+      else if (safe && !internal) Add(n, false, why + " Kept on this drive on purpose?", id);
+      else if (safe && loader) Add(n, false, why + " A game loader may run it from this folder: check it is not used.", id);
       else Add(n, safe && !pi.title.empty(), why, id);
     };
     if (kind == 'd') {
       std::string label = pi.content.size() > 20 ? pi.content.substr(20) : "";
       if (label.empty() || !AddonListed(id, label)) return;
-      add(true, "This add-on of " + game + " is installed. This is its installer.");
+      add(true, "This add-on of " + game + " is installed. This is its installer.",
+          "/addcont/" + id + "/" + label + "/ac.pkg");
       return;
     }
     if (!TitleListed(id)) return;
     if (kind == 'p') {
       std::string have = InstalledUpdateVersion(id);
       int c = VersionCmp(have, pi.version);
-      if (c == 0) add(true, "Update" + ver + " of " + game + " is installed. This is its installer.");
-      else if (c == 1) add(true, "A newer update of " + game + " (v" + have + ") is installed than this" + ver + ".");
+      std::string patch = "/patch/" + id + "/patch.pkg";
+      if (c == 0) add(true, "Update" + ver + " of " + game + " is installed. This is its installer.", patch);
+      else if (c == 1) add(true, "A newer update of " + game + " (v" + have + ") is installed than this" + ver + ".", patch);
       else if (c == -2 && UpdateListed(id))
         Add(n, false, "An update of " + game + " is installed: check it is this version", id);
       return;
@@ -569,7 +715,7 @@ class Finder {
     // Both by their length: an installed app.pkg reports fewer blocks than it holds.
     uint64_t app = InstalledAppSize(id);
     if (app >= len / 2 && app / 2 <= len) {
-      add(true, game + ver + " is installed. This is its installer.");
+      add(true, game + ver + " is installed. This is its installer.", "/app/" + id + "/app.pkg");
       return;
     }
     Add(n, false, game + " is installed, but runs from elsewhere: check it does not need this file", id);
@@ -625,7 +771,8 @@ class Finder {
   int64_t now_;
   std::vector<std::string> bases_;
   std::set<std::string> kraken_;
-  std::map<std::string, std::vector<Node*>> homebrew_;  // title ID -> entries directly in a homebrew folder
+  // title ID -> games directly in a homebrew folder, with their paths
+  std::map<std::string, std::vector<std::pair<Node*, std::string>>> homebrew_;
   std::vector<CleanItem> out_;
 };
 
@@ -652,8 +799,26 @@ std::string JsonText(const std::string& s, const char* key, size_t at, size_t en
   return v;
 }
 
-PlaydenLibrary ParsePlaydenLibrary(const std::string& s) {
+PlaydenLibrary ParsePlaydenLibrary(const std::string& text) {
   PlaydenLibrary lib;
+  // Without the spaces and line breaks between tokens, so "key": "value"
+  // reads as "key":"value" however the file is laid out.
+  std::string s;
+  s.reserve(text.size());
+  bool in_str = false;
+  for (size_t i = 0; i < text.size(); i++) {
+    char c = text[i];
+    if (in_str) {
+      s += c;
+      if (c == '\\' && i + 1 < text.size()) s += text[++i];
+      else if (c == '"') in_str = false;
+    } else if (c == '"') {
+      s += c;
+      in_str = true;
+    } else if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
+      s += c;
+    }
+  }
   size_t list = s.find("\"installs\":[");
   if (list == std::string::npos) return lib;
   lib.read = true;
@@ -667,6 +832,9 @@ PlaydenLibrary ParsePlaydenLibrary(const std::string& s) {
     std::string path = JsonText(s, "install_path", at, end);
     std::string state = JsonText(s, "state", at, end);
     if (!id.empty()) lib.known.insert(id);
+    // Playden's install states (src/runtime/game_install.h): staging is in use while it prepares,
+    // registers or removes the install.
+    if (!id.empty() && (state == "preparing" || state == "registering" || state == "removing")) lib.busy.insert(id);
     if (state == "ready") {
       if (!title.empty()) lib.titles.insert(title);
       if (!path.empty()) lib.paths.insert(path);

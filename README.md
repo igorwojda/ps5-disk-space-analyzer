@@ -12,7 +12,8 @@ up space, so you can choose what to remove.
 ## What you can do
 
 - 🔍 **Scan any drive:** to see where the space goes, as a map of boxes
-  sized by space (or rings: switch with Chart above the list) beside each list.
+  sized by space (or rings: switch with the button at the right end of the
+  menu above the list) beside each list.
 - 🎮 **Check each game's real size:** the game, its updates, add-ons, saves,
   screenshots, clips and downloads, all added up in one place, with the game's
   cover and name.
@@ -104,11 +105,20 @@ To try the app on your computer without a PS5:
 make run                    # then open http://localhost:8833/
 ```
 
+To try it on something that looks like a PS5 (a fake `/user` partition with
+games, patches and saves, made of sparse files that take no disk space):
+
+```sh
+scripts/fake-ps5.sh         # then open the address it prints, pick "user"
+```
+
 ### Translations
 
 The English text is the key: each other language has a file
 `web/i18n/<code>.json` (see the top of [web/i18n.js](web/i18n.js) for how text
-is written in the code). After changing text, check every language file:
+is written in the code). New text is added in English only; a missing
+translation shows in English until every language is filled in right before a
+release. To see where each language stands:
 
 ```sh
 node scripts/i18n.mjs check # missing texts, placeholders, plural forms

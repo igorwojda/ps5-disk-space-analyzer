@@ -128,8 +128,10 @@ std::vector<Storage> ListStorages(const std::vector<std::string>& extra) {
   std::vector<Storage> cand;
 #if defined(__PROSPERO__)
   cand.push_back({"Internal storage", "/user", "internal"});
-  cand.push_back({"M.2 SSD", "/mnt/ext0", "ext"});
-  cand.push_back({"Extended storage", "/mnt/ext1", "ext"});
+  // ext1 is the M.2 slot, ext0 USB extended storage (ShadowMountPlus
+  // include/sm_usb.h, docs/api.md).
+  cand.push_back({"M.2 SSD", "/mnt/ext1", "ext"});
+  cand.push_back({"Extended storage", "/mnt/ext0", "ext"});
   for (int i = 0; i < 8; i++) {
     std::string p = "/mnt/usb" + std::to_string(i);
     cand.push_back({"USB drive " + std::to_string(i + 1), p, "usb"});
