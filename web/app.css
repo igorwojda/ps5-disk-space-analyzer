@@ -191,8 +191,8 @@ svg { display: block; }
 .row.game-card .rbar { margin-top: 8px; }
 /* Biggest Files: a file card, shorter than a game's. */
 .row.file-card { height: var(--row-file); }
-/* The icon sits beside the text, its top level with the file name. */
-.row.file-card .fbody { flex: 1; min-width: 0; display: flex; align-items: flex-start; }
+/* The icon sits beside the text, centred on the card like the checkbox. */
+.row.file-card .fbody { flex: 1; min-width: 0; display: flex; align-items: center; }
 .row.file-card .cov { width: calc(60px * var(--fs)); height: calc(60px * var(--fs)); margin-right: calc(16px * var(--fs));
                       background: none; border-radius: 0; }
 .row.file-card .cov svg { width: 100%; height: 100%; }
