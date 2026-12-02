@@ -4189,31 +4189,34 @@ function renderDialog() {
   }
 }
 
-// One release's notes, from the Markdown written on GitHub: paragraphs, "- "
-// lists, **bold**, `code` and [links] (as text). How to install by hand and
-// the checksum are left out: the app does both.
+// One release's notes, from the Markdown written on GitHub, read line by line:
+// "#" headings, "- " lists (a line indented under an item continues it),
+// paragraphs, **bold**, `code` and [links] (as text).
 function noteHtml(n) {
   const inline = (t) => esc(t)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-  let h = '';
-  for (const block of (n.body || '').split(/\n\s*\n/)) {
-    const t = block.trim();
-    if (!t || /^(\*\*)?install/i.test(t) || /^sha-?256/i.test(t) || /^-{3,}$/.test(t)) continue;
-    const lines = t.split('\n');
-    if (lines.every((l) => /^\s*[-*] /.test(l) || /^\s{2,}\S/.test(l))) {
-      // A line indented under an item continues it.
-      const items = [];
-      for (const l of lines) {
-        if (/^\s*[-*] /.test(l)) items.push(l.replace(/^\s*[-*] /, ''));
-        else items[items.length - 1] += ' ' + l.trim();
-      }
-      h += `<ul>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`;
-    } else {
-      h += `<p>${inline(lines.join(' ').replace(/^#+\s*/, ''))}</p>`;
+  let h = '', items = null, para = null;
+  const flush = () => {
+    if (items) h += `<ul>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`;
+    if (para) h += `<p>${inline(para.join(' '))}</p>`;
+    items = para = null;
+  };
+  for (const raw of (n.body || '').replace(/\r/g, '').split('\n')) {
+    const l = raw.trimEnd(), head = /^\s*(#{1,6})\s+(.*)$/.exec(l), item = /^\s*[-*+] +(.*)$/.exec(l);
+    if (!l.trim() || /^\s*([-*_])(\s*\1){2,}$/.test(l)) flush();
+    else if (head) {
+      // "#" and "##" are sections, deeper ones their parts.
+      const tag = head[1].length > 2 ? 'h5' : 'h4';
+      flush();
+      h += `<${tag}>${inline(head[2].replace(/\s+#+$/, ''))}</${tag}>`;
     }
+    else if (item) { if (para) flush(); (items = items || []).push(item[1]); }
+    else if (items && /^\s{2,}\S/.test(l)) items[items.length - 1] += ' ' + l.trim();
+    else { if (items) flush(); (para = para || []).push(l.trim()); }
   }
+  flush();
   return `<div class="note"><h3>v${esc(n.version)}</h3>${h}</div>`;
 }
 
