@@ -34,12 +34,10 @@
   "section|Display": "Megjelenítés",
   "section|Danger": "Veszélyzóna",
   "Protect game saves": "Játékmentések védelme",
-  "Game save folders can be selected and deleted like any other folder.": "A játékmentések mappái bármely más mappához hasonlóan kijelölhetők és törölhetők.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "A játékmentések mappái megmaradnak: nem jelölhetők ki, és egy mappa törlésekor a benne lévő mentések megmaradnak.",
   "Close": "Bezárás",
   "Turn off game save protection?": "Kikapcsolod a játékmentések védelmét?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "A mentések mappái ekkor bármely más mappához hasonlóan kijelölhetők és törölhetők. A törölt mentés nem állítható vissza.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Egy játék eltávolítása sosem törli a mentéseit, bárhogy is áll ez a beállítás.",
   "Keep protected": "Maradjon védett",
   "Turn off": "Kikapcsolás",
   "Change password": "Jelszó módosítása",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "Üres mappa",
   "{size} safe to delete": "{size} biztonságosan törölhető",
-  "{size} to check": "{size} ellenőrizendő",
-  "still looking…": "keresés folyamatban…",
   "Looking for leftovers…": "Maradványok keresése…",
   "Clean up": "Takarítás",
   "No leftovers found on this storage": "Nem található maradvány ezen a tárhelyen",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Az alkalmazás kezdőképernyős adatai: a csempéje elveszítheti a nevét vagy a képét.",
   "Game saves. Protected: allow deleting saves in Settings.": "Játékmentések. Védett: a Beállításokban engedélyezheted a mentések törlését.",
   "Game saves. Deleted saves can't be recovered.": "Játékmentések. A törölt mentések nem állíthatók vissza.",
-  "Contains user profile data such as saves.": "Felhasználói profiladatokat tartalmaz, például mentéseket.",
-  "Contains user profile data. Game saves in it are kept.": "Felhasználói profiladatokat tartalmaz. A benne lévő játékmentések megmaradnak.",
   "This is Playden itself: uninstall it from Playden's settings.": "Ez maga a Playden: a Playden beállításaiban távolítsd el.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Ennek a Playden-játéknak a fájljai több meghajtón vannak: a Playdenben távolítsd el.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "A konzol megtagadta a kiegészítő eltávolítását ({id}, {label}, {code}). Semmi sem törlődött belőle.",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} nap",
     "other": "{n} nap"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "A játékmentések mappái bármely más mappához hasonlóan kijelölhetők és törölhetők. A trófeák és a felhasználói profilok védettek maradnak.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "A trófeák és a felhasználói profilok védettek maradnak, és egy játék eltávolítása sosem törli a mentéseit, bárhogy is áll ez a beállítás.",
+  "Cleanup stopped": "A takarítás leállt",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "A Disk Space Analyzer újraindult, mielőtt a takarítás befejeződött. Néhány elem talán már törlődött: olvasd be újra, hogy lásd, mi maradt.",
+  "And {n} more problems.": {
+    "one": "És még {n} probléma.",
+    "other": "És még {n} probléma."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "{n} kijelölt elem kimaradt: védett, vagy már nincs meg.",
+    "other": "{n} kijelölt elem kimaradt: védettek, vagy már nincsenek meg."
+  },
+  "Move stopped": "Az áthelyezés leállt",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "A Disk Space Analyzer újraindult, mielőtt az áthelyezés befejeződött. Néhány elem talán már átkerült: olvasd be újra, hogy lásd, hol vannak.",
+  "The rest is still where it was.": "A többi ott maradt, ahol volt.",
+  "Stopping the move…": "Az áthelyezés leállítása…",
+  "Best guesses only: delete at your own risk": "Csak tippek: a törlés a saját felelősségedre történik",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Egy felhasználói profil része: játékmentéseket tartalmazhat. A trófeák megmaradnak.",
+  "Part of a user profile. Game saves and trophies are kept.": "Egy felhasználói profil része. A játékmentések és a trófeák megmaradnak.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} megváltozott a beolvasás óta, ezért nem lett áthelyezve. Olvasd be újra az ellenőrzéshez."
 }

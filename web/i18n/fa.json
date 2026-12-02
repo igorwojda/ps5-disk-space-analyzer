@@ -34,12 +34,10 @@
   "section|Display": "نمایش",
   "section|Danger": "منطقه خطر",
   "Protect game saves": "محافظت از ذخیره‌های بازی",
-  "Game save folders can be selected and deleted like any other folder.": "پوشه‌های ذخیرهٔ بازی را می‌توان مثل هر پوشهٔ دیگری انتخاب و حذف کرد.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "پوشه‌های ذخیرهٔ بازی نگه داشته می‌شوند: نمی‌توان آن‌ها را انتخاب کرد و با حذف یک پوشه، ذخیره‌های داخل آن می‌مانند.",
   "Close": "بستن",
   "Turn off game save protection?": "محافظت از ذخیره‌های بازی خاموش شود؟",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "آن‌وقت پوشه‌های ذخیره را می‌توان مثل هر پوشهٔ دیگری انتخاب و حذف کرد. ذخیرهٔ حذف‌شده بازیابی نمی‌شود.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "حذف نصب یک بازی هرگز ذخیره‌های آن را پاک نمی‌کند، این گزینه هر چه باشد.",
   "Keep protected": "حفظ محافظت",
   "Turn off": "خاموش کردن",
   "Change password": "تغییر رمز عبور",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "پوشهٔ خالی",
   "{size} safe to delete": "{size} امن برای حذف",
-  "{size} to check": "{size} برای بررسی",
-  "still looking…": "هنوز در حال جست‌وجو…",
   "Looking for leftovers…": "در حال جست‌وجوی باقی‌مانده‌ها…",
   "Clean up": "پاک‌سازی",
   "No leftovers found on this storage": "باقی‌مانده‌ای در این حافظه پیدا نشد",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "اطلاعات برنامه در صفحهٔ اصلی: کاشی آن ممکن است نام یا تصویرش را از دست بدهد.",
   "Game saves. Protected: allow deleting saves in Settings.": "ذخیره‌های بازی. محافظت‌شده: حذف ذخیره‌ها را در تنظیمات مجاز کنید.",
   "Game saves. Deleted saves can't be recovered.": "ذخیره‌های بازی. ذخیره‌های حذف‌شده قابل بازیابی نیستند.",
-  "Contains user profile data such as saves.": "شامل داده‌های نمایهٔ کاربر، مثل ذخیره‌هاست.",
-  "Contains user profile data. Game saves in it are kept.": "شامل داده‌های نمایهٔ کاربر است. ذخیره‌های بازی داخل آن نگه داشته می‌شوند.",
   "This is Playden itself: uninstall it from Playden's settings.": "این خود Playden است: آن را از تنظیمات Playden حذف نصب کنید.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "فایل‌های این بازی Playden روی بیش از یک درایو است: آن را در Playden حذف نصب کنید.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "کنسول حذف نصب افزونهٔ {label} از {id} را رد کرد ({code}). چیزی از آن حذف نشد.",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} روز",
     "other": "{n} روز"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "پوشه‌های ذخیرهٔ بازی را می‌توان مثل هر پوشهٔ دیگری انتخاب و حذف کرد. تروفی‌ها و نمایه‌های کاربر محافظت‌شده می‌مانند.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "تروفی‌ها و نمایه‌های کاربر محافظت‌شده می‌مانند، و حذف نصب یک بازی هرگز ذخیره‌های آن را پاک نمی‌کند، این گزینه هر چه باشد.",
+  "Cleanup stopped": "پاک‌سازی متوقف شد",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer پیش از پایان پاک‌سازی دوباره راه‌اندازی شد. شاید برخی موارد از قبل حذف شده باشند: برای دیدن آنچه مانده دوباره اسکن کنید.",
+  "And {n} more problems.": {
+    "one": "و {n} مشکل دیگر.",
+    "other": "و {n} مشکل دیگر."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "{n} مورد انتخاب‌شده رد شد: محافظت‌شده است یا دیگر وجود ندارد.",
+    "other": "{n} مورد انتخاب‌شده رد شدند: محافظت‌شده‌اند یا دیگر وجود ندارند."
+  },
+  "Move stopped": "انتقال متوقف شد",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer پیش از پایان انتقال دوباره راه‌اندازی شد. شاید برخی موارد از قبل منتقل شده باشند: برای دیدن جای آن‌ها دوباره اسکن کنید.",
+  "The rest is still where it was.": "بقیه هنوز سر جای خود هستند.",
+  "Stopping the move…": "در حال توقف انتقال…",
+  "Best guesses only: delete at your own risk": "فقط حدس است: حذف با مسئولیت خودتان",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "بخشی از نمایهٔ کاربر: ممکن است ذخیره‌های بازی را در خود داشته باشد. تروفی‌ها نگه داشته می‌شوند.",
+  "Part of a user profile. Game saves and trophies are kept.": "بخشی از نمایهٔ کاربر. ذخیره‌های بازی و تروفی‌ها نگه داشته می‌شوند.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} از زمان اسکن تغییر کرده، پس منتقل نشد. برای بررسی دوباره اسکن کنید."
 }

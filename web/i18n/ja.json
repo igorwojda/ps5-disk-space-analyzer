@@ -33,12 +33,10 @@
   "section|Display": "表示",
   "section|Danger": "危険",
   "Protect game saves": "セーブデータを保護",
-  "Game save folders can be selected and deleted like any other folder.": "セーブデータのフォルダーも、ほかのフォルダーと同じように選択して削除できます。",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "セーブデータのフォルダーは保持されます。選択できず、フォルダーを削除しても中のセーブデータは残ります。",
   "Close": "閉じる",
   "Turn off game save protection?": "セーブデータの保護をオフにしますか？",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "セーブデータのフォルダーを、ほかのフォルダーと同じように選択して削除できるようになります。削除したセーブデータは元に戻せません。",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "この設定に関係なく、ゲームをアンインストールしてもセーブデータは削除されません。",
   "Keep protected": "保護を続ける",
   "Turn off": "オフにする",
   "Change password": "パスワードを変更",
@@ -405,8 +403,6 @@
   },
   "Empty folder": "空のフォルダー",
   "{size} safe to delete": "{size}は安全に削除可能",
-  "{size} to check": "{size}は要確認",
-  "still looking…": "まだ検索中…",
   "Looking for leftovers…": "不要なファイルを探しています…",
   "Clean up": "クリーンアップ",
   "No leftovers found on this storage": "このストレージに不要なファイルは見つかりませんでした",
@@ -615,8 +611,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "アプリのホーム画面情報です。タイルの名前や画像が表示されなくなることがあります。",
   "Game saves. Protected: allow deleting saves in Settings.": "ゲームのセーブデータです。保護中：設定でセーブデータの削除を許可してください。",
   "Game saves. Deleted saves can't be recovered.": "ゲームのセーブデータです。削除したセーブデータは復元できません。",
-  "Contains user profile data such as saves.": "セーブデータなどのユーザープロフィールデータが含まれています。",
-  "Contains user profile data. Game saves in it are kept.": "ユーザープロフィールデータが含まれています。中のセーブデータは保持されます。",
   "This is Playden itself: uninstall it from Playden's settings.": "これはPlayden本体です。Playdenの設定からアンインストールしてください。",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "このPlaydenゲームのファイルは複数のドライブにあります。Playdenでアンインストールしてください。",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "本体が{id}の追加コンテンツ{label}のアンインストールを拒否しました（{code}）。何も削除されていません。",
@@ -685,5 +679,23 @@
   "a day": "1日間",
   "{n} days": {
     "other": "{n}日間"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "セーブデータのフォルダーも、ほかのフォルダーと同じように選択して削除できます。トロフィーとユーザープロフィールは保護されたままです。",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "トロフィーとユーザープロフィールは保護されたままです。また、この設定に関係なく、ゲームをアンインストールしてもセーブデータは削除されません。",
+  "Cleanup stopped": "クリーンアップを中止しました",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "クリーンアップの完了前にDisk Space Analyzerが再起動しました。一部の項目はすでに削除されている可能性があります: もう一度スキャンして残りを確認してください。",
+  "And {n} more problems.": {
+    "other": "ほかに{n}件の問題があります。"
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "other": "選択した{n}個の項目をスキップしました: 保護されているか、すでに存在しません。"
+  },
+  "Move stopped": "移動を中止しました",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "移動の完了前にDisk Space Analyzerが再起動しました。一部の項目はすでに移動されている可能性があります: もう一度スキャンして場所を確認してください。",
+  "The rest is still where it was.": "残りは元の場所にあります。",
+  "Stopping the move…": "移動を中止しています…",
+  "Best guesses only: delete at your own risk": "あくまで推測です: 削除は自己責任で",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "ユーザープロフィールの一部です: セーブデータが含まれている可能性があります。トロフィーは保持されます。",
+  "Part of a user profile. Game saves and trophies are kept.": "ユーザープロフィールの一部です。セーブデータとトロフィーは保持されます。",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name}はスキャン後に変更されたため、移動されませんでした。もう一度スキャンして確認してください。"
 }

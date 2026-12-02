@@ -34,12 +34,10 @@
   "section|Display": "Anzeige",
   "section|Danger": "Gefahrenzone",
   "Protect game saves": "Spielstände schützen",
-  "Game save folders can be selected and deleted like any other folder.": "Spielstandordner können wie jeder andere Ordner ausgewählt und gelöscht werden.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Spielstandordner bleiben erhalten: Sie können nicht ausgewählt werden, und beim Löschen eines Ordners bleiben die Spielstände darin erhalten.",
   "Close": "Schließen",
   "Turn off game save protection?": "Spielstandschutz ausschalten?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Spielstandordner können dann wie jeder andere Ordner ausgewählt und gelöscht werden. Ein gelöschter Spielstand kann nicht wiederhergestellt werden.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Beim Deinstallieren eines Spiels werden seine Spielstände nie gelöscht, egal wie dies eingestellt ist.",
   "Keep protected": "Geschützt lassen",
   "Turn off": "Ausschalten",
   "Change password": "Passwort ändern",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "Leerer Ordner",
   "{size} safe to delete": "{size} sicher löschbar",
-  "{size} to check": "{size} zu prüfen",
-  "still looking…": "Suche läuft noch…",
   "Looking for leftovers…": "Suche nach Überresten…",
   "Clean up": "Bereinigen",
   "No leftovers found on this storage": "Keine Überreste auf diesem Speicher gefunden",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Startbildschirm-Infos der App: Ihre Kachel kann ihren Namen oder ihr Bild verlieren.",
   "Game saves. Protected: allow deleting saves in Settings.": "Spielstände. Geschützt: Erlaube das Löschen von Spielständen in den Einstellungen.",
   "Game saves. Deleted saves can't be recovered.": "Spielstände. Gelöschte Spielstände lassen sich nicht wiederherstellen.",
-  "Contains user profile data such as saves.": "Enthält Benutzerprofildaten wie Spielstände.",
-  "Contains user profile data. Game saves in it are kept.": "Enthält Benutzerprofildaten. Spielstände darin bleiben erhalten.",
   "This is Playden itself: uninstall it from Playden's settings.": "Das ist Playden selbst: Deinstalliere es in den Einstellungen von Playden.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Die Dateien dieses Playden-Spiels liegen auf mehreren Laufwerken: Deinstalliere es in Playden.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "Die Konsole hat die Deinstallation des Add-ons {label} von {id} abgelehnt ({code}). Davon wurde nichts gelöscht.",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} Tag",
     "other": "{n} Tagen"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Spielstandordner können wie jeder andere Ordner ausgewählt und gelöscht werden. Trophäen und Benutzerprofile bleiben geschützt.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Trophäen und Benutzerprofile bleiben geschützt, und beim Deinstallieren eines Spiels werden seine Spielstände nie gelöscht, egal wie dies eingestellt ist.",
+  "Cleanup stopped": "Bereinigung angehalten",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer wurde neu gestartet, bevor die Bereinigung fertig war. Einige Elemente sind vielleicht schon gelöscht: Scanne erneut, um zu sehen, was übrig ist.",
+  "And {n} more problems.": {
+    "one": "Und {n} weiteres Problem.",
+    "other": "Und {n} weitere Probleme."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "{n} ausgewähltes Element wurde übersprungen: Es ist geschützt oder nicht mehr vorhanden.",
+    "other": "{n} ausgewählte Elemente wurden übersprungen: Sie sind geschützt oder nicht mehr vorhanden."
+  },
+  "Move stopped": "Verschieben angehalten",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer wurde neu gestartet, bevor das Verschieben fertig war. Einige Elemente sind vielleicht schon verschoben: Scanne erneut, um zu sehen, wo sie sind.",
+  "The rest is still where it was.": "Der Rest ist noch an seinem Platz.",
+  "Stopping the move…": "Verschieben wird angehalten…",
+  "Best guesses only: delete at your own risk": "Nur Vermutungen: Löschen auf eigene Gefahr",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Teil eines Benutzerprofils: Es kann Spielstände enthalten. Trophäen bleiben erhalten.",
+  "Part of a user profile. Game saves and trophies are kept.": "Teil eines Benutzerprofils. Spielstände und Trophäen bleiben erhalten.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} wurde seit dem Scan geändert und daher nicht verschoben. Scanne erneut, um es zu prüfen."
 }
