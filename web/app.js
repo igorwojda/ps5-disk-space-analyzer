@@ -674,6 +674,7 @@ const S = {
   rfocus: 0, rscroll: 0,
   rbtn: -1,           // review: focused button (RBTN), -1 = the list
   mfocus: -1,         // browse: focused menu bar button (menuItems()), -1 = the list
+  mauto: false,       // browse: the menu bar has the focus only because the list is empty
   clip: null,         // cut items waiting for a destination folder, on any storage
   clipFrom: null,     // ... and the storage they were cut on
   clipMode: 'cut',    // 'cut' (Cut, Paste) or 'move' (Move to, Move here)
@@ -1339,25 +1340,38 @@ function selectAll() {
 // The menu bar's buttons; Show (a file type) only on Biggest Files. When the
 // bar is wider than the panel (big interface sizes), fitMenuBar() first shows
 // the `opt` buttons as icons only, then drops the `pre` of the labels.
+// While the open list is empty only Rescan stays (and Show while it picks a
+// type, so another can be picked): there is nothing to select, sort or chart.
 function menuItems() {
-  const items = [
+  const empty = !browseList().list.length;
+  const items = empty ? [] : [
     { label: () => (allSelected(selectable()) ? t('Unselect All') : S.tab === 4 ? t('Select All Safe') : t('Select All')), opt: true,
       icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
     { pre: () => t('Sort:'), label: () => t(SORT_SHORT[S.sort]), icon: () => ICON.sort, run: chooseSort },
   ];
-  if (S.tab === 1) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
+  if (S.tab === 1 && (!empty || S.btype)) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
   items.push({ label: () => t('Rescan'), opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
   // Last, so Right from Rescan reaches it: drawn at the right end of the bar.
-  // Not while the open list is empty: there is no chart to switch.
-  if (browseList().list.length) items.push({ corner: true, run: toggleChart });
+  if (!empty) items.push({ corner: true, run: toggleChart });
   return items;
+}
+
+// An empty list has no row to focus, so the focus sits on the menu bar
+// (S.mauto: put there for that); it goes back to the list once it has rows.
+function fitMenuFocus() {
+  const empty = !browseList().list.length;
+  if (empty && S.mfocus < 0) { S.mfocus = 0; S.mauto = true; }
+  else if (!empty && S.mauto) { S.mfocus = -1; S.mauto = false; }
 }
 
 function menuInput(a) {
   const items = menuItems();
+  const empty = !browseList().list.length;
   if (a === 'left') S.mfocus = Math.max(0, S.mfocus - 1);
   else if (a === 'right') S.mfocus = Math.min(items.length - 1, S.mfocus + 1);
-  else if (a === 'down' || a === 'back') S.mfocus = -1;
+  // Back on an empty list does what it does on the list: up a folder, or leave.
+  else if (a === 'back' && empty) { S.mfocus = -1; browseInput(a); return; }
+  else if ((a === 'down' || a === 'back') && !empty) S.mfocus = -1;
   else if (a === 'confirm') { items[S.mfocus].run(); return; }
   else return;
   render();
@@ -1365,6 +1379,7 @@ function menuInput(a) {
 
 function menuBar() {
   const items = menuItems();
+  fitMenuFocus();
   S.mfocus = Math.min(S.mfocus, items.length - 1);  // Show is gone on another tab
   let corner = '';
   const bar = items.map((m, i) => {
