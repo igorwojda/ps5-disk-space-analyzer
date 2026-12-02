@@ -3330,10 +3330,13 @@ function placeChart(main, kept, fade) {
 }
 
 // Where the tabs' pill was last drawn (its style): tabs differ in width, so
-// it is measured from the lit tab once the screen is laid out.
+// it is measured from the lit tab once the screen is laid out. A screen
+// without tabs forgets it, so the next scan opens with the pill already on
+// its tab instead of sliding over from the one lit before.
 let tabPill = '';
 function placeTabPill(main) {
   const pill = main.querySelector('.tpill'), on = pill && pill.parentNode.querySelector('.tab.on');
+  if (!pill) tabPill = '';
   if (!on) return;
   tabPill = `transform:translateX(${on.offsetLeft}px);width:${on.offsetWidth}px`;
   if (pill.style.cssText !== tabPill) pill.style.cssText = tabPill;
