@@ -33,12 +33,10 @@
   "section|Display": "การแสดงผล",
   "section|Danger": "อันตราย",
   "Protect game saves": "ปกป้องข้อมูลที่บันทึกของเกม",
-  "Game save folders can be selected and deleted like any other folder.": "โฟลเดอร์ข้อมูลที่บันทึกของเกมเลือกและลบได้เหมือนโฟลเดอร์อื่นๆ",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "เก็บโฟลเดอร์ข้อมูลที่บันทึกของเกมไว้: เลือกไม่ได้ และการลบโฟลเดอร์จะเก็บข้อมูลที่บันทึกข้างในไว้",
   "Close": "ปิด",
   "Turn off game save protection?": "ปิดการปกป้องข้อมูลที่บันทึกของเกมไหม?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "จากนั้นโฟลเดอร์ข้อมูลที่บันทึกจะเลือกและลบได้เหมือนโฟลเดอร์อื่นๆ ข้อมูลที่บันทึกที่ลบแล้วจะกู้คืนไม่ได้",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "การถอนการติดตั้งเกมไม่เคยลบข้อมูลที่บันทึกของเกม ไม่ว่าจะตั้งค่านี้ไว้อย่างไร",
   "Keep protected": "ปกป้องต่อไป",
   "Turn off": "ปิดใช้งาน",
   "Change password": "เปลี่ยนรหัสผ่าน",
@@ -405,8 +403,6 @@
   },
   "Empty folder": "โฟลเดอร์ว่าง",
   "{size} safe to delete": "ลบได้อย่างปลอดภัย {size}",
-  "{size} to check": "ต้องตรวจสอบ {size}",
-  "still looking…": "ยังค้นหาอยู่…",
   "Looking for leftovers…": "กำลังค้นหาไฟล์ตกค้าง…",
   "Clean up": "ทำความสะอาด",
   "No leftovers found on this storage": "ไม่พบไฟล์ตกค้างบนที่เก็บข้อมูลนี้",
@@ -615,8 +611,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "ข้อมูลหน้าโฮมของแอป: ไทล์อาจไม่มีชื่อหรือรูปภาพ",
   "Game saves. Protected: allow deleting saves in Settings.": "ข้อมูลบันทึกเกม ป้องกันไว้: อนุญาตให้ลบข้อมูลบันทึกได้ในการตั้งค่า",
   "Game saves. Deleted saves can't be recovered.": "ข้อมูลบันทึกเกม ข้อมูลบันทึกที่ลบแล้วจะกู้คืนไม่ได้",
-  "Contains user profile data such as saves.": "มีข้อมูลโปรไฟล์ผู้ใช้ เช่น ข้อมูลที่บันทึก",
-  "Contains user profile data. Game saves in it are kept.": "มีข้อมูลโปรไฟล์ผู้ใช้ ข้อมูลที่บันทึกของเกมในนั้นจะถูกเก็บไว้",
   "This is Playden itself: uninstall it from Playden's settings.": "นี่คือตัว Playden เอง: ถอนการติดตั้งจากการตั้งค่าของ Playden",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "ไฟล์ของเกม Playden นี้อยู่บนมากกว่าหนึ่งไดรฟ์: ถอนการติดตั้งใน Playden",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "คอนโซลปฏิเสธการถอนการติดตั้งส่วนเสริม {label} ของ {id} ({code}) ไม่มีส่วนใดถูกลบ",
@@ -685,5 +679,23 @@
   "a day": "หนึ่งวัน",
   "{n} days": {
     "other": "{n} วัน"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "โฟลเดอร์ข้อมูลที่บันทึกของเกมเลือกและลบได้เหมือนโฟลเดอร์อื่นๆ ถ้วยรางวัลและโปรไฟล์ผู้ใช้ยังคงได้รับการปกป้อง",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "ถ้วยรางวัลและโปรไฟล์ผู้ใช้ยังคงได้รับการปกป้อง และการถอนการติดตั้งเกมไม่เคยลบข้อมูลที่บันทึกของเกม ไม่ว่าจะตั้งค่านี้ไว้อย่างไร",
+  "Cleanup stopped": "หยุดการทำความสะอาดแล้ว",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer รีสตาร์ทก่อนการทำความสะอาดจะเสร็จ บางรายการอาจถูกลบไปแล้ว: สแกนอีกครั้งเพื่อดูว่าเหลืออะไรบ้าง",
+  "And {n} more problems.": {
+    "other": "และปัญหาอีก {n} รายการ"
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "other": "ข้ามรายการที่เลือก {n} รายการ: ได้รับการปกป้องหรือไม่มีอยู่แล้ว"
+  },
+  "Move stopped": "หยุดการย้ายแล้ว",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer รีสตาร์ทก่อนการย้ายจะเสร็จ บางรายการอาจถูกย้ายไปแล้ว: สแกนอีกครั้งเพื่อดูว่าอยู่ที่ไหน",
+  "The rest is still where it was.": "ส่วนที่เหลือยังอยู่ที่เดิม",
+  "Stopping the move…": "กำลังหยุดการย้าย…",
+  "Best guesses only: delete at your own risk": "เป็นเพียงการคาดเดา: ลบโดยยอมรับความเสี่ยงเอง",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "เป็นส่วนหนึ่งของโปรไฟล์ผู้ใช้: อาจมีข้อมูลที่บันทึกของเกม ถ้วยรางวัลจะถูกเก็บไว้",
+  "Part of a user profile. Game saves and trophies are kept.": "เป็นส่วนหนึ่งของโปรไฟล์ผู้ใช้ ข้อมูลที่บันทึกของเกมและถ้วยรางวัลจะถูกเก็บไว้",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} เปลี่ยนไปหลังการสแกน จึงไม่ได้ย้าย สแกนอีกครั้งเพื่อตรวจสอบ"
 }

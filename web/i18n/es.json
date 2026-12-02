@@ -35,12 +35,10 @@
   "section|Display": "Pantalla",
   "section|Danger": "Zona de peligro",
   "Protect game saves": "Proteger datos guardados",
-  "Game save folders can be selected and deleted like any other folder.": "Las carpetas de datos guardados se pueden seleccionar y eliminar como cualquier otra carpeta.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Las carpetas de datos guardados se conservan: no se pueden seleccionar y, al eliminar una carpeta, se conservan los datos guardados que contiene.",
   "Close": "Cerrar",
   "Turn off game save protection?": "¿Desactivar la protección de datos guardados?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Las carpetas de datos guardados se podrán seleccionar y eliminar como cualquier otra carpeta. Los datos guardados eliminados no se pueden recuperar.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Desinstalar un juego nunca elimina sus datos guardados, sea cual sea este ajuste.",
   "Keep protected": "Mantener protección",
   "Turn off": "Desactivar",
   "Change password": "Cambiar contraseña",
@@ -501,8 +499,6 @@
   },
   "Empty folder": "Carpeta vacía",
   "{size} safe to delete": "{size} seguros para eliminar",
-  "{size} to check": "{size} por revisar",
-  "still looking…": "aún buscando…",
   "Looking for leftovers…": "Buscando restos…",
   "Clean up": "Limpieza",
   "No leftovers found on this storage": "No se encontraron restos en este almacenamiento",
@@ -737,8 +733,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "La información de la aplicación en la pantalla de inicio: su icono puede perder el nombre o la imagen.",
   "Game saves. Protected: allow deleting saves in Settings.": "Datos guardados. Protegidos: permite eliminar datos guardados en Ajustes.",
   "Game saves. Deleted saves can't be recovered.": "Datos guardados. Los datos guardados eliminados no se pueden recuperar.",
-  "Contains user profile data such as saves.": "Contiene datos del perfil de usuario, como datos guardados.",
-  "Contains user profile data. Game saves in it are kept.": "Contiene datos del perfil de usuario. Los datos guardados que contiene se conservan.",
   "This is Playden itself: uninstall it from Playden's settings.": "Este es el propio Playden: desinstálalo desde los ajustes de Playden.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Los archivos de este juego de Playden están en más de una unidad: desinstálalo en Playden.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "La consola se negó a desinstalar el complemento {label} de {id} ({code}). No se eliminó nada de él.",
@@ -811,5 +805,27 @@
     "one": "{n} día",
     "many": "{n} de días",
     "other": "{n} días"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Las carpetas de datos guardados se pueden seleccionar y eliminar como cualquier otra carpeta. Los trofeos y los perfiles de usuario siguen protegidos.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Los trofeos y los perfiles de usuario siguen protegidos, y desinstalar un juego nunca elimina sus datos guardados, sea cual sea este ajuste.",
+  "Cleanup stopped": "Limpieza detenida",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer se reinició antes de terminar la limpieza. Puede que algunos elementos ya se hayan eliminado: vuelve a analizar para ver lo que queda.",
+  "And {n} more problems.": {
+    "one": "Y {n} problema más.",
+    "many": "Y {n} de problemas más.",
+    "other": "Y {n} problemas más."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "Se omitió {n} elemento seleccionado: está protegido o ya no existe.",
+    "many": "Se omitieron {n} de elementos seleccionados: están protegidos o ya no existen.",
+    "other": "Se omitieron {n} elementos seleccionados: están protegidos o ya no existen."
+  },
+  "Move stopped": "Movimiento detenido",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer se reinició antes de terminar el movimiento. Puede que algunos elementos ya se hayan movido: vuelve a analizar para ver dónde están.",
+  "The rest is still where it was.": "El resto sigue donde estaba.",
+  "Stopping the move…": "Deteniendo el movimiento…",
+  "Best guesses only: delete at your own risk": "Solo son suposiciones: elimina bajo tu propio riesgo",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Parte de un perfil de usuario: puede contener datos guardados. Los trofeos se conservan.",
+  "Part of a user profile. Game saves and trophies are kept.": "Parte de un perfil de usuario. Los datos guardados y los trofeos se conservan.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} cambió desde el análisis, así que no se movió. Vuelve a analizar para comprobarlo."
 }

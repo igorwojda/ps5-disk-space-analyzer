@@ -34,12 +34,10 @@
   "section|Display": "ডিসপ্লে",
   "section|Danger": "বিপদ",
   "Protect game saves": "গেম সেভ সুরক্ষিত রাখুন",
-  "Game save folders can be selected and deleted like any other folder.": "গেম সেভ ফোল্ডার অন্য যেকোনো ফোল্ডারের মতো বাছাই করে মোছা যায়।",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "গেম সেভ ফোল্ডার রেখে দেওয়া হয়: সেগুলো বাছাই করা যায় না, আর কোনো ফোল্ডার মুছলে তার ভেতরের সেভ থেকে যায়।",
   "Close": "বন্ধ করুন",
   "Turn off game save protection?": "গেম সেভ সুরক্ষা বন্ধ করবেন?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "তখন সেভ ফোল্ডার অন্য যেকোনো ফোল্ডারের মতো বাছাই করে মোছা যাবে। মোছা সেভ আর ফেরত পাওয়া যায় না।",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "গেম আনইনস্টল করলে তার সেভ কখনো মোছে না, এই সেটিং যা-ই থাকুক।",
   "Keep protected": "সুরক্ষিত রাখুন",
   "Turn off": "বন্ধ করুন",
   "Change password": "পাসওয়ার্ড বদলান",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "খালি ফোল্ডার",
   "{size} safe to delete": "{size} মোছা নিরাপদ",
-  "{size} to check": "{size} যাচাই করার",
-  "still looking…": "এখনো খোঁজা হচ্ছে…",
   "Looking for leftovers…": "অবশিষ্ট ডেটা খোঁজা হচ্ছে…",
   "Clean up": "পরিষ্কার",
   "No leftovers found on this storage": "এই স্টোরেজে কোনো অবশিষ্ট ডেটা পাওয়া যায়নি",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "অ্যাপের হোম স্ক্রিনের তথ্য: এর টাইলের নাম বা ছবি হারিয়ে যেতে পারে।",
   "Game saves. Protected: allow deleting saves in Settings.": "গেম সেভ। সুরক্ষিত: সেটিংস থেকে সেভ মোছার অনুমতি দিন।",
   "Game saves. Deleted saves can't be recovered.": "গেম সেভ। মুছে ফেলা সেভ আর ফেরত আনা যায় না।",
-  "Contains user profile data such as saves.": "এতে সেভের মতো ইউজার প্রোফাইল ডেটা আছে।",
-  "Contains user profile data. Game saves in it are kept.": "এতে ইউজার প্রোফাইল ডেটা আছে। এর ভেতরের গেম সেভ রেখে দেওয়া হয়।",
   "This is Playden itself: uninstall it from Playden's settings.": "এটি Playden নিজেই: Playden-এর সেটিংস থেকে এটি আনইনস্টল করুন।",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "এই Playden গেমের ফাইল একাধিক ড্রাইভে আছে: Playden-এ এটি আনইনস্টল করুন।",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "কনসোল {id}-এর অ্যাড-অন {label} আনইনস্টল করতে অস্বীকার করেছে ({code})। এর কিছুই মোছা হয়নি।",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} দিন",
     "other": "{n} দিন"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "গেম সেভ ফোল্ডার অন্য যেকোনো ফোল্ডারের মতো বাছাই করে মোছা যায়। ট্রফি আর ইউজার প্রোফাইল সুরক্ষিত থাকে।",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "ট্রফি আর ইউজার প্রোফাইল সুরক্ষিত থাকে, আর গেম আনইনস্টল করলে তার সেভ কখনো মোছে না, এই সেটিং যা-ই থাকুক।",
+  "Cleanup stopped": "পরিষ্কার থেমে গেছে",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "পরিষ্কার শেষ হওয়ার আগে Disk Space Analyzer আবার চালু হয়েছে। কিছু আইটেম হয়তো আগেই মুছে গেছে: কী বাকি আছে দেখতে আবার স্ক্যান করুন।",
+  "And {n} more problems.": {
+    "one": "আর {n}টি সমস্যা।",
+    "other": "আর {n}টি সমস্যা।"
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "বাছাই করা {n}টি আইটেম বাদ গেছে: এটি সুরক্ষিত বা আর নেই।",
+    "other": "বাছাই করা {n}টি আইটেম বাদ গেছে: সেগুলো সুরক্ষিত বা আর নেই।"
+  },
+  "Move stopped": "সরানো থেমে গেছে",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "সরানো শেষ হওয়ার আগে Disk Space Analyzer আবার চালু হয়েছে। কিছু আইটেম হয়তো আগেই সরে গেছে: সেগুলো কোথায় আছে দেখতে আবার স্ক্যান করুন।",
+  "The rest is still where it was.": "বাকিগুলো আগের জায়গাতেই আছে।",
+  "Stopping the move…": "সরানো থামানো হচ্ছে…",
+  "Best guesses only: delete at your own risk": "শুধু অনুমান: নিজের ঝুঁকিতে মুছুন",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "একটি ইউজার প্রোফাইলের অংশ: এতে গেম সেভ থাকতে পারে। ট্রফি রেখে দেওয়া হয়।",
+  "Part of a user profile. Game saves and trophies are kept.": "একটি ইউজার প্রোফাইলের অংশ। গেম সেভ আর ট্রফি রেখে দেওয়া হয়।",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "স্ক্যানের পর থেকে {name} বদলেছে, তাই এটি সরানো হয়নি। যাচাই করতে আবার স্ক্যান করুন।"
 }

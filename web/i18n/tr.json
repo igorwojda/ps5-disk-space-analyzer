@@ -34,12 +34,10 @@
   "section|Display": "Görüntü",
   "section|Danger": "Tehlikeli bölge",
   "Protect game saves": "Kayıtlı verileri koru",
-  "Game save folders can be selected and deleted like any other folder.": "Kayıtlı veri klasörleri diğer klasörler gibi seçilip silinebilir.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Kayıtlı veri klasörleri korunur: seçilemezler ve bir klasör silindiğinde içindeki kayıtlı veriler kalır.",
   "Close": "Kapat",
   "Turn off game save protection?": "Kayıtlı veri koruması kapatılsın mı?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Kayıtlı veri klasörleri böylece diğer klasörler gibi seçilip silinebilir. Silinen kayıtlı veriler geri getirilemez.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Bir oyunu kaldırmak, bu ayar ne olursa olsun kayıtlı verilerini asla silmez.",
   "Keep protected": "Korumayı sürdür",
   "Turn off": "Kapat",
   "Change password": "Parolayı değiştir",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "Boş klasör",
   "{size} safe to delete": "{size} silinmesi güvenli",
-  "{size} to check": "{size} kontrol edilmeli",
-  "still looking…": "hâlâ aranıyor…",
   "Looking for leftovers…": "Kalıntılar aranıyor…",
   "Clean up": "Temizlik",
   "No leftovers found on this storage": "Bu depolama alanında kalıntı bulunamadı",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Uygulamanın ana ekran bilgileri: kutucuğu adını veya resmini kaybedebilir.",
   "Game saves. Protected: allow deleting saves in Settings.": "Oyun kayıtları. Korumalı: kayıtları silmeye Ayarlar'dan izin ver.",
   "Game saves. Deleted saves can't be recovered.": "Oyun kayıtları. Silinen kayıtlar geri getirilemez.",
-  "Contains user profile data such as saves.": "Kayıtlı veriler gibi kullanıcı profili verileri içerir.",
-  "Contains user profile data. Game saves in it are kept.": "Kullanıcı profili verileri içerir. İçindeki kayıtlı veriler korunur.",
   "This is Playden itself: uninstall it from Playden's settings.": "Bu, Playden'in kendisi: Playden ayarlarından kaldırın.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Bu Playden oyununun dosyaları birden fazla sürücüde: Playden'de kaldırın.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "Konsol, {id} için {label} eklentisini kaldırmayı reddetti ({code}). Hiçbir parçası silinmedi.",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} gün",
     "other": "{n} gün"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Kayıtlı veri klasörleri diğer klasörler gibi seçilip silinebilir. Kupalar ve kullanıcı profilleri korunmaya devam eder.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Kupalar ve kullanıcı profilleri korunmaya devam eder ve bir oyunu kaldırmak, bu ayar ne olursa olsun kayıtlı verilerini asla silmez.",
+  "Cleanup stopped": "Temizlik durduruldu",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer temizlik bitmeden yeniden başladı. Bazı öğeler zaten silinmiş olabilir: neyin kaldığını görmek için yeniden tarayın.",
+  "And {n} more problems.": {
+    "one": "Ve {n} sorun daha.",
+    "other": "Ve {n} sorun daha."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "Seçili {n} öğe atlandı: korunuyor veya artık yok.",
+    "other": "Seçili {n} öğe atlandı: korunuyorlar veya artık yoklar."
+  },
+  "Move stopped": "Taşıma durduruldu",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer taşıma bitmeden yeniden başladı. Bazı öğeler zaten taşınmış olabilir: nerede olduklarını görmek için yeniden tarayın.",
+  "The rest is still where it was.": "Geri kalanı olduğu yerde duruyor.",
+  "Stopping the move…": "Taşıma durduruluyor…",
+  "Best guesses only: delete at your own risk": "Yalnızca tahmin: silme riski size aittir",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Bir kullanıcı profilinin parçası: oyun kayıtları içerebilir. Kupalar korunur.",
+  "Part of a user profile. Game saves and trophies are kept.": "Bir kullanıcı profilinin parçası. Oyun kayıtları ve kupalar korunur.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} taramadan sonra değişti, bu yüzden taşınmadı. Kontrol etmek için yeniden tarayın."
 }
