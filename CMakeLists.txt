@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(disk-space-analyzer VERSION 1.5.0 LANGUAGES C CXX)
+project(disk-space-analyzer VERSION 1.5.1 LANGUAGES C CXX)
 # -DAPP_VERSION=... overrides it, e.g. to try the update on an older version.
 if(NOT APP_VERSION)
   set(APP_VERSION "${PROJECT_VERSION}")
