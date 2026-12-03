@@ -762,5 +762,14 @@
   "Best guesses only: delete at your own risk": "Chỉ là phỏng đoán: tự chịu rủi ro khi xóa",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Một phần của hồ sơ người dùng: có thể chứa bản lưu trò chơi. Danh hiệu được giữ lại.",
   "Part of a user profile. Game saves and trophies are kept.": "Một phần của hồ sơ người dùng. Bản lưu trò chơi và danh hiệu được giữ lại.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} đã thay đổi kể từ lần quét, nên không được chuyển. Hãy quét lại để kiểm tra."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} đã thay đổi kể từ lần quét, nên không được chuyển. Hãy quét lại để kiểm tra.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Nút điều hướng",
+  "Left stick": "Cần analog trái",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "Quét {drive}"
 }

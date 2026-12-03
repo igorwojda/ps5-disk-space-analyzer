@@ -892,5 +892,14 @@
   "Best guesses only: delete at your own risk": "Это лишь догадки: удаляйте на свой риск",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Часть профиля пользователя: может содержать сохранения игр. Призы сохраняются.",
   "Part of a user profile. Game saves and trophies are kept.": "Часть профиля пользователя. Сохранения игр и призы не удаляются.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} изменился после сканирования, поэтому не был перемещён. Просканируйте снова, чтобы проверить."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} изменился после сканирования, поэтому не был перемещён. Просканируйте снова, чтобы проверить.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Кнопки направлений",
+  "Left stick": "Левый джойстик",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "Сканировать: {drive}"
 }

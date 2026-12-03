@@ -762,5 +762,14 @@
   "Best guesses only: delete at your own risk": "Csak tippek: a törlés a saját felelősségedre történik",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Egy felhasználói profil része: játékmentéseket tartalmazhat. A trófeák megmaradnak.",
   "Part of a user profile. Game saves and trophies are kept.": "Egy felhasználói profil része. A játékmentések és a trófeák megmaradnak.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} megváltozott a beolvasás óta, ezért nem lett áthelyezve. Olvasd be újra az ellenőrzéshez."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} megváltozott a beolvasás óta, ezért nem lett áthelyezve. Olvasd be újra az ellenőrzéshez.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Iránygombok",
+  "Left stick": "Bal kar",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "{drive} beolvasása"
 }

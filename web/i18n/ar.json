@@ -1022,5 +1022,14 @@
   "Best guesses only: delete at your own risk": "مجرد تخمينات: الحذف على مسؤوليتك",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "جزء من ملف تعريف مستخدم: قد يحتوي على بيانات محفوظة للألعاب. يُحتفظ بالجوائز.",
   "Part of a user profile. Game saves and trophies are kept.": "جزء من ملف تعريف مستخدم. يُحتفظ بالبيانات المحفوظة للألعاب والجوائز.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "تغيّر {name} منذ الفحص، لذا لم يُنقل. افحص مجددًا للتحقق منه."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "تغيّر {name} منذ الفحص، لذا لم يُنقل. افحص مجددًا للتحقق منه.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "أزرار الاتجاه",
+  "Left stick": "العصا اليسرى",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "فحص {drive}"
 }

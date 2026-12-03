@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "추측일 뿐입니다: 삭제는 본인 책임입니다",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "사용자 프로필의 일부입니다: 게임 저장 데이터가 들어 있을 수 있습니다. 트로피는 보존됩니다.",
   "Part of a user profile. Game saves and trophies are kept.": "사용자 프로필의 일부입니다. 게임 저장 데이터와 트로피는 보존됩니다.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name}: 스캔 이후 변경되어 이동되지 않았습니다. 다시 스캔하여 확인하세요."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name}: 스캔 이후 변경되어 이동되지 않았습니다. 다시 스캔하여 확인하세요.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "방향 버튼",
+  "Left stick": "왼쪽 스틱",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "{drive} 스캔"
 }

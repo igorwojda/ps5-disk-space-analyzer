@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "あくまで推測です: 削除は自己責任で",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "ユーザープロフィールの一部です: セーブデータが含まれている可能性があります。トロフィーは保持されます。",
   "Part of a user profile. Game saves and trophies are kept.": "ユーザープロフィールの一部です。セーブデータとトロフィーは保持されます。",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name}はスキャン後に変更されたため、移動されませんでした。もう一度スキャンして確認してください。"
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name}はスキャン後に変更されたため、移動されませんでした。もう一度スキャンして確認してください。",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "方向キー",
+  "Left stick": "左スティック",
+  "{button}: {action}": "{button}：{action}",
+  "Scan {drive}": "{drive}をスキャン"
 }
