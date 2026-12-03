@@ -13,7 +13,7 @@
   --fs: 1; --row: 66px;
   --text: #eaf2ff; --dim: #8fb0d3; --faint: rgba(143, 176, 211, .55);
   --accent: #2f7de1; --panel: rgba(255, 255, 255, .05);
-  --good: #5cd67b; --danger: #e5484d; --warn: #ffd77f; --chart-bg: #0b2a4a;
+  --good: #5cd67b; --danger: #e5484d; --warn: #ffd77f;
   --bg: #081d36; --stage-bg: linear-gradient(#0f3a63, #081d36);
   --focus-bg: #1f63c4; --focus-ring: rgba(255, 255, 255, .8);
   --size: #a9c8ee; --bar-bg: rgba(0, 0, 0, .27); --status-bg: rgba(0, 0, 0, .45);
@@ -111,6 +111,8 @@ svg { display: block; }
 .tab { position: relative; padding: 0 26px; height: 60px; line-height: 60px; border-radius: 999px; font-size: calc(28px * var(--fs));
        font-weight: 700; color: var(--dim); transition: color .2s ease; }
 .tab.on { color: var(--text); }
+/* D-pad focus on the tab bar (app.js tabsInput): a ring round the lit tab's pill. */
+.tabs.focus .tpill { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 /* The lit tab's background, sliding from tab to tab (app.js placeTabPill). */
 .tpill { position: absolute; left: 0; top: 6px; height: 60px; border-radius: 999px; background: var(--accent);
          transition: transform .2s ease, width .2s ease; }
@@ -191,8 +193,8 @@ svg { display: block; }
 .row.game-card .rbar { margin-top: 8px; }
 /* Biggest Files: a file card, shorter than a game's. */
 .row.file-card { height: var(--row-file); }
-/* The icon sits beside the text, its top level with the file name. */
-.row.file-card .fbody { flex: 1; min-width: 0; display: flex; align-items: flex-start; }
+/* The icon sits beside the text, centred on the card like the checkbox. */
+.row.file-card .fbody { flex: 1; min-width: 0; display: flex; align-items: center; }
 .row.file-card .cov { width: calc(60px * var(--fs)); height: calc(60px * var(--fs)); margin-right: calc(16px * var(--fs));
                       background: none; border-radius: 0; }
 .row.file-card .cov svg { width: 100%; height: 100%; }
@@ -287,7 +289,7 @@ html[data-screen="browse"] .center { --fs: var(--rings-fs); }  /* its text, to f
 .mapcol .ctitle { position: static; width: auto; flex: none; height: calc(126px * var(--fs));
                   display: flex; flex-direction: column; overflow: hidden; }
 .mapcol .ctitle .ct-n { -webkit-line-clamp: 2; flex: none; }
-.mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; background: var(--chart-bg); }
+.mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
 .mapinfo b { color: var(--text); }
 /* Under the chart, every tab: Clean Up's reason for the focused item and its warning, as Review & clean would give it.
@@ -303,7 +305,7 @@ html[data-screen="browse"] .center { --fs: var(--rings-fs); }  /* its text, to f
 .cinfo div:not(:only-child) { -webkit-line-clamp: 2; }  /* a note and a warning: two lines each */
 /* Over .mapbox, not inside it: placeChart sets its box, and the screen is redrawn around it. */
 #tmap { position: absolute; border-radius: var(--r-md); overflow: hidden; }
-#tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid var(--chart-bg); overflow: hidden;
+#tmap .tile { position: absolute; box-sizing: border-box; border: 2px solid transparent; background-clip: padding-box; overflow: hidden;
               transition: opacity .15s ease, box-shadow .15s ease; }
 #tmap .tile.d1 { border-width: 1px; border-color: rgba(0, 0, 0, .3); }
 #tmap .tile.dim { opacity: .38; }
@@ -521,6 +523,10 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 .dlg .notes::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255, 255, 255, .3); }
 .dlg .note + .note { margin-top: 26px; }
 .dlg .note h3 { margin: 0 0 10px; font-size: calc(28px * var(--fs)); color: var(--text); }
+/* "##" sections (New features, Bug fixes) as Home's group titles; "###" parts under them. */
+.dlg .note h4 { margin: 20px 0 8px; font-size: calc(21px * var(--fs)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+.dlg .note h5 { margin: 12px 0 6px; font-size: calc(24px * var(--fs)); font-weight: 700; color: var(--text); }
+.dlg .note h3 + h4, .dlg .note h4 + h5 { margin-top: 0; }
 .dlg .note p, .dlg .note li { margin: 0 0 8px; font-size: calc(24px * var(--fs)); line-height: 1.35; color: var(--dim); }
 .dlg .note ul { margin: 0 0 8px; padding-left: 30px; }
 .dlg .note b { color: var(--text); }

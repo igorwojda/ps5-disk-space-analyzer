@@ -34,12 +34,10 @@
   "section|Display": "Hiển thị",
   "section|Danger": "Vùng nguy hiểm",
   "Protect game saves": "Bảo vệ bản lưu trò chơi",
-  "Game save folders can be selected and deleted like any other folder.": "Có thể chọn và xóa thư mục bản lưu trò chơi như mọi thư mục khác.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Thư mục bản lưu trò chơi được giữ lại: không thể chọn, và khi xóa một thư mục thì bản lưu bên trong vẫn được giữ.",
   "Close": "Đóng",
   "Turn off game save protection?": "Tắt bảo vệ bản lưu trò chơi?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Khi đó có thể chọn và xóa thư mục bản lưu như mọi thư mục khác. Bản lưu đã xóa không thể khôi phục.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Gỡ cài đặt trò chơi không bao giờ xóa bản lưu của nó, dù cài đặt này thế nào.",
   "Keep protected": "Giữ bảo vệ",
   "Turn off": "Tắt",
   "Change password": "Đổi mật khẩu",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "Thư mục trống",
   "{size} safe to delete": "{size} an toàn để xóa",
-  "{size} to check": "{size} cần kiểm tra",
-  "still looking…": "vẫn đang tìm…",
   "Looking for leftovers…": "Đang tìm tệp sót lại…",
   "Clean up": "Dọn dẹp",
   "No leftovers found on this storage": "Không tìm thấy tệp sót lại trên bộ nhớ này",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Thông tin màn hình chính của ứng dụng: ô của nó có thể mất tên hoặc hình.",
   "Game saves. Protected: allow deleting saves in Settings.": "Bản lưu trò chơi. Được bảo vệ: cho phép xóa bản lưu trong Cài đặt.",
   "Game saves. Deleted saves can't be recovered.": "Bản lưu trò chơi. Bản lưu đã xóa không thể khôi phục.",
-  "Contains user profile data such as saves.": "Chứa dữ liệu hồ sơ người dùng như bản lưu.",
-  "Contains user profile data. Game saves in it are kept.": "Chứa dữ liệu hồ sơ người dùng. Bản lưu trò chơi trong đó được giữ lại.",
   "This is Playden itself: uninstall it from Playden's settings.": "Đây chính là Playden: hãy gỡ cài đặt trong cài đặt của Playden.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Tệp của trò chơi Playden này nằm trên nhiều ổ: hãy gỡ cài đặt trong Playden.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "Máy đã từ chối gỡ tiện ích bổ sung {label} của {id} ({code}). Không có gì bị xóa.",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} ngày",
     "other": "{n} ngày"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Có thể chọn và xóa thư mục bản lưu trò chơi như mọi thư mục khác. Danh hiệu và hồ sơ người dùng vẫn được bảo vệ.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Danh hiệu và hồ sơ người dùng vẫn được bảo vệ, và gỡ cài đặt trò chơi không bao giờ xóa bản lưu của nó, dù cài đặt này thế nào.",
+  "Cleanup stopped": "Đã dừng dọn dẹp",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer đã khởi động lại trước khi dọn dẹp xong. Một số mục có thể đã bị xóa: hãy quét lại để xem còn lại những gì.",
+  "And {n} more problems.": {
+    "one": "Và {n} sự cố khác.",
+    "other": "Và {n} sự cố khác."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "Đã bỏ qua {n} mục đã chọn: mục này được bảo vệ hoặc không còn nữa.",
+    "other": "Đã bỏ qua {n} mục đã chọn: chúng được bảo vệ hoặc không còn nữa."
+  },
+  "Move stopped": "Đã dừng chuyển",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer đã khởi động lại trước khi chuyển xong. Một số mục có thể đã được chuyển: hãy quét lại để xem chúng ở đâu.",
+  "The rest is still where it was.": "Phần còn lại vẫn ở chỗ cũ.",
+  "Stopping the move…": "Đang dừng chuyển…",
+  "Best guesses only: delete at your own risk": "Chỉ là phỏng đoán: tự chịu rủi ro khi xóa",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Một phần của hồ sơ người dùng: có thể chứa bản lưu trò chơi. Danh hiệu được giữ lại.",
+  "Part of a user profile. Game saves and trophies are kept.": "Một phần của hồ sơ người dùng. Bản lưu trò chơi và danh hiệu được giữ lại.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} đã thay đổi kể từ lần quét, nên không được chuyển. Hãy quét lại để kiểm tra."
 }

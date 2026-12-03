@@ -34,12 +34,10 @@
   "section|Display": "डिस्प्ले",
   "section|Danger": "खतरा",
   "Protect game saves": "गेम सेव सुरक्षित रखें",
-  "Game save folders can be selected and deleted like any other folder.": "गेम सेव फ़ोल्डर बाकी फ़ोल्डरों की तरह चुने और हटाए जा सकते हैं।",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "गेम सेव फ़ोल्डर रखे जाते हैं: उन्हें चुना नहीं जा सकता, और किसी फ़ोल्डर को हटाने पर उसके अंदर के सेव बने रहते हैं।",
   "Close": "बंद करें",
   "Turn off game save protection?": "गेम सेव की सुरक्षा बंद करें?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "फिर सेव फ़ोल्डर बाकी फ़ोल्डरों की तरह चुने और हटाए जा सकेंगे। हटाया गया सेव वापस नहीं मिल सकता।",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "गेम अनइंस्टॉल करने से उसके सेव कभी नहीं हटते, यह सेटिंग चाहे जो हो।",
   "Keep protected": "सुरक्षित रखें",
   "Turn off": "बंद करें",
   "Change password": "पासवर्ड बदलें",
@@ -453,8 +451,6 @@
   },
   "Empty folder": "खाली फ़ोल्डर",
   "{size} safe to delete": "{size} हटाना सुरक्षित",
-  "{size} to check": "{size} जाँचना है",
-  "still looking…": "अभी खोज जारी है…",
   "Looking for leftovers…": "बचा हुआ डेटा खोजा जा रहा है…",
   "Clean up": "सफ़ाई",
   "No leftovers found on this storage": "इस स्टोरेज पर कोई बचा हुआ डेटा नहीं मिला",
@@ -676,8 +672,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "ऐप की होम स्क्रीन जानकारी: इसकी टाइल का नाम या तस्वीर गायब हो सकती है।",
   "Game saves. Protected: allow deleting saves in Settings.": "गेम सेव। सुरक्षित: सेटिंग्स में सेव हटाने की अनुमति दें।",
   "Game saves. Deleted saves can't be recovered.": "गेम सेव। हटाए गए सेव वापस नहीं मिल सकते।",
-  "Contains user profile data such as saves.": "इसमें सेव जैसा यूज़र प्रोफ़ाइल डेटा है।",
-  "Contains user profile data. Game saves in it are kept.": "इसमें यूज़र प्रोफ़ाइल डेटा है। इसमें मौजूद गेम सेव रखे जाते हैं।",
   "This is Playden itself: uninstall it from Playden's settings.": "यह खुद Playden है: इसे Playden की सेटिंग्स से अनइंस्टॉल करें।",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "इस Playden गेम की फ़ाइलें एक से ज़्यादा ड्राइव पर हैं: इसे Playden में अनइंस्टॉल करें।",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "कंसोल ने {id} का ऐड-ऑन {label} अनइंस्टॉल करने से मना कर दिया ({code})। इसका कुछ भी नहीं हटाया गया।",
@@ -748,5 +742,25 @@
   "{n} days": {
     "one": "{n} दिन",
     "other": "{n} दिन"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "गेम सेव फ़ोल्डर बाकी फ़ोल्डरों की तरह चुने और हटाए जा सकते हैं। ट्रॉफ़ी और यूज़र प्रोफ़ाइल सुरक्षित रहते हैं।",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "ट्रॉफ़ी और यूज़र प्रोफ़ाइल सुरक्षित रहते हैं, और गेम अनइंस्टॉल करने से उसके सेव कभी नहीं हटते, यह सेटिंग चाहे जो हो।",
+  "Cleanup stopped": "सफ़ाई रुक गई",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "सफ़ाई पूरी होने से पहले Disk Space Analyzer फिर से शुरू हो गया। कुछ आइटम शायद पहले ही हट चुके हैं: क्या बचा है, यह देखने के लिए फिर से स्कैन करें।",
+  "And {n} more problems.": {
+    "one": "और {n} समस्या।",
+    "other": "और {n} समस्याएँ।"
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "{n} चुना गया आइटम छोड़ दिया गया: वह सुरक्षित है या अब मौजूद नहीं है।",
+    "other": "{n} चुने गए आइटम छोड़ दिए गए: वे सुरक्षित हैं या अब मौजूद नहीं हैं।"
+  },
+  "Move stopped": "ले जाना रुक गया",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "ले जाना पूरा होने से पहले Disk Space Analyzer फिर से शुरू हो गया। कुछ आइटम शायद पहले ही ले जाए जा चुके हैं: वे कहाँ हैं, यह देखने के लिए फिर से स्कैन करें।",
+  "The rest is still where it was.": "बाकी सब वहीं है जहाँ था।",
+  "Stopping the move…": "ले जाना रोका जा रहा है…",
+  "Best guesses only: delete at your own risk": "सिर्फ़ अनुमान: अपने जोखिम पर हटाएँ",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "एक यूज़र प्रोफ़ाइल का हिस्सा: इसमें गेम सेव हो सकते हैं। ट्रॉफ़ी रखी जाती हैं।",
+  "Part of a user profile. Game saves and trophies are kept.": "एक यूज़र प्रोफ़ाइल का हिस्सा। गेम सेव और ट्रॉफ़ी रखी जाती हैं।",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "स्कैन के बाद {name} बदल गया, इसलिए इसे ले जाया नहीं गया। जाँचने के लिए फिर से स्कैन करें।"
 }

@@ -33,12 +33,10 @@
   "section|Display": "Tampilan",
   "section|Danger": "Zona bahaya",
   "Protect game saves": "Lindungi data tersimpan",
-  "Game save folders can be selected and deleted like any other folder.": "Folder data tersimpan dapat dipilih dan dihapus seperti folder lain.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Folder data tersimpan dipertahankan: tidak dapat dipilih, dan menghapus folder tetap menyisakan data tersimpan di dalamnya.",
   "Close": "Tutup",
   "Turn off game save protection?": "Matikan perlindungan data tersimpan?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Folder data tersimpan lalu dapat dipilih dan dihapus seperti folder lain. Data tersimpan yang dihapus tidak dapat dipulihkan.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Menghapus instalan game tidak pernah menghapus data tersimpannya, apa pun pengaturan ini.",
   "Keep protected": "Tetap lindungi",
   "Turn off": "Matikan",
   "Change password": "Ubah kata sandi",
@@ -405,8 +403,6 @@
   },
   "Empty folder": "Folder kosong",
   "{size} safe to delete": "{size} aman dihapus",
-  "{size} to check": "{size} perlu diperiksa",
-  "still looking…": "masih mencari…",
   "Looking for leftovers…": "Mencari sisa file…",
   "Clean up": "Bersihkan",
   "No leftovers found on this storage": "Tidak ada sisa file di penyimpanan ini",
@@ -615,8 +611,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Info layar beranda aplikasi: ikonnya bisa kehilangan nama atau gambarnya.",
   "Game saves. Protected: allow deleting saves in Settings.": "Data tersimpan game. Dilindungi: izinkan penghapusan data tersimpan di Pengaturan.",
   "Game saves. Deleted saves can't be recovered.": "Data tersimpan game. Data tersimpan yang dihapus tidak dapat dipulihkan.",
-  "Contains user profile data such as saves.": "Berisi data profil pengguna seperti data tersimpan.",
-  "Contains user profile data. Game saves in it are kept.": "Berisi data profil pengguna. Data tersimpan di dalamnya dipertahankan.",
   "This is Playden itself: uninstall it from Playden's settings.": "Ini adalah Playden itu sendiri: hapus instalannya dari pengaturan Playden.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "File game Playden ini ada di lebih dari satu drive: hapus instalannya di Playden.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "Konsol menolak menghapus instalan add-on {label} dari {id} ({code}). Tidak ada bagiannya yang dihapus.",
@@ -685,5 +679,23 @@
   "a day": "sehari",
   "{n} days": {
     "other": "{n} hari"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Folder data tersimpan dapat dipilih dan dihapus seperti folder lain. Trofi dan profil pengguna tetap dilindungi.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Trofi dan profil pengguna tetap dilindungi, dan menghapus instalan game tidak pernah menghapus data tersimpannya, apa pun pengaturan ini.",
+  "Cleanup stopped": "Pembersihan dihentikan",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer dimulai ulang sebelum pembersihan selesai. Beberapa item mungkin sudah terhapus: pindai lagi untuk melihat apa yang tersisa.",
+  "And {n} more problems.": {
+    "other": "Dan {n} masalah lagi."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "other": "{n} item yang dipilih dilewati: item tersebut dilindungi atau sudah tidak ada."
+  },
+  "Move stopped": "Pemindahan dihentikan",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer dimulai ulang sebelum pemindahan selesai. Beberapa item mungkin sudah dipindahkan: pindai lagi untuk melihat di mana item tersebut berada.",
+  "The rest is still where it was.": "Sisanya masih di tempat semula.",
+  "Stopping the move…": "Menghentikan pemindahan…",
+  "Best guesses only: delete at your own risk": "Hanya perkiraan: hapus dengan risiko sendiri",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Bagian dari profil pengguna: bisa berisi data tersimpan game. Trofi dipertahankan.",
+  "Part of a user profile. Game saves and trophies are kept.": "Bagian dari profil pengguna. Data tersimpan game dan trofi dipertahankan.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} berubah sejak pemindaian, jadi tidak dipindahkan. Pindai lagi untuk memeriksanya."
 }

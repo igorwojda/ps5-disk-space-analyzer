@@ -33,12 +33,10 @@
   "section|Display": "顯示",
   "section|Danger": "危險",
   "Protect game saves": "保護遊戲存檔",
-  "Game save folders can be selected and deleted like any other folder.": "遊戲存檔資料夾可以像其他資料夾一樣選取和刪除。",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "遊戲存檔資料夾會被保留：無法選取，刪除資料夾時其中的存檔也會保留。",
   "Close": "關閉",
   "Turn off game save protection?": "要關閉遊戲存檔保護嗎？",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "之後存檔資料夾可以像其他資料夾一樣選取和刪除。刪除的存檔無法復原。",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "無論如何設定，解除安裝遊戲都不會刪除其存檔。",
   "Keep protected": "保持保護",
   "Turn off": "關閉",
   "Change password": "變更密碼",
@@ -405,8 +403,6 @@
   },
   "Empty folder": "空資料夾",
   "{size} safe to delete": "{size} 可安全刪除",
-  "{size} to check": "{size} 需檢查",
-  "still looking…": "仍在搜尋…",
   "Looking for leftovers…": "正在搜尋殘留檔案…",
   "Clean up": "清理",
   "No leftovers found on this storage": "此儲存空間中找不到殘留檔案",
@@ -615,8 +611,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "應用程式的主畫面資訊：其圖示可能會失去名稱或圖片。",
   "Game saves. Protected: allow deleting saves in Settings.": "遊戲存檔。受保護：請在設定中允許刪除存檔。",
   "Game saves. Deleted saves can't be recovered.": "遊戲存檔。刪除的存檔無法復原。",
-  "Contains user profile data such as saves.": "包含存檔等使用者設定檔資料。",
-  "Contains user profile data. Game saves in it are kept.": "包含使用者設定檔資料。其中的遊戲存檔會保留。",
   "This is Playden itself: uninstall it from Playden's settings.": "這是 Playden 本身：請在 Playden 的設定中解除安裝。",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "此 Playden 遊戲的檔案分散在多個磁碟機上：請在 Playden 中解除安裝。",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "主機拒絕解除安裝 {id} 的追加內容 {label}（{code}）。未刪除其中任何內容。",
@@ -685,5 +679,23 @@
   "a day": "1 天",
   "{n} days": {
     "other": "{n} 天"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "遊戲存檔資料夾可以像其他資料夾一樣選取和刪除。獎盃和使用者設定檔仍受到保護。",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "獎盃和使用者設定檔仍受到保護，而且無論如何設定，解除安裝遊戲都不會刪除其存檔。",
+  "Cleanup stopped": "清理已停止",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer 在清理完成前重新啟動了。部分項目可能已被刪除：請重新掃描查看剩下的內容。",
+  "And {n} more problems.": {
+    "other": "另有 {n} 個問題。"
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "other": "已略過 {n} 個選取的項目：它們受到保護或已不存在。"
+  },
+  "Move stopped": "移動已停止",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer 在移動完成前重新啟動了。部分項目可能已被移動：請重新掃描查看它們的位置。",
+  "The rest is still where it was.": "其餘項目仍在原處。",
+  "Stopping the move…": "正在停止移動…",
+  "Best guesses only: delete at your own risk": "僅為推測：刪除風險自負",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "屬於使用者設定檔：可能包含遊戲存檔。獎盃會保留。",
+  "Part of a user profile. Game saves and trophies are kept.": "屬於使用者設定檔。遊戲存檔和獎盃會保留。",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} 在掃描後有變動，因此未移動。請重新掃描確認。"
 }

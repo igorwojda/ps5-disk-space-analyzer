@@ -36,12 +36,10 @@
   "section|Display": "Экран",
   "section|Danger": "Опасная зона",
   "Protect game saves": "Защита сохранений игр",
-  "Game save folders can be selected and deleted like any other folder.": "Папки сохранений игр можно отмечать и удалять, как любые другие папки.",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Папки сохранений игр защищены: их нельзя отметить, а при удалении папки сохранения в ней остаются.",
   "Close": "Закрыть",
   "Turn off game save protection?": "Отключить защиту сохранений игр?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Тогда папки сохранений можно будет отмечать и удалять, как любые другие папки. Удалённое сохранение нельзя восстановить.",
-  "Uninstalling a game never deletes its saves, whatever this is set to.": "Удаление игры никогда не удаляет её сохранения, независимо от этой настройки.",
   "Keep protected": "Оставить защиту",
   "Turn off": "Отключить",
   "Change password": "Сменить пароль",
@@ -549,8 +547,6 @@
   },
   "Empty folder": "Пустая папка",
   "{size} safe to delete": "{size} можно безопасно удалить",
-  "{size} to check": "{size} нужно проверить",
-  "still looking…": "поиск продолжается…",
   "Looking for leftovers…": "Поиск остатков…",
   "Clean up": "Очистка",
   "No leftovers found on this storage": "В этом хранилище остатков не найдено",
@@ -798,8 +794,6 @@
   "The app's home screen info: its tile can lose its name or picture.": "Данные приложения для главного экрана: его плитка может лишиться названия или картинки.",
   "Game saves. Protected: allow deleting saves in Settings.": "Сохранения игры. Защищены: разрешите удаление сохранений в Настройках.",
   "Game saves. Deleted saves can't be recovered.": "Сохранения игры. Удалённые сохранения нельзя восстановить.",
-  "Contains user profile data such as saves.": "Содержит данные профиля пользователя, например сохранения.",
-  "Contains user profile data. Game saves in it are kept.": "Содержит данные профиля пользователя. Сохранения игр в ней не удаляются.",
   "This is Playden itself: uninstall it from Playden's settings.": "Это сам Playden: удалите его в настройках Playden.",
   "This Playden game's files are on more than one drive: uninstall it in Playden.": "Файлы этой игры Playden находятся на нескольких дисках: удалите её в Playden.",
   "The console refused to uninstall add-on {label} of {id} ({code}). Nothing of it was deleted.": "Консоль отказалась удалять дополнение {label} для {id} ({code}). Из него ничего не удалено.",
@@ -874,5 +868,29 @@
     "few": "{n} дня",
     "many": "{n} дней",
     "other": "{n} дня"
-  }
+  },
+  "Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.": "Папки сохранений игр можно отмечать и удалять, как любые другие папки. Призы и профили пользователей остаются защищены.",
+  "Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.": "Призы и профили пользователей остаются защищены, а удаление игры никогда не удаляет её сохранения, независимо от этой настройки.",
+  "Cleanup stopped": "Очистка остановлена",
+  "Disk Space Analyzer restarted before the cleanup finished. Some items may already be deleted: scan again to see what is left.": "Disk Space Analyzer перезапустился до завершения очистки. Некоторые элементы, возможно, уже удалены: просканируйте снова, чтобы увидеть, что осталось.",
+  "And {n} more problems.": {
+    "one": "И ещё {n} проблема.",
+    "few": "И ещё {n} проблемы.",
+    "many": "И ещё {n} проблем.",
+    "other": "И ещё {n} проблемы."
+  },
+  "{n} selected items were skipped: they are protected or no longer there.": {
+    "one": "{n} выбранный элемент пропущен: он защищён или его уже нет.",
+    "few": "{n} выбранных элемента пропущены: они защищены или их уже нет.",
+    "many": "{n} выбранных элементов пропущено: они защищены или их уже нет.",
+    "other": "{n} выбранного элемента пропущено: они защищены или их уже нет."
+  },
+  "Move stopped": "Перемещение остановлено",
+  "Disk Space Analyzer restarted before the move finished. Some items may already be moved: scan again to see where they are.": "Disk Space Analyzer перезапустился до завершения перемещения. Некоторые элементы, возможно, уже перемещены: просканируйте снова, чтобы увидеть, где они.",
+  "The rest is still where it was.": "Остальное осталось на месте.",
+  "Stopping the move…": "Остановка перемещения…",
+  "Best guesses only: delete at your own risk": "Это лишь догадки: удаляйте на свой риск",
+  "Part of a user profile: it can hold game saves. Trophies are kept.": "Часть профиля пользователя: может содержать сохранения игр. Призы сохраняются.",
+  "Part of a user profile. Game saves and trophies are kept.": "Часть профиля пользователя. Сохранения игр и призы не удаляются.",
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} изменился после сканирования, поэтому не был перемещён. Просканируйте снова, чтобы проверить."
 }
