@@ -20,9 +20,9 @@
 # RELEASE=1 builds a release (version X.Y.Z): only the Release workflow passes it.
 # Every other build is a development build, X.Y.Z-dev+<build id>.
 
-# The PS5 payload SDK and LLVM, pinned in ps5-payload-toolchain.properties and
+# The PS5 payload SDK and LLVM, pinned in ps5-payload-dev-toolchain.properties and
 # installed once per machine, for every project, into ~/.ps5-payload-sdk by
-# ps5toolchainw (https://github.com/igorwojda/ps5-payload-toolchain). Reading
+# ps5toolchainw (https://github.com/igorwojda/ps5-payload-dev-toolchain). Reading
 # their paths downloads nothing; `make toolchain` installs them. ?= keeps a
 # PS5_PAYLOAD_SDK or LLVM_CONFIG set in the environment.
 TOOLCHAIN := $(shell ./ps5toolchainw resolve)
