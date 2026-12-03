@@ -1,6 +1,6 @@
 name: Release
 
-# Run from the Actions tab, or: gh workflow run release.yml -f bump=minor [-f notes="$(cat notes.md)"]
+# Run from the Actions tab, or: gh workflow run release.yml -f bump=minor [-f draft=true] [-f notes="$(cat notes.md)"]
 on:
   workflow_dispatch:
     inputs:
@@ -9,15 +9,14 @@ on:
         type: choice
         options: [patch, minor, major]
         required: true
+      draft:
+        description: "Create a draft release (unpublished, no tag) instead of publishing it"
+        type: boolean
+        default: false
       notes:
         description: "Release notes (Markdown). Empty: generated from commits"
         type: string
         required: false
-
-# Drafts while the workflow is being tested. The bump commit still lands on main;
-# delete a draft and the next run releases its version again. Set to false to publish.
-env:
-  DRAFT: true
 
 concurrency:
   group: release
@@ -126,6 +125,7 @@ jobs:
           VERSION: ${{ needs.bump.outputs.version }}
           SHA: ${{ needs.bump.outputs.sha }}
           NOTES: ${{ inputs.notes }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           tag="v$VERSION"
           elf="disk-space-analyzer-$tag.elf"
