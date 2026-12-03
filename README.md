@@ -90,11 +90,14 @@ it is not encrypted on the way.
 ## Build from source
 
 Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK
-versions are set in the Makefile (`LLVM_VERSION`, `PS5_PAYLOAD_SDK_VERSION`).
+versions are pinned in `ps5-payload-toolchain.properties`. `ps5toolchainw`
+([ps5-payload-toolchain](https://github.com/igorwojda/ps5-payload-toolchain))
+installs them once per machine into `~/.ps5-payload-sdk`, shared by every clone,
+worktree and PS5 payload project.
 
 ```sh
-make toolchain              # install LLVM (Homebrew, or unpacked from apt.llvm.org on Ubuntu) and
-                            # download the PS5 payload SDK (~700 MB); skips what is there
+make toolchain              # install the pinned PS5 payload SDK (~700 MB) and LLVM (Homebrew, or
+                            # unpacked from apt.llvm.org on Ubuntu); skips what is there
 make package                # build dist/disk-space-analyzer.elf
 make deploy PS5_HOST=<ps5-ip> # put it on your console through Payload Manager
                             # (nothing to do when it already runs this build)

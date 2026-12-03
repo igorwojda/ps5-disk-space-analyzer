@@ -32,22 +32,17 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # Like Gradle's cache: restore .toolchain (the PS5 SDK and unpacked LLVM),
-      # let `make toolchain` fetch only what the restored copy lacks, then save it.
-      # After a version bump in the Makefile the key misses, the newest older cache
-      # is restored, make downloads the new version, and a cache under the new key
-      # is saved.
-      - name: Read toolchain versions
-        id: versions
-        run: echo "id=$(make -s toolchain-versions)" >> "$GITHUB_OUTPUT"
-
+      # Like Gradle's cache: restore ~/.ps5-payload-sdk (the PS5 SDK, unpacked LLVM
+      # and the ps5toolchainw script), let `make toolchain` fetch only what the
+      # restored copy lacks, then save it. A version change in
+      # ps5-payload-toolchain.properties misses the key, so the new versions are
+      # downloaded once and saved under the new key, without the old ones.
       - name: Restore toolchain cache
         id: cache
         uses: actions/cache/restore@v6
         with:
-          path: .toolchain
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.id }}-${{ hashFiles('scripts/install-llvm.sh') }}
-          restore-keys: toolchain-${{ runner.os }}-${{ runner.arch }}-
+          path: ~/.ps5-payload-sdk
+          key: ps5-payload-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ps5-payload-toolchain.properties') }}
 
       - name: Install toolchain
         id: toolchain
@@ -61,7 +56,7 @@ jobs:
         if: always() && steps.toolchain.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: .toolchain
+          path: ~/.ps5-payload-sdk
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       # Unzipped: the artifact is the .elf itself, named after the file.
