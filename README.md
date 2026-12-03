@@ -96,7 +96,9 @@ versions are set in the Makefile (`LLVM_VERSION`, `PS5_PAYLOAD_SDK_VERSION`).
 make toolchain              # install LLVM (Homebrew, or unpacked from apt.llvm.org on Ubuntu) and
                             # download the PS5 payload SDK (~700 MB); skips what is there
 make package                # build dist/disk-space-analyzer.elf
-make send PS5_HOST=<ps5-ip> # send it to your console
+make deploy PS5_HOST=<ps5-ip> # put it on your console through Payload Manager
+                            # (nothing to do when it already runs this build)
+make send PS5_HOST=<ps5-ip> # or send it to elfldr and watch its output
 ```
 
 To try the app on your computer without a PS5:

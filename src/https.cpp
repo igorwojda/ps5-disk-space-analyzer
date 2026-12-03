@@ -5,6 +5,8 @@
 
 #include <curl/curl.h>
 
+#include "build_info.h"
+
 #if defined(__PROSPERO__)
 extern "C" const unsigned char ca_bundle[];
 extern "C" const size_t ca_bundle_len;
@@ -12,7 +14,6 @@ extern "C" const size_t ca_bundle_len;
 
 namespace {
 
-const char* const kAgent = "disk-space-analyzer/" APP_VERSION;
 
 struct Sink {
   const HttpsRequest* req;
@@ -39,7 +40,8 @@ bool HttpsGet(const std::string& url, const HttpsRequest& req, HttpsResponse* re
   }
   Sink sink{&req, res};
   curl_easy_setopt(c, CURLOPT_URL, url.c_str());
-  curl_easy_setopt(c, CURLOPT_USERAGENT, kAgent);
+  const std::string agent = std::string("disk-space-analyzer/") + AppVersion();
+  curl_easy_setopt(c, CURLOPT_USERAGENT, agent.c_str());
   curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);  // github.com sends files on to its download host
   curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
   curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "https");

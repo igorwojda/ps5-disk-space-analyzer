@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The version and build id (scripts/build_id.py), what the desktop build reports in
+# /api/info, and when scripts/deploy.py sends nothing.
+#
+#   python3 tests/version_test.py build-desktop/disk-space-analyzer
+import http.server
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+failed = 0
+
+
+def check(name, ok, detail=None):
+    global failed
+    print(("ok   " if ok else "FAIL ") + name + ("" if ok else f" -- {detail}"))
+    failed += not ok
+
+
+def script(name, *args, env=None):
+    return subprocess.run([sys.executable, "-I", os.path.join(ROOT, "scripts", name), *args],
+                          capture_output=True, text=True, timeout=60,
+                          env=dict(os.environ, **(env or {})))
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class FakePhantom(http.server.BaseHTTPRequestHandler):
+    """PhantomTester's lease: "agent-a" holds the console."""
+
+    def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        name, args = req["params"]["name"], req["params"]["arguments"]
+        if name == "system_info":
+            sc, err, text = {"server": {"lock": {"holder": "agent-a", "ttl_s": 180}}}, False, ""
+        elif args.get("holder", "").split("#")[0] == "agent-a":
+            sc, err, text = {"acquired": True, "lease": "agent-a#1"}, False, "acquired"
+        else:
+            sc, err, text = {"acquired": False}, True, 'The console is in use by "agent-a"'
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {
+            "structuredContent": sc, "isError": err, "content": [{"type": "text", "text": text}]}})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    binary = sys.argv[1]
+    with open(os.path.join(ROOT, "CMakeLists.txt")) as f:
+        major, minor, patch = map(int, re.search(
+            r"^project\(disk-space-analyzer VERSION (\d+)\.(\d+)\.(\d+)", f.read(), re.M).groups())
+    ident = script("build_id.py").stdout.strip()
+    dev = script("build_id.py", "--version").stdout.strip()
+    release = script("build_id.py", "--version", "--release").stdout.strip()
+    check("the build id is 7 hex digits", re.fullmatch(r"[0-9a-f]{7}", ident), ident)
+    check("the build id does not change between runs", script("build_id.py").stdout.strip() == ident)
+    check("a development build is the next patch, -dev and the build id",
+          dev == f"{major}.{minor}.{patch + 1}-dev+{ident}", dev)
+    check("a release is the version in CMakeLists.txt", release == f"{major}.{minor}.{patch}", release)
+
+    port = free_port()
+    data = tempfile.mkdtemp(prefix="version-test-")
+    proc = subprocess.Popen([binary, "--port", str(port), data], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    try:
+        info = None
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=1) as r:
+                    info = json.loads(r.read())
+                break
+            except OSError:
+                time.sleep(0.1)
+        check("/api/info reports the version and the build id",
+              info is not None and info.get("version") == dev and info.get("build") == ident, info)
+
+        # make deploy: no PhantomTester here, so no lease to check.
+        no_phantom = {"APP_PORT": str(port), "PHANTOM_PORT": str(free_port()), "LEASE": "", "FORCE": ""}
+        p = script("deploy.py", "127.0.0.1", binary, ident, release, env=no_phantom)
+        check("deploy sends nothing when the console already runs the build",
+              p.returncode == 0 and "already runs" in p.stdout, (p.returncode, p.stdout, p.stderr))
+
+        fake = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakePhantom)
+        threading.Thread(target=fake.serve_forever, daemon=True).start()
+        held = dict(no_phantom, PHANTOM_PORT=str(fake.server_address[1]))
+        p = script("deploy.py", "127.0.0.1", binary, "0000000", release, env=held)
+        check("deploy without a lease refuses while an agent holds the console",
+              p.returncode != 0 and 'locked by "agent-a"' in p.stderr, (p.returncode, p.stderr))
+        p = script("deploy.py", "127.0.0.1", binary, "0000000", release, env=dict(held, LEASE="agent-b#1"))
+        check("deploy with another agent's lease refuses",
+              p.returncode != 0 and 'in use by "agent-a"' in p.stderr, (p.returncode, p.stderr))
+        p = script("deploy.py", "127.0.0.1", binary, ident, release, env=dict(held, LEASE="agent-a#1"))
+        check("deploy with the holder's lease goes on (and sends nothing: same build)",
+              p.returncode == 0 and "already runs" in p.stdout, (p.returncode, p.stdout, p.stderr))
+        fake.shutdown()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+    print("all version tests passed" if not failed else f"{failed} failed")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

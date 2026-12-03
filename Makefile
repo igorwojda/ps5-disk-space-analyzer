@@ -4,12 +4,20 @@
 #                   (skips what is already there)
 #   make ps5        build build-ps5/disk-space-analyzer.elf
 #   make package    dist/disk-space-analyzer.elf
-#   make send       send it to elfldr: make send PS5_HOST=192.168.1.50
+#   make deploy     put it on the console through Payload Manager, unless the console
+#                   already runs this build: make deploy PS5_HOST=192.168.1.50
+#                   LEASE=<PhantomTester lease id> (see scripts/deploy.py)
+#   make send       send it to elfldr and show its output: make send PS5_HOST=192.168.1.50
+#   make build-id   the id of the build this tree makes (/api/info "build" on the console)
+#   make version    the version this tree builds (RELEASE=1: the release version)
 #   make desktop    build the same server for macOS/Linux (development; on Ubuntu
 #                   it installs libcurl and zlib first: make desktop-deps)
 #   make run        run it locally: http://localhost:8833/
 #   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py)
 #   make clean
+#
+# RELEASE=1 builds a release (version X.Y.Z): only the Release workflow passes it.
+# Every other build is a development build, X.Y.Z-dev+<build id>.
 
 # Tool versions, pinned so a new release can't break the build. Local builds and
 # CI both use these. To upgrade, change one and run `make toolchain package`.
@@ -24,6 +32,9 @@ else
 endif
 PS5_HOST ?= ps5
 PS5_PORT ?= 9021
+RELEASE ?=
+APP_RELEASE := -DAPP_RELEASE=$(if $(RELEASE),ON,OFF)
+BUILD_ID_ARGS := $(if $(RELEASE),--release)
 
 ifeq ($(shell uname -s),Darwin)
   # Homebrew LLVM (with the separate lld keg) works with the SDK.
@@ -42,7 +53,7 @@ export LLVM_CONFIG
 
 ELF := build-ps5/disk-space-analyzer.elf
 
-.PHONY: toolchain toolchain-versions llvm sdk ps5 package send desktop-deps desktop run test clean
+.PHONY: toolchain toolchain-versions llvm sdk ps5 package deploy send build-id version desktop-deps desktop run test clean
 
 toolchain: llvm sdk
 
@@ -68,7 +79,7 @@ sdk:
 	fi
 
 ps5:
-	$(PS5_PAYLOAD_SDK)/bin/prospero-cmake -S . -B build-ps5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=OFF
+	$(PS5_PAYLOAD_SDK)/bin/prospero-cmake -S . -B build-ps5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=OFF $(APP_RELEASE)
 	cmake --build build-ps5 -j
 	$(PS5_PAYLOAD_SDK)/bin/prospero-strip $(ELF)
 
@@ -77,8 +88,21 @@ package: ps5
 	cp $(ELF) dist/disk-space-analyzer.elf
 	@echo "dist/disk-space-analyzer.elf ready"
 
+# Skips the upload when the console already runs this build. The console is shared:
+# LEASE is your PhantomTester lease id (console_lock); without it, it refuses while
+# an agent holds the console. FORCE=1 uploads anyway.
+deploy: ps5
+	python3 -I scripts/deploy.py $(PS5_HOST) $(ELF) "$$(python3 -I scripts/build_id.py)" \
+	  "$$(python3 -I scripts/build_id.py --version --release)"
+
 send: ps5
 	socat -t 99999999 - TCP:$(PS5_HOST):$(PS5_PORT) < $(ELF)
+
+build-id:
+	@python3 -I scripts/build_id.py
+
+version:
+	@python3 -I scripts/build_id.py --version $(BUILD_ID_ARGS)
 
 # Ubuntu: libcurl and zlib from apt, their .deb files kept in .toolchain so CI
 # can cache them. macOS has both.
@@ -88,7 +112,7 @@ ifneq ($(shell uname -s),Darwin)
 endif
 
 desktop: desktop-deps
-	cmake -S . -B build-desktop -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	cmake -S . -B build-desktop -DCMAKE_BUILD_TYPE=RelWithDebInfo $(APP_RELEASE)
 	cmake --build build-desktop -j
 
 # Serves the UI from web/ so edits show up on reload.
@@ -97,6 +121,7 @@ run: desktop
 
 test: desktop
 	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
+	python3 tests/version_test.py build-desktop/disk-space-analyzer
 
 clean:
 	rm -rf build-ps5 build-desktop dist

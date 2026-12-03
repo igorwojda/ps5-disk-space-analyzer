@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(disk-space-analyzer VERSION 1.6.1 LANGUAGES C CXX)
-# -DAPP_VERSION=... overrides it, e.g. to try the update on an older version.
-if(NOT APP_VERSION)
-  set(APP_VERSION "${PROJECT_VERSION}")
-endif()
+# The version above is the last release; only the Release workflow changes it. A
+# release build (-DAPP_RELEASE=ON, make RELEASE=1) reports it as is; every other
+# build reports the next patch, -dev and its build id: 1.6.2-dev+3f9c2a1
+# (scripts/build_id.py). -DAPP_VERSION=... reports another version, e.g. to try
+# the update on an older one.
+option(APP_RELEASE "A release build: the version without -dev+<build id>" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -114,11 +116,29 @@ add_executable(disk-space-analyzer
   src/update/release_notes.cpp
   src/update/update.cpp
   src/update/version.cpp
+  src/build_info.cpp
   ${GEN}/web_assets_table.cpp
   ${ASSET_SOURCES}
 )
 target_include_directories(disk-space-analyzer PRIVATE src)
-target_compile_definitions(disk-space-analyzer PRIVATE APP_VERSION="${APP_VERSION}")
+# The build id changes with every edit: it goes into a header that only
+# src/build_info.cpp includes, rewritten only when it changes, so an edit
+# recompiles that one file and not the whole payload.
+set(BUILD_INFO_H ${GEN}/build_info_values.h)
+set(BUILD_INFO_ARGS --header ${BUILD_INFO_H})
+if(APP_RELEASE)
+  list(APPEND BUILD_INFO_ARGS --release)
+endif()
+if(APP_VERSION)
+  list(APPEND BUILD_INFO_ARGS --override ${APP_VERSION})
+endif()
+add_custom_target(build_info
+  COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/scripts/build_id.py ${BUILD_INFO_ARGS}
+  BYPRODUCTS ${BUILD_INFO_H}
+  COMMENT "Version and build id")
+add_dependencies(disk-space-analyzer build_info)
+set_source_files_properties(src/build_info.cpp PROPERTIES OBJECT_DEPENDS ${BUILD_INFO_H})
+target_include_directories(disk-space-analyzer PRIVATE ${GEN})
 target_compile_options(disk-space-analyzer PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(disk-space-analyzer PRIVATE Threads::Threads)
 

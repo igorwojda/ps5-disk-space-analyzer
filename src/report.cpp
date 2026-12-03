@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "report.h"
 
+#include "build_info.h"
 #include "cleanup.h"
 
 #include <unistd.h>
@@ -344,7 +345,7 @@ std::string ReportHtml(const std::string& tmpl, const std::string& title, const 
   std::string d;
   d.reserve(n);
   d += "{\"app\":\"Disk Space Analyzer\",\"version\":";
-  JStr(d, APP_VERSION);
+  JStr(d, AppVersion());
   d += ",\"title\":";
   JStr(d, title);
   d += ",\"created\":";

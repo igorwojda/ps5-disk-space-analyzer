@@ -34,7 +34,7 @@ struct UpdateStatus {
   // "down" (no answer), "no_api" (too old for updates), "off" (its API is
   // turned off). Empty before the first check ends.
   std::string pldmgr;
-  std::string current;    // APP_VERSION
+  std::string current;    // AppVersion()
   std::string latest;     // newest version, without the leading "v"
   std::string error;
   // What changed in each version after this one up to `latest`, newest first.

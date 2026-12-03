@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The version and build id of this build (scripts/build_id.py).
+#pragma once
+
+// A release: X.Y.Z (make RELEASE=1, the Release workflow). Any other build:
+// X.Y.Z-dev+<build id>, the patch after the last release.
+const char* AppVersion();
+
+// 7 hex digits made from the sources this build was made of: the same code gives
+// the same id whoever builds it. "unknown" when built outside git.
+const char* AppBuildId();

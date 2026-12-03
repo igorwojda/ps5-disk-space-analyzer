@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "browser_layout.h"
+#include "build_info.h"
 #include "cleanup.h"
 #include "game_names.h"
 #include "games.h"
@@ -1042,7 +1043,7 @@ void AppCache(Response& res) {
     std::string langs;
     for (size_t i = 0; const Asset* a = AssetAt(i); i++)
       if (std::strncmp(a->path, "/i18n/", 6) == 0) langs += std::string(a->path) + "\n";
-    return std::string("CACHE MANIFEST\n# " APP_VERSION " ") + tag +
+    return std::string("CACHE MANIFEST\n# ") + AppVersion() + " " + tag +
            "\nCACHE:\n/app.css\n/i18n.js\n/server_text.js\n/app.js\n/update.js\n/icon0.png\n"
            "/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n" + langs + "NETWORK:\n*\n";
   }();
@@ -1264,7 +1265,7 @@ void ApiHandle(const Request& req, Response& res) {
     std::string ip = IsLoopback(req.local_ip) ? LanAddress() : req.local_ip;
     std::string full = BrowserFullscreenJson();  // "" when not on a PS5
     if (!full.empty()) full = ",\"fullscreen\":" + full;
-    Json(res, 200, "{\"version\":" + Str(APP_VERSION) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
+    Json(res, 200, "{\"version\":" + Str(AppVersion()) + ",\"build\":" + Str(AppBuildId()) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
                       ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full +
                       ",\"locked\":" + (WebPassword().empty() ? "false" : "true") +
                       (local ? ",\"password\":" + Str(WebPassword()) : std::string()) + "}");
