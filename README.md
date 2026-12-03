@@ -101,6 +101,10 @@ make deploy PS5_HOST=<ps5-ip> # put it on your console through Payload Manager
 make send PS5_HOST=<ps5-ip> # or send it to elfldr and watch its output
 ```
 
+When PhantomTester runs on the console, agents share it with a lease: take it
+with PhantomTester's `console_lock` and pass it, `make deploy LEASE=<lease id>`.
+Both `make deploy` and `make send` refuse without one.
+
 To try the app on your computer without a PS5:
 
 ```sh

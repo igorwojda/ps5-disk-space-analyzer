@@ -23,13 +23,13 @@ The ports the console exposes:
 
 3. **Deploy.** `make deploy PS5_HOST=$PS5 LEASE=<lease id>` builds the ELF, checks the lease, and uploads it through Payload Manager only when the console runs another build: `/api/info` reports `build`, the same id as `make build-id`. Another agent may have deployed its own build while you did not hold the console, so run it after every `console_lock`, before you test. It uploads as `disk-space-analyzer-vX.Y.Z.elf` into the slot `local/disk-space-analyzer` (falls back to elfldr on 9021 when 8084 is down), starts it, and waits until `/api/info` reports the new build. Done when it prints `the console runs build <id>` or `the console already runs build <id>`.
 
-   Without `LEASE` it refuses while an agent holds the console. `FORCE=1` uploads anyway: only when the user asks, or that agent is gone.
+   While PhantomTester runs, `make deploy` without `LEASE` is refused, also on a free console: the agent that deploys holds the console. `FORCE=1` uploads anyway: only when the user asks, or the agent holding the console is gone. `make send` (elfldr, with its output) checks the lease the same way.
 
 4. **Release the console** when your testing is done: PhantomTester's `console_unlock holder=<lease id>`.
 
-### Manual steps
+### Manual steps: only when the user asks
 
-What `make deploy` does, for when it cannot run. The upload filename carries the last release's version (`make version RELEASE=1`):
+What `make deploy` does, for when it cannot run. These skip the lease check: Payload Manager and elfldr take any upload, so another agent's build is replaced without warning. Use them only when the user asks, and after `console_lock`. The upload filename carries the last release's version (`make version RELEASE=1`):
 
 ```sh
 curl -X POST -H "X-PLDMGR-Request: 1" -H "Content-Type: application/octet-stream" \

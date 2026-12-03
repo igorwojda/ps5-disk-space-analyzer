@@ -3,13 +3,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 #   [LEASE=<id>] [FORCE=1] python3 -I scripts/deploy.py <ps5-host> <elf> <build-id> <release-version>
+#   [LEASE=<id>] [FORCE=1] python3 -I scripts/deploy.py --check <ps5-host>   (make send)
+#
+# Payload Manager and the ELF loader take any upload, and a payload cannot refuse
+# to be replaced: agents keep off each other's builds only when every deploy path
+# checks the lease. make deploy and make send both do, through this script.
 #
 # 1. Takes turns with other agents. Agents test on the console through
-#    PhantomTester (http://<ps5-host>:9933/mcp), which holds the console lease.
-#    LEASE is the lease id its console_lock gave you: this renews it for the
-#    restart (or takes the console when it is free, and prints the new lease id).
-#    Without LEASE it refuses while any agent holds the console. Without
-#    PhantomTester running there is nobody to ask, and it goes on.
+#    PhantomTester (http://<ps5-host>:9933/mcp), which holds the one console
+#    lease. LEASE is the lease id its console_lock gave you: this renews it for
+#    the restart (or takes the console when it is free, and prints the new lease
+#    id). While PhantomTester runs, a deploy without LEASE is refused, also on a
+#    free console: the agent that deploys holds the console. Without PhantomTester
+#    running no agent is in the middle of a test, and it goes on.
+#    --check stops here (make send then sends through the ELF loader).
 # 2. Skips the upload when /api/info already reports <build-id>.
 # 3. Uploads through Payload Manager (port 8084), which also replaces the copy
 #    autoload starts at boot, as disk-space-analyzer-v<release-version>.elf in
@@ -17,7 +24,8 @@
 # 4. Waits until /api/info reports <build-id>: the old copy can still answer for
 #    a moment.
 #
-# FORCE=1 skips steps 1 and 2. APP_PORT (default 8833) and PHANTOM_PORT (default
+# FORCE=1 skips steps 1 and 2: only when the user asks, or the agent holding the
+# console is gone. APP_PORT (default 8833) and PHANTOM_PORT (default
 # 9933) are the ports of the app and PhantomTester.
 import json
 import os
@@ -61,28 +69,29 @@ def phantom(host, port, tool, **args):
     return res.get("structuredContent") or {}, bool(res.get("isError")), text
 
 
-def take_turn(host, port, lease):
+def take_turn(host, port, lease, restart=True):
     """Check the console is ours. Returns (lease, ttl_s to set back after), or exits."""
     info = phantom(host, port, "system_info")
     if info is None:
-        print(f"PhantomTester does not answer on {host}:{port}: no lease to check")
+        print(f"PhantomTester does not answer on {host}:{port}: no agent is testing, no lease "
+              "to check")
         return lease, None
     held = (info[0].get("server") or {}).get("lock") or {}
     if not lease:
-        if held.get("holder"):
-            sys.exit(f"the console is locked by \"{held['holder']}\": pass LEASE=<your lease id> "
-                     "(PhantomTester console_lock) when it is you, else wait for your turn; "
-                     "FORCE=1 when that agent is gone")
-        return None, None
+        who = f"locked by \"{held['holder']}\"" if held.get("holder") else "free"
+        sys.exit(f"the console is {who}: take it with PhantomTester's console_lock and pass "
+                 "LEASE=<your lease id>, so other agents know it is yours; FORCE=1 only when the "
+                 "user asks, or the agent holding it is gone")
     mine = held.get("holder") == lease.split("#")[0]
-    r = phantom(host, port, "console_lock", holder=lease, ttl_s=RESTART_TTL_S)
+    ttl = RESTART_TTL_S if restart else ((held.get("ttl_s") if mine else None) or 180)
+    r = phantom(host, port, "console_lock", holder=lease, ttl_s=ttl)
     if r is None or not r[0].get("acquired"):
         sys.exit(r[2] if r else f"PhantomTester stopped answering on {host}:{port}")
     if r[0].get("lease") != lease:
         lease = r[0]["lease"]
         print(f"your lease was over: the console was free and is yours again with a new lease, "
               f"{lease}. Pass holder={lease} from now on.")
-    return lease, (held.get("ttl_s") if mine else None) or 180
+    return lease, ((held.get("ttl_s") if mine else None) or 180) if restart else None
 
 
 def upload(host, elf, release_version):
@@ -112,12 +121,17 @@ def upload(host, elf, release_version):
 
 
 def main():
-    if len(sys.argv) != 5:
-        sys.exit("usage: deploy.py <ps5-host> <elf> <build-id> <release-version>")
-    host, elf, build, release_version = sys.argv[1:]
-    app_port = int(os.environ.get("APP_PORT") or 8833)
     phantom_port = int(os.environ.get("PHANTOM_PORT") or 9933)
     force = os.environ.get("FORCE") == "1"
+    if sys.argv[1:2] == ["--check"] and len(sys.argv) == 3:
+        if not force:
+            take_turn(sys.argv[2], phantom_port, os.environ.get("LEASE") or None, restart=False)
+        return
+    if len(sys.argv) != 5:
+        sys.exit("usage: deploy.py <ps5-host> <elf> <build-id> <release-version>\n"
+                 "       deploy.py --check <ps5-host>")
+    host, elf, build, release_version = sys.argv[1:]
+    app_port = int(os.environ.get("APP_PORT") or 8833)
     lease, restore_ttl = (os.environ.get("LEASE") or None), None
     if not force:
         lease, restore_ttl = take_turn(host, phantom_port, lease)
