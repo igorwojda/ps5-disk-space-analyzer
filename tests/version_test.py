@@ -39,14 +39,16 @@ def free_port():
 
 
 class FakePhantom(http.server.BaseHTTPRequestHandler):
-    """PhantomTester's lease: "agent-a" holds the console."""
+    """PhantomTester's lease: "agent-a" holds the console (holder None: it is free)."""
+    holder = "agent-a"
 
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         name, args = req["params"]["name"], req["params"]["arguments"]
         if name == "system_info":
-            sc, err, text = {"server": {"lock": {"holder": "agent-a", "ttl_s": 180}}}, False, ""
-        elif args.get("holder", "").split("#")[0] == "agent-a":
+            lock = {"holder": self.holder, "ttl_s": 180} if self.holder else {"holder": None}
+            sc, err, text = {"server": {"lock": lock}}, False, ""
+        elif self.holder is None or args.get("holder", "").split("#")[0] == self.holder:
             sc, err, text = {"acquired": True, "lease": "agent-a#1"}, False, "acquired"
         else:
             sc, err, text = {"acquired": False}, True, 'The console is in use by "agent-a"'
@@ -109,6 +111,20 @@ def main():
         p = script("deploy.py", "127.0.0.1", binary, ident, release, env=dict(held, LEASE="agent-a#1"))
         check("deploy with the holder's lease goes on (and sends nothing: same build)",
               p.returncode == 0 and "already runs" in p.stdout, (p.returncode, p.stdout, p.stderr))
+        p = script("deploy.py", "--check", "127.0.0.1", env=held)
+        check("make send without a lease refuses while an agent holds the console",
+              p.returncode != 0 and 'locked by "agent-a"' in p.stderr, (p.returncode, p.stderr))
+        p = script("deploy.py", "--check", "127.0.0.1", env=dict(held, LEASE="agent-a#1"))
+        check("make send with the holder's lease goes on", p.returncode == 0, (p.returncode, p.stderr))
+        FakePhantom.holder = None
+        p = script("deploy.py", "127.0.0.1", binary, ident, release, env=held)
+        check("deploy without a lease refuses on a free console too, while PhantomTester runs",
+              p.returncode != 0 and "console is free" in p.stderr, (p.returncode, p.stderr))
+        p = script("deploy.py", "--check", "127.0.0.1", env=held)
+        check("... and so does make send", p.returncode != 0 and "console is free" in p.stderr,
+              (p.returncode, p.stderr))
+        p = script("deploy.py", "--check", "127.0.0.1", env=dict(no_phantom, FORCE="1"))
+        check("FORCE=1 skips the check", p.returncode == 0, (p.returncode, p.stderr))
         fake.shutdown()
     finally:
         proc.terminate()

@@ -8,6 +8,7 @@
 #                   already runs this build: make deploy PS5_HOST=192.168.1.50
 #                   LEASE=<PhantomTester lease id> (see scripts/deploy.py)
 #   make send       send it to elfldr and show its output: make send PS5_HOST=192.168.1.50
+#                   LEASE=<PhantomTester lease id> (checked like make deploy)
 #   make build-id   the id of the build this tree makes (/api/info "build" on the console)
 #   make version    the version this tree builds (RELEASE=1: the release version)
 #   make desktop    build the same server for macOS/Linux (development; on Ubuntu
@@ -89,13 +90,15 @@ package: ps5
 	@echo "dist/disk-space-analyzer.elf ready"
 
 # Skips the upload when the console already runs this build. The console is shared:
-# LEASE is your PhantomTester lease id (console_lock); without it, it refuses while
-# an agent holds the console. FORCE=1 uploads anyway.
+# LEASE is your PhantomTester lease id (console_lock); while PhantomTester runs, a
+# deploy without it is refused. FORCE=1 uploads anyway (only when the user asks).
 deploy: ps5
 	python3 -I scripts/deploy.py $(PS5_HOST) $(ELF) "$$(python3 -I scripts/build_id.py)" \
 	  "$$(python3 -I scripts/build_id.py --version --release)"
 
+# Checks the lease like make deploy, then always sends.
 send: ps5
+	python3 -I scripts/deploy.py --check $(PS5_HOST)
 	socat -t 99999999 - TCP:$(PS5_HOST):$(PS5_PORT) < $(ELF)
 
 build-id:
