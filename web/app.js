@@ -2495,12 +2495,12 @@ const HOME_TOOLS = { 'Export Report': N_('An HTML file listing every folder and 
 function homeBtns(row) {
   if (row === -2) {
     return homeRow(row).map((b, i) =>
-      `<div class="card tool${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">
+      `<div class="card tool${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}" role="button">
         <div class="ico">${ICON[b[1]]}</div><div class="name ellipsis">${esc(t(b[0]))}</div>
         <div class="path">${esc(HOME_TOOLS[b[0]] ? t(HOME_TOOLS[b[0]]) : '')}</div></div>`).join('');
   }
   return homeRow(row).map((b, i) =>
-    `<div class="home-btn${b[3] ? ` ${b[3]}` : ''}${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}">${ICON[b[1]]}<span>${esc(t(b[0]))}</span></div>`).join('');
+    `<div class="home-btn${b[3] ? ` ${b[3]}` : ''}${S.hfocus === row && S.hbtn === i ? ' focus' : ''}" data-act="hbtn" data-r="${row}" data-i="${i}" role="button">${ICON[b[1]]}<span>${esc(t(b[0]))}</span></div>`).join('');
 }
 
 // Drives plugged into the console (M.2 slot, USB) rather than its own SSD.
@@ -3365,6 +3365,9 @@ function ghost(el) {
   setTimeout(() => el.remove(), ms + 50);
 }
 
+// Screens that show a job in progress (aria-busy on #main).
+const BUSY_SCREENS = new Set(['scanning', 'deleting', 'moving', 'reporting', 'updating']);
+
 function render() {
   savePlace();
   rowsSig = null;
@@ -3384,6 +3387,8 @@ function render() {
     case 'settings': [html, hints] = renderSettings(); break;
     default: break;
   }
+  // While a job runs, the screen says so to assistive technology.
+  main.setAttribute('aria-busy', String(BUSY_SCREENS.has(S.screen)));
   const oldCards = main.querySelector('.cards');
   const cardsTop = oldCards ? oldCards.scrollTop : 0;
   const before = slideState(main);
@@ -3452,9 +3457,16 @@ function reveal() {
   Promise.race([fonts, new Promise((r) => setTimeout(r, 800))]).then(show, show);
 }
 
+// The controller button each hint glyph stands for, for its accessible name.
+const BUTTON_NAMES = {
+  cross: N_('Cross'), circle: N_('Circle'), square: N_('Square'), triangle: N_('Triangle'),
+  options: N_('Options'), dpad: N_('D-pad'), lstick: N_('Left stick'),
+};
+
 function hint(glyph, label, a) {
-  const at = a ? ` data-act="hint" data-a="${a}"` : '';
-  return `<div class="hint"${at}>${GLYPH[glyph]}<span>${esc(label)}</span></div>`;
+  const at = a ? ` data-act="hint" data-a="${a}" role="button"` : '';
+  const name = BUTTON_NAMES[glyph] ? t('{button}: {action}', { button: t(BUTTON_NAMES[glyph]), action: label }) : label;
+  return `<div class="hint"${at} aria-label="${esc(name)}">${GLYPH[glyph]}<span>${esc(label)}</span></div>`;
 }
 
 function header(title, sub, tabs) {
@@ -3466,8 +3478,8 @@ function header(title, sub, tabs) {
     const names = [t('Folders'), t('Biggest Files'), t('Games'), t('Apps'), t('Clean Up')];
     // The lit tab's background: one pill, drawn where it last was, which
     // placeTabPill then slides to the tab now lit.
-    h += `<div class="abs tabs">${GLYPH.l1}<div class="track"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
-      ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}">${esc(names[k])}</div>`).join('')}
+    h += `<div class="abs tabs">${GLYPH.l1}<div class="track" role="tablist"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
+      ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}" role="tab" aria-selected="${S.tab === k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
   if (st && st.total) {
@@ -3484,7 +3496,8 @@ function renderHome() {
     <div class="abs cards">`;
   const card = (s, i) => {
     const used = s.total ? 1 - s.free / s.total : 0;
-    return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}">
+    return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}" role="button"
+      aria-label="${esc(t('Scan {drive}', { drive: ts(s.name) }))}">
       <div class="ico">${driveIcon(s.kind)}</div>
       <div class="name ellipsis">${esc(ts(s.name))}</div>
       <div class="path ellipsis">${esc(s.path)}</div>
@@ -3567,7 +3580,7 @@ function renderProgress(op) {
   if (op === 'scan') {
     h = `<div class="abs spinner"></div>
       <div class="abs spin-label">${fmtSize(p.bytes || 0)}</div>
-      <div class="abs big-label">${esc(t('Scanning {drive}', { drive: S.storage ? ts(S.storage.name) : '' }))}</div>
+      <div class="abs big-label" role="status">${esc(t('Scanning {drive}', { drive: S.storage ? ts(S.storage.name) : '' }))}</div>
       <div class="abs mid-label">${esc(tn(p.items || 0, '{n} item found', '{n} items found'))}</div>
       <div class="abs path-label ellipsis">${esc(p.current || '')}</div>`;
     return [h, hint('circle', t('Cancel'), 'back')];
@@ -3989,7 +4002,7 @@ function crumbTitle(parts, tid, meta) {
   }
   const tidHtml = tid ? `<span class="tid">${esc(tid)}</span>` : '';
   return h + `<div class="abs ptrow"><div class="crumbs"><b>${cur.replace(/<[^>]*>/g, '')}</b>${tidHtml}</div>
-    <div class="meta">${meta}</div></div>`;
+    <div class="meta" role="status">${meta}</div></div>`;
 }
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
