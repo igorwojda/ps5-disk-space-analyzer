@@ -35,14 +35,14 @@ jobs:
       # Like Gradle's cache: restore ~/.ps5-payload-sdk (the PS5 SDK, unpacked LLVM
       # and the ps5toolchainw script), let `make toolchain` fetch only what the
       # restored copy lacks, then save it. A version change in
-      # ps5-payload-toolchain.properties misses the key, so the new versions are
+      # ps5-payload-dev-toolchain.properties misses the key, so the new versions are
       # downloaded once and saved under the new key, without the old ones.
       - name: Restore toolchain cache
         id: cache
         uses: actions/cache/restore@v6
         with:
           path: ~/.ps5-payload-sdk
-          key: ps5-payload-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ps5-payload-toolchain.properties') }}
+          key: ps5-payload-dev-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ps5-payload-dev-toolchain.properties') }}
 
       - name: Install toolchain
         id: toolchain

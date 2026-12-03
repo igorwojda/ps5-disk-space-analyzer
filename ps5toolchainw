@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ps5-payload-toolchain wrapper: https://github.com/igorwojda/ps5-payload-toolchain
+# ps5-payload-dev-toolchain wrapper: https://github.com/igorwojda/ps5-payload-dev-toolchain
 #
-# Commit this file and ps5-payload-toolchain.properties next to it. Like the
+# Commit this file and ps5-payload-dev-toolchain.properties next to it. Like the
 # Gradle wrapper, it fetches the pinned release of the toolchain script once per
 # machine, verifies its checksum and runs it with the pinned SDK and LLVM
 # versions:
@@ -10,11 +10,11 @@
 #   ./ps5toolchainw resolve    print PS5_PAYLOAD_SDK=, LLVM_CONFIG=, LLVM_LIB_DIR=
 #
 # PS5_PAYLOAD_SDK_HOME moves the cache (default ~/.ps5-payload-sdk).
-# PS5_PAYLOAD_TOOLCHAIN_SCRIPT runs a local toolchain.sh instead of the release.
+# PS5_PAYLOAD_DEV_TOOLCHAIN_SCRIPT runs a local toolchain.sh instead of the release.
 set -euo pipefail
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-props=$dir/ps5-payload-toolchain.properties
+props=$dir/ps5-payload-dev-toolchain.properties
 [ -f "$props" ] || { echo "ps5toolchainw: $props not found" >&2; exit 1; }
 
 prop() {
@@ -25,19 +25,19 @@ prop() {
 }
 
 toolchain_version=$(prop toolchainVersion)
-sdk_version=$(prop sdkVersion)
+sdk_version=$(prop ps5PayloadDev)
 llvm_version=$(prop llvmVersion)
 home=${PS5_PAYLOAD_SDK_HOME:-$HOME/.ps5-payload-sdk}
 export PS5_PAYLOAD_SDK_HOME=$home
 
-script=${PS5_PAYLOAD_TOOLCHAIN_SCRIPT:-}
+script=${PS5_PAYLOAD_DEV_TOOLCHAIN_SCRIPT:-}
 if [ -z "$script" ]; then
   install_dir=$home/wrapper/$toolchain_version
   script=$install_dir/toolchain.sh
   if [ ! -x "$script" ]; then
-    asset=ps5-payload-toolchain-$toolchain_version.tar.gz
-    url=https://github.com/igorwojda/ps5-payload-toolchain/releases/download/v$toolchain_version/$asset
-    echo "ps5toolchainw: downloading ps5-payload-toolchain $toolchain_version" >&2
+    asset=ps5-payload-dev-toolchain-$toolchain_version.tar.gz
+    url=https://github.com/igorwojda/ps5-payload-dev-toolchain/releases/download/v$toolchain_version/$asset
+    echo "ps5toolchainw: downloading ps5-payload-dev-toolchain $toolchain_version" >&2
     mkdir -p "$home/wrapper"
     tmp=$(mktemp -d "$home/wrapper/.download.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT

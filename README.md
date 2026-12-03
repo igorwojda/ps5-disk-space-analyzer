@@ -90,8 +90,8 @@ it is not encrypted on the way.
 ## Build from source
 
 Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK
-versions are pinned in `ps5-payload-toolchain.properties`. `ps5toolchainw`
-([ps5-payload-toolchain](https://github.com/igorwojda/ps5-payload-toolchain))
+versions are pinned in `ps5-payload-dev-toolchain.properties`. `ps5toolchainw`
+([ps5-payload-dev-toolchain](https://github.com/igorwojda/ps5-payload-dev-toolchain))
 installs them once per machine into `~/.ps5-payload-sdk`, shared by every clone,
 worktree and PS5 payload project.
 
