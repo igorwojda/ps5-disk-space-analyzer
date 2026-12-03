@@ -4286,7 +4286,6 @@ function renderSettings() {
     return cards ? `<div class="group-title">${esc(t(title))}${icon}</div><div class="grid">${cards}</div>` : '';
   }).join('');
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
-    <div class="abs home-sub">${esc(t('Changes apply at once and are kept on the console for every device.'))}</div>
     <div class="abs cards set-cards">${sections}</div>`;
   const d = list[S.sfocus];
   const verb = !d || (d.key === 'password' && settings.password) ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
