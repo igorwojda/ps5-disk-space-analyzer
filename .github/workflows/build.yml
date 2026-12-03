@@ -24,8 +24,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skips the build and tests when a change touches only docs (Markdown, docs/,
+  # .claude/, assets/, LICENSE, ...; see igorwojda/gha-detect-code-changes).
+  # The jobs are skipped, not filtered out with `paths-ignore`: the ruleset
+  # requires their checks, and a skipped job passes one while a workflow that
+  # never ran leaves the PR waiting forever. A release build (workflow_call
+  # from release.yml) and a manual run always build.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - name: List changed files
+        id: diff
+        uses: igorwojda/gha-detect-code-changes@v1
+
   ps5:
     name: Build PS5 payload
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +93,8 @@ jobs:
 
   cleanup-rules:
     name: Test Clean Up rules
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
