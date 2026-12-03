@@ -17,7 +17,9 @@ After changing text, run `node scripts/i18n.mjs check` and read only its `source
 
 ## Version
 
-`project(disk-space-analyzer VERSION X.Y.Z)` in `CMakeLists.txt` stays as it is. The Release workflow owns it and bumps it in the release itself.
+`project(disk-space-analyzer VERSION X.Y.Z)` in `CMakeLists.txt` stays as it is: it is the last release, and the Release workflow owns it and bumps it in the release itself.
+
+Every build but a release is a development build: it reports the next patch, `-dev` and its build id, for example `1.6.2-dev+3f9c2a1` after release `1.6.1` (`make version`). The build id (`make build-id`) is made from the sources, uncommitted changes included, so the same code gives the same id in every worktree. `/api/info` reports both (`version`, `build`), and `make deploy` uses the build id to skip a build the console already runs. Only the Release workflow builds a release (`make package RELEASE=1`), which reports plain `X.Y.Z`. See `scripts/build_id.py`.
 
 ## Done
 

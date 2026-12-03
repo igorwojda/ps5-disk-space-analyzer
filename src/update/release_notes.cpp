@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "build_info.h"
 #include "https.h"
 #include "update/json.h"
 #include "update/version.h"
@@ -33,7 +34,7 @@ bool FetchReleaseNotes(const std::string& latest, std::vector<ReleaseNote>* out,
     size_t end = i + 1 < tags.size() ? tags[i + 1] : body.size();
     std::string one = body.substr(tags[i], end - tags[i]);
     std::string v = StripV(JsonString(one, "tag_name"));
-    if (CompareVersions(v, APP_VERSION) <= 0 || CompareVersions(v, latest) > 0) continue;
+    if (CompareVersions(v, AppVersion()) <= 0 || CompareVersions(v, latest) > 0) continue;
     std::string text = JsonString(one, "body");
     text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
     out->push_back({v, text});

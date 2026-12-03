@@ -107,6 +107,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       ref: ${{ needs.bump.outputs.sha }}
+      release: true
 
   release:
     name: Create release

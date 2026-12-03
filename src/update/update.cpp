@@ -6,6 +6,7 @@
 #include <ctime>
 #include <mutex>
 
+#include "build_info.h"
 #include "http.h"
 #include "system.h"
 #include "update/payload_manager.h"
@@ -83,7 +84,7 @@ void* CheckThread(void*) {
   bool managed = pldmgr::FindCopy(refresh, &copy, &reach);
   bool answered = reach == pldmgr::Reach::kAnswered;
   bool ok = !managed || !copy.latest.empty();
-  bool newer = managed && ok && CompareVersions(copy.latest, APP_VERSION) > 0;
+  bool newer = managed && ok && CompareVersions(copy.latest, AppVersion()) > 0;
   if (newer) ReadNotes(copy.latest);
 
   std::lock_guard<std::mutex> lock(g.mu);
@@ -105,7 +106,7 @@ void* CheckThread(void*) {
     return nullptr;
   }
   if (managed)
-    Log("update check: latest %s, running %s%s", copy.latest.c_str(), APP_VERSION, newer ? ": update available" : "");
+    Log("update check: latest %s, running %s%s", copy.latest.c_str(), AppVersion(), newer ? ": update available" : "");
   if (Busy()) return nullptr;
   g.slot = copy.slot;
   g.latest = copy.latest;
@@ -127,7 +128,7 @@ bool Install(std::string* err) {
   std::string version;
   if (!pldmgr::Update(&slot, &version, err)) return false;
   // Starting a copy that is not newer would replace this one with it.
-  if (CompareVersions(version, APP_VERSION) <= 0) {
+  if (CompareVersions(version, AppVersion()) <= 0) {
     *err = "Payload Manager has v" + version + ", which is not newer than this version";
     return false;
   }
@@ -186,7 +187,7 @@ UpdateStatus GetUpdateStatus(UpdateCheck check) {
   s.checking = g.checking;
   s.unmanaged = g.unmanaged;
   s.pldmgr = g.pldmgr;
-  s.current = APP_VERSION;
+  s.current = AppVersion();
   s.latest = g.latest;
   s.error = g.error;
   if (g.notes_for == g.latest) s.notes = g.notes;

@@ -19,28 +19,26 @@ The ports the console exposes:
 
 1. **Set the host.** Use the console IP from memory, or ask the user for it: `PS5=<ps5-ip>`. Done when `curl -s -m 3 http://$PS5:8084/processes_list` answers. No answer means the console is off, in rest mode or not jailbroken: ask the user to wake it and run the jailbreak, then retry.
 
-2. **Build.** `make ps5`. Done when `build-ps5/disk-space-analyzer.elf` has a fresh timestamp.
+2. **Take your turn.** Other agents may test on the same console. When PhantomTester runs on it (`http://$PS5:9933/mcp`), call its `console_lock holder=<a name unique to you>` and keep the lease id it returns; when it says the console is in use, call it again with `wait_s=300`. Done when you hold a lease, or PhantomTester does not answer (nobody to take turns with).
 
-3. **Upload and load** through the Payload Manager. The version comes from `project(... VERSION X.Y.Z)` in `CMakeLists.txt`.
+3. **Deploy.** `make deploy PS5_HOST=$PS5 LEASE=<lease id>` builds the ELF, checks the lease, and uploads it through Payload Manager only when the console runs another build: `/api/info` reports `build`, the same id as `make build-id`. Another agent may have deployed its own build while you did not hold the console, so run it after every `console_lock`, before you test. It uploads as `disk-space-analyzer-vX.Y.Z.elf` into the slot `local/disk-space-analyzer` (falls back to elfldr on 9021 when 8084 is down), starts it, and waits until `/api/info` reports the new build. Done when it prints `the console runs build <id>` or `the console already runs build <id>`.
 
-   ```sh
-   curl -X POST -H "X-PLDMGR-Request: 1" -H "Content-Type: application/octet-stream" \
-     --data-binary @build-ps5/disk-space-analyzer.elf \
-     "http://$PS5:8084/manage:upload?filename=disk-space-analyzer-vX.Y.Z.elf&mode=replace"
-   curl -X POST -H "X-PLDMGR-Request: 1" "http://$PS5:8084/loadpayload:local/disk-space-analyzer"
-   ```
+   Without `LEASE` it refuses while an agent holds the console. `FORCE=1` uploads anyway: only when the user asks, or that agent is gone.
 
-   `mode=replace` overwrites the slot `local/disk-space-analyzer`. Use `mode=new` only when that slot does not exist yet. Done when both calls succeed.
+4. **Release the console** when your testing is done: PhantomTester's `console_unlock holder=<lease id>`.
 
-   **Fallback, port 8084 down:** send straight to elfldr. `make send` needs `socat`, which the Mac lacks, so use `nc`:
+### Manual steps
 
-   ```sh
-   nc -w 5 $PS5 9021 < build-ps5/disk-space-analyzer.elf
-   ```
+What `make deploy` does, for when it cannot run. The upload filename carries the last release's version (`make version RELEASE=1`):
 
-   Port 9021 is sometimes closed to the LAN while elfldr still runs (the Payload Manager reaches it on 127.0.0.1). Then 8084 is the only way in.
+```sh
+curl -X POST -H "X-PLDMGR-Request: 1" -H "Content-Type: application/octet-stream" \
+  --data-binary @build-ps5/disk-space-analyzer.elf \
+  "http://$PS5:8084/manage:upload?filename=disk-space-analyzer-vX.Y.Z.elf&mode=replace"
+curl -X POST -H "X-PLDMGR-Request: 1" "http://$PS5:8084/loadpayload:local/disk-space-analyzer"
+```
 
-4. **Verify.** The new ELF stops the older running instance by itself. `curl http://$PS5:8833/api/info` shows the version just built. Give it a few seconds to start. Done when the version matches `CMakeLists.txt`.
+`mode=replace` overwrites the slot `local/disk-space-analyzer`. Use `mode=new` only when that slot does not exist yet. Port 8084 down: `nc -w 5 $PS5 9021 < build-ps5/disk-space-analyzer.elf` (`make send` needs `socat`, which the Mac lacks). Port 9021 is sometimes closed to the LAN while elfldr still runs (the Payload Manager reaches it on 127.0.0.1); then 8084 is the only way in.
 
 ## Gotchas
 

@@ -12,6 +12,10 @@ on:
         description: "Git ref to build"
         type: string
         required: true
+      release:
+        description: "A release build: version X.Y.Z, not X.Y.Z-dev+<build id>"
+        type: boolean
+        default: false
 
 # A new push to a pull request replaces its running build. Builds of main and
 # releases always finish.
@@ -50,7 +54,7 @@ jobs:
         run: make toolchain
 
       - name: Build
-        run: make package
+        run: make package ${{ inputs.release && 'RELEASE=1' || '' }}
 
       # Also after a failed build: the toolchain itself installed fine.
       - name: Save toolchain cache
