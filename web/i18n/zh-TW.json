@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "僅為推測：刪除風險自負",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "屬於使用者設定檔：可能包含遊戲存檔。獎盃會保留。",
   "Part of a user profile. Game saves and trophies are kept.": "屬於使用者設定檔。遊戲存檔和獎盃會保留。",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} 在掃描後有變動，因此未移動。請重新掃描確認。"
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} 在掃描後有變動，因此未移動。請重新掃描確認。",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "方向按鈕",
+  "Left stick": "左類比搖桿",
+  "{button}: {action}": "{button}：{action}",
+  "Scan {drive}": "掃描{drive}"
 }

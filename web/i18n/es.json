@@ -827,5 +827,14 @@
   "Best guesses only: delete at your own risk": "Solo son suposiciones: elimina bajo tu propio riesgo",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Parte de un perfil de usuario: puede contener datos guardados. Los trofeos se conservan.",
   "Part of a user profile. Game saves and trophies are kept.": "Parte de un perfil de usuario. Los datos guardados y los trofeos se conservan.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} cambió desde el análisis, así que no se movió. Vuelve a analizar para comprobarlo."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} cambió desde el análisis, así que no se movió. Vuelve a analizar para comprobarlo.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Botones de dirección",
+  "Left stick": "Joystick izquierdo",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "Analizar {drive}"
 }

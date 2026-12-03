@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "เป็นเพียงการคาดเดา: ลบโดยยอมรับความเสี่ยงเอง",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "เป็นส่วนหนึ่งของโปรไฟล์ผู้ใช้: อาจมีข้อมูลที่บันทึกของเกม ถ้วยรางวัลจะถูกเก็บไว้",
   "Part of a user profile. Game saves and trophies are kept.": "เป็นส่วนหนึ่งของโปรไฟล์ผู้ใช้ ข้อมูลที่บันทึกของเกมและถ้วยรางวัลจะถูกเก็บไว้",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} เปลี่ยนไปหลังการสแกน จึงไม่ได้ย้าย สแกนอีกครั้งเพื่อตรวจสอบ"
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} เปลี่ยนไปหลังการสแกน จึงไม่ได้ย้าย สแกนอีกครั้งเพื่อตรวจสอบ",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "ปุ่มทิศทาง",
+  "Left stick": "แท่งอนาล็อกซ้าย",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "สแกน {drive}"
 }

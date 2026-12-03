@@ -892,5 +892,14 @@
   "Best guesses only: delete at your own risk": "To tylko przypuszczenia: usuwasz na własne ryzyko",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Część profilu użytkownika: może zawierać zapisy gier. Trofea są zachowywane.",
   "Part of a user profile. Game saves and trophies are kept.": "Część profilu użytkownika. Zapisy gier i trofea są zachowywane.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} zmienił się od skanowania, więc nie został przeniesiony. Zeskanuj ponownie, aby to sprawdzić."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} zmienił się od skanowania, więc nie został przeniesiony. Zeskanuj ponownie, aby to sprawdzić.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Przyciski kierunkowe",
+  "Left stick": "Lewa gałka",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "Skanuj: {drive}"
 }

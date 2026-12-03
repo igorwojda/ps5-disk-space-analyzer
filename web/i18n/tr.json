@@ -762,5 +762,14 @@
   "Best guesses only: delete at your own risk": "Yalnızca tahmin: silme riski size aittir",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Bir kullanıcı profilinin parçası: oyun kayıtları içerebilir. Kupalar korunur.",
   "Part of a user profile. Game saves and trophies are kept.": "Bir kullanıcı profilinin parçası. Oyun kayıtları ve kupalar korunur.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} taramadan sonra değişti, bu yüzden taşınmadı. Kontrol etmek için yeniden tarayın."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} taramadan sonra değişti, bu yüzden taşınmadı. Kontrol etmek için yeniden tarayın.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Yön tuşları",
+  "Left stick": "Sol çubuk",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "{drive} tara"
 }

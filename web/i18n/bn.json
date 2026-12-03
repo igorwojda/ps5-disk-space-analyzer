@@ -762,5 +762,14 @@
   "Best guesses only: delete at your own risk": "শুধু অনুমান: নিজের ঝুঁকিতে মুছুন",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "একটি ইউজার প্রোফাইলের অংশ: এতে গেম সেভ থাকতে পারে। ট্রফি রেখে দেওয়া হয়।",
   "Part of a user profile. Game saves and trophies are kept.": "একটি ইউজার প্রোফাইলের অংশ। গেম সেভ আর ট্রফি রেখে দেওয়া হয়।",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "স্ক্যানের পর থেকে {name} বদলেছে, তাই এটি সরানো হয়নি। যাচাই করতে আবার স্ক্যান করুন।"
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "স্ক্যানের পর থেকে {name} বদলেছে, তাই এটি সরানো হয়নি। যাচাই করতে আবার স্ক্যান করুন।",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "ডি-প্যাড",
+  "Left stick": "বাম স্টিক",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "{drive} স্ক্যান করুন"
 }

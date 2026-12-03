@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "Hanya perkiraan: hapus dengan risiko sendiri",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "Bagian dari profil pengguna: bisa berisi data tersimpan game. Trofi dipertahankan.",
   "Part of a user profile. Game saves and trophies are kept.": "Bagian dari profil pengguna. Data tersimpan game dan trofi dipertahankan.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} berubah sejak pemindaian, jadi tidak dipindahkan. Pindai lagi untuk memeriksanya."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} berubah sejak pemindaian, jadi tidak dipindahkan. Pindai lagi untuk memeriksanya.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "Tombol arah",
+  "Left stick": "Stik kiri",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "Pindai {drive}"
 }

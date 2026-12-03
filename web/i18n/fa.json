@@ -762,5 +762,14 @@
   "Best guesses only: delete at your own risk": "فقط حدس است: حذف با مسئولیت خودتان",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "بخشی از نمایهٔ کاربر: ممکن است ذخیره‌های بازی را در خود داشته باشد. تروفی‌ها نگه داشته می‌شوند.",
   "Part of a user profile. Game saves and trophies are kept.": "بخشی از نمایهٔ کاربر. ذخیره‌های بازی و تروفی‌ها نگه داشته می‌شوند.",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} از زمان اسکن تغییر کرده، پس منتقل نشد. برای بررسی دوباره اسکن کنید."
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} از زمان اسکن تغییر کرده، پس منتقل نشد. برای بررسی دوباره اسکن کنید.",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "دکمه‌های جهت",
+  "Left stick": "استیک چپ",
+  "{button}: {action}": "{button}: {action}",
+  "Scan {drive}": "اسکن {drive}"
 }

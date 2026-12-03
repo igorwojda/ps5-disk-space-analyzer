@@ -697,5 +697,14 @@
   "Best guesses only: delete at your own risk": "仅为推测：删除风险自负",
   "Part of a user profile: it can hold game saves. Trophies are kept.": "属于用户配置文件：可能包含游戏存档。奖杯会保留。",
   "Part of a user profile. Game saves and trophies are kept.": "属于用户配置文件。游戏存档和奖杯会保留。",
-  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} 在扫描后有改动，因此未移动。请重新扫描确认。"
+  "{name} changed since the scan, so it was not moved. Scan again to check it.": "{name} 在扫描后有改动，因此未移动。请重新扫描确认。",
+  "Cross": "Cross",
+  "Circle": "Circle",
+  "Square": "Square",
+  "Triangle": "Triangle",
+  "Options": "Options",
+  "D-pad": "方向键",
+  "Left stick": "左摇杆",
+  "{button}: {action}": "{button}：{action}",
+  "Scan {drive}": "扫描{drive}"
 }
