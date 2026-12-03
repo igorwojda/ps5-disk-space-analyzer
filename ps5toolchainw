@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# ps5-payload-toolchain wrapper: https://github.com/igorwojda/ps5-payload-toolchain
+#
+# Commit this file and ps5-payload-toolchain.properties next to it. Like the
+# Gradle wrapper, it fetches the pinned release of the toolchain script once per
+# machine, verifies its checksum and runs it with the pinned SDK and LLVM
+# versions:
+#
+#   ./ps5toolchainw install    download the SDK and LLVM unless already there
+#   ./ps5toolchainw resolve    print PS5_PAYLOAD_SDK=, LLVM_CONFIG=, LLVM_LIB_DIR=
+#
+# PS5_PAYLOAD_SDK_HOME moves the cache (default ~/.ps5-payload-sdk).
+# PS5_PAYLOAD_TOOLCHAIN_SCRIPT runs a local toolchain.sh instead of the release.
+set -euo pipefail
+
+dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+props=$dir/ps5-payload-toolchain.properties
+[ -f "$props" ] || { echo "ps5toolchainw: $props not found" >&2; exit 1; }
+
+prop() {
+  local value
+  value=$(sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" "$props" | tail -n 1 | sed 's/#.*//' | tr -d '[:space:]')
+  [ -n "$value" ] || { echo "ps5toolchainw: no $1 in $props" >&2; exit 1; }
+  echo "$value"
+}
+
+toolchain_version=$(prop toolchainVersion)
+sdk_version=$(prop sdkVersion)
+llvm_version=$(prop llvmVersion)
+home=${PS5_PAYLOAD_SDK_HOME:-$HOME/.ps5-payload-sdk}
+export PS5_PAYLOAD_SDK_HOME=$home
+
+script=${PS5_PAYLOAD_TOOLCHAIN_SCRIPT:-}
+if [ -z "$script" ]; then
+  install_dir=$home/wrapper/$toolchain_version
+  script=$install_dir/toolchain.sh
+  if [ ! -x "$script" ]; then
+    asset=ps5-payload-toolchain-$toolchain_version.tar.gz
+    url=https://github.com/igorwojda/ps5-payload-toolchain/releases/download/v$toolchain_version/$asset
+    echo "ps5toolchainw: downloading ps5-payload-toolchain $toolchain_version" >&2
+    mkdir -p "$home/wrapper"
+    tmp=$(mktemp -d "$home/wrapper/.download.XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL --retry 3 "$url" -o "$tmp/$asset"
+    curl -fsSL --retry 3 "$url.sha256" -o "$tmp/$asset.sha256"
+    if command -v sha256sum > /dev/null; then
+      (cd "$tmp" && sha256sum --check --quiet "$asset.sha256")
+    else
+      (cd "$tmp" && shasum -a 256 --check --quiet "$asset.sha256")
+    fi
+    mkdir "$tmp/root"
+    tar xzf "$tmp/$asset" -C "$tmp/root"
+    [ -x "$tmp/root/toolchain.sh" ] || { echo "ps5toolchainw: $asset has no toolchain.sh" >&2; exit 1; }
+    # Another project may have fetched the same version meanwhile.
+    [ -x "$script" ] || { rm -rf "$install_dir"; mv "$tmp/root" "$install_dir"; }
+  fi
+fi
+
+[ $# -gt 0 ] || set -- resolve
+cmd=$1
+shift
+exec "$script" "$cmd" --sdk-version "$sdk_version" --llvm-version "$llvm_version" "$@"
