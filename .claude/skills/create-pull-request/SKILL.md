@@ -11,40 +11,31 @@ A PR that changes what the player sees carries a **before/after preview**: scree
 
 1. **Classify the change.** `git diff --name-only origin/main...` touching `web/` (layout, styles, text, icons, fonts), or `src/` code whose output the UI shows, is a **UI change**. Everything else (CI, build, scripts, skills, payload-only behaviour) skips steps 3 to 5. Done when the change is classified.
 
-2. **Open the PR.** Push the branch and run `gh pr create --base main`. Write the body the way recent PRs do (`gh pr list --state merged -L 5 --json body`): a short summary of what the player now sees, then `## Changes` (per file), `## Before / after`, `## Testing`. Before/after with screenshots comes in step 5; meanwhile, a table of states (as in #29 or #32) fills that section. Done when `gh pr view` shows the PR and its number `<N>`.
+2. **Open the PR.** Push the branch and run `gh pr create --base main`. Write the body the way recent PRs do (`gh pr list --state merged -L 5 --json body`): a short summary of what the player now sees, then `## Changes` (per file), `## Before / after`, `## Testing`. Before/after with screenshots comes in steps 4 and 5; meanwhile, a table of states (as in #29 or #32) fills that section. Done when `gh pr view` shows the PR and its number `<N>`.
 
 3. **Take the screenshots** of `origin/main` (**before**) and the branch (**after**), with the steps in [Screenshots](#screenshots) below. Done when each pair shows the change: Read every PNG, and the before image shows the old look while the after image shows the new one. An identical pair means the steps never reached the changed screen; fix the steps and take them again.
 
-4. **Upload** the PNGs to the `pr-assets` branch, one folder per PR. That branch holds only PR images, never merges, and keeps them out of `main`.
-
-   ```sh
-   git fetch origin pr-assets
-   git worktree add --detach .context/pr-assets origin/pr-assets
-   mkdir -p .context/pr-assets/pr-<N>
-   cp .context/pr-shots/out/before/<name>.png .context/pr-assets/pr-<N>/before-<name>.png
-   cp .context/pr-shots/out/after/<name>.png  .context/pr-assets/pr-<N>/after-<name>.png
-   git -C .context/pr-assets add pr-<N>
-   git -C .context/pr-assets commit -m "Screenshots for PR #<N>"
-   git -C .context/pr-assets push origin HEAD:pr-assets
-   git -C .context/pr-assets rev-parse HEAD   # <sha> for the links
-   git worktree remove .context/pr-assets
-   ```
-
-   Done when `curl -sI https://raw.githubusercontent.com/igorwojda/ps5-disk-space-analyzer/<sha>/pr-<N>/after-<name>.png` answers `200`.
-
-5. **Put the preview in the body** under `## Before / after`, linking images by the commit `<sha>` (a branch link changes as `pr-assets` grows):
+4. **Write the preview** into the body under `## Before / after`. Save the whole PR body (`gh pr view <N> --json body --jq .body`) as `.context/pr-shots/out/body.md`, next to the `before/` and `after/` folders, and point each image at its local file with a Markdown reference:
 
    ```markdown
    | Before | After |
    |---|---|
-   | <img src="https://raw.githubusercontent.com/igorwojda/ps5-disk-space-analyzer/<sha>/pr-<N>/before-<name>.png" width="480"> | <img src="…/after-<name>.png" width="480"> |
+   | ![Before: Games tab](./before/<name>.png) | ![After: Games tab](./after/<name>.png) |
    ```
 
    - One row per screen. The pair that shows the change best goes first; further pairs go in a `<details><summary>…</summary>` block under it (PR #34 is the model).
    - A screen that is new in this PR has no before: write `—` in that cell.
    - A one-line caption above the table names the state shown (tab, focused row, dialog).
+   - Use `![alt](./path)`, not `<img src="./path">`: `gh` rewrites only Markdown references, and appends an HTML-referenced file to the end of the body instead.
 
-   Update the body with `gh pr edit <N> --body-file <file>`. Done when `gh pr view <N> --json body` has a table whose links all answer `200`.
+5. **Upload the images into the PR.** `gh pr edit --attach` uploads each file as a GitHub attachment and rewrites its reference in the body to the uploaded URL. Images stay out of the repo.
+
+   ```sh
+   cd .context/pr-shots/out
+   gh pr edit <N> --body-file body.md --attach ./before/<name>.png --attach ./after/<name>.png
+   ```
+
+   Pass one `--attach` per referenced PNG. Done when `gh pr view <N> --json body` shows only `https://github.com/user-attachments/assets/…` image links, none with `./`, and nothing appended below `## Testing`.
 
 6. **Clean up**: stop both servers (`pkill -f 'disk-space-analyzer --port 890[01]'`) and `git worktree remove --force .context/before`. Done when `git worktree list` shows no `.context` entry.
 
