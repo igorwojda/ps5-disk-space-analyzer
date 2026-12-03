@@ -27,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ID_LEN = 7  # git's short commit length: two different builds match 1 time in 268 million
 BUILD_INPUTS = ["src", "web", "assets", "vendor", "patches", "cmake", "CMakeLists.txt", "Makefile"]
@@ -79,6 +80,10 @@ def write_header(path, ident, ver):
     except OSError:
         pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # A new header is dated a second later: CMake's Makefiles run on make 3.81 on
+    # macOS, which compares whole seconds, and a header written in the second its
+    # object was built in would leave the old id in the payload.
+    time.sleep(1)
     with open(path + ".tmp", "w") as f:
         f.write(text)
     os.replace(path + ".tmp", path)
