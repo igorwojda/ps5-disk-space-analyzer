@@ -25,6 +25,8 @@
 // Browse lists have a menu bar above them (Select All, Sort, Show on Biggest
 // Files, Rescan, then the Map or Rings button at the bar's right end):
 // Up from the first row moves focus into it, Down goes back to the list.
+// Up from the menu bar moves focus onto the tabs, where Left and Right switch
+// tab like L1 and R1; Down goes back to the menu bar.
 //   Left stick / mouse      cursor: hover focuses, Cross/click acts on what is under it
 // The Gamepad API is used when the browser offers it; otherwise the PS5
 // browser's own key events and cursor clicks do the job. The PS5 browser
@@ -655,6 +657,8 @@ function openAbout() {
 
 // ================================================================ state
 
+const TABS = -2;  // S.mfocus while the tab bar has the focus
+
 const S = {
   screen: 'home',
   storages: [], hfocus: 0, hbtn: 0, hreveal: false,
@@ -673,7 +677,7 @@ const S = {
   marked: new Map(),  // path -> item
   rfocus: 0, rscroll: 0,
   rbtn: -1,           // review: focused button (RBTN), -1 = the list
-  mfocus: -1,         // browse: focused menu bar button (menuItems()), -1 = the list
+  mfocus: -1,         // browse: focused menu bar button (menuItems()), -1 = the list, TABS = the tab bar
   mauto: false,       // browse: the menu bar has the focus only because the list is empty
   clip: null,         // cut items waiting for a destination folder, on any storage
   clipFrom: null,     // ... and the storage they were cut on
@@ -1360,8 +1364,8 @@ function menuItems() {
 // (S.mauto: put there for that); it goes back to the list once it has rows.
 function fitMenuFocus() {
   const empty = !browseList().list.length;
-  if (empty && S.mfocus < 0) { S.mfocus = 0; S.mauto = true; }
-  else if (!empty && S.mauto) { S.mfocus = -1; S.mauto = false; }
+  if (empty && S.mfocus === -1) { S.mfocus = 0; S.mauto = true; }
+  else if (!empty && S.mauto) { if (S.mfocus >= 0) S.mfocus = -1; S.mauto = false; }
 }
 
 function menuInput(a) {
@@ -1369,10 +1373,26 @@ function menuInput(a) {
   const empty = !browseList().list.length;
   if (a === 'left') S.mfocus = Math.max(0, S.mfocus - 1);
   else if (a === 'right') S.mfocus = Math.min(items.length - 1, S.mfocus + 1);
+  else if (a === 'up') { S.mfocus = TABS; S.mauto = false; }
   // Back on an empty list does what it does on the list: up a folder, or leave.
   else if (a === 'back' && empty) { S.mfocus = -1; browseInput(a); return; }
   else if ((a === 'down' || a === 'back') && !empty) S.mfocus = -1;
   else if (a === 'confirm') { items[S.mfocus].run(); return; }
+  else return;
+  render();
+}
+
+// The tab bar, above the menu bar: Left and Right switch tab (no wrapping,
+// unlike L1 and R1), Down, Cross and Circle go back to the menu bar or the list.
+function tabsInput(a) {
+  const tabs = shownTabs(), k = tabs.indexOf(S.tab);
+  const empty = !browseList().list.length;
+  if (a === 'left' || a === 'right') {
+    const to = tabs[k + (a === 'right' ? 1 : -1)];
+    if (to == null) return;
+    setTab(to); S.hover = null;
+  } else if (a === 'down') S.mfocus = 0;
+  else if (a === 'confirm' || a === 'back') S.mfocus = empty ? 0 : -1;
   else return;
   render();
 }
@@ -2576,6 +2596,7 @@ function browseInput(a) {
   }
   if (a === 'menu') { openMenu(); return; }
   if (a === 'review') { if (S.clip) pasteHere(); else openReview(); return; }
+  if (S.mfocus === TABS) { tabsInput(a); return; }
   if (S.mfocus >= 0) { menuInput(a); return; }
   if (a === 'up') {
     const b = browseList();
@@ -2784,7 +2805,7 @@ function hover(el) {
   let changed = false;
   if (k === 'storage' && S.hfocus !== i) { S.hfocus = i; changed = true; }
   if (k === 'hbtn' && (S.hfocus !== Number(el.dataset.r) || S.hbtn !== i)) { S.hfocus = Number(el.dataset.r); S.hbtn = i; changed = true; }
-  if ((k === 'row' || k === 'check') && S.screen === 'browse' && S.mfocus >= 0) { S.mfocus = -1; changed = true; }
+  if ((k === 'row' || k === 'check') && S.screen === 'browse' && S.mfocus !== -1) { S.mfocus = -1; changed = true; }
   if (k === 'mbtn' && S.mfocus !== i) { S.mfocus = i; changed = true; }
   if (k === 'row' || k === 'check') {
     if (S.screen === 'review') { if (S.rfocus !== i || S.rbtn >= 0) { S.rfocus = i; S.rbtn = -1; changed = true; } }
@@ -3485,7 +3506,7 @@ function header(title, sub, tabs) {
     const names = [t('Folders'), t('Biggest Files'), t('Games'), t('Apps'), t('Clean Up')];
     // The lit tab's background: one pill, drawn where it last was, which
     // placeTabPill then slides to the tab now lit.
-    h += `<div class="abs tabs">${GLYPH.l1}<div class="track"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
+    h += `<div class="abs tabs${S.mfocus === TABS ? ' focus' : ''}">${GLYPH.l1}<div class="track"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
       ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
@@ -3863,7 +3884,7 @@ function renderBrowse() {
   } else if (S.tab === 1) {
     h += `<div class="abs panel-title">${esc(t('Biggest files'))}</div>
       <div class="abs panel-meta">${esc(topMeta(S.biggest.length))}${sortMeta()}</div>`;
-    h += wrapRows(S.biggest, 'bfocus', 'bscroll', BVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.bfocus, 1, 0), 'biggest');
+    h += wrapRows(S.biggest, 'bfocus', 'bscroll', BVIS, (x, i) => row(x, i, S.mfocus === -1 && i === S.bfocus, 1, 0), 'biggest');
     if (!S.biggest.length) h += `<div class="abs empty">${esc(noneMeta())}</div>`;
     h += scrollbar(S.bscroll, S.biggest.length, BVIS);
     const total = S.biggest.reduce((t, b) => t + b.size, 0);
@@ -3945,7 +3966,7 @@ function renderBrowse() {
       ${esc(tn(S.marked.size, '{n} selected · {size}', '{n} selected · {size}', { size: fmtSize(markedBytes()) }))} &nbsp; ${esc(t('Review'))}</div></div>`;
   } else {
     // A locked row in focus says why it has a lock instead.
-    const lock = S.mfocus < 0 ? lockReason(focusedItem()) : null;
+    const lock = S.mfocus === -1 ? lockReason(focusedItem()) : null;
     hints += `<div class="hint-right muted">${glyphText(lock ? t(lock[0]) : t('Press Square to select items to delete or move'))}</div>`;
   }
   return [h, hints];
@@ -4014,7 +4035,7 @@ function crumbTitle(parts, tid, meta) {
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, fk, sk) {
   let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
-  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus < 0 && i === S[fk], 0, n.size), `${sk}:${n.path}`, false);
+  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus === -1 && i === S[fk], 0, n.size), `${sk}:${n.path}`, false);
   if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
   h += scrollbar(S[sk], n.children.length);
   buildChart(n);
@@ -4028,7 +4049,7 @@ function renderCleanup() {
   const meta = S.clean.length ? `<span class="risk">${esc(t('Best guesses only: delete at your own risk'))}</span>`
     : counting ? esc(t('Looking for leftovers…')) : '';
   let h = `<div class="abs panel-title">${esc(t('Clean up'))}</div><div class="abs panel-meta">${meta}</div>`;
-  h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus < 0 && i === S.cfocus));
+  h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus === -1 && i === S.cfocus));
   if (!S.clean.length) {
     h += `<div class="abs empty">${counting ? esc(t('Looking for leftovers…')) : `${esc(t('No leftovers found on this storage'))}<div class="empty-sub">${esc(t('Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.'))}</div>`}</div>`;
   }
@@ -4056,7 +4077,7 @@ function renderGames() {
   if (g) {
     h = crumbTitle([`<span data-act="gcrumb">${esc(tabWord(t('Games'), t('Apps')))}</span>`, esc(g.name)], g.sub,
       `${fmtSize(g.size)} &middot; ${esc(tn(g.files, '{n} file', '{n} files'))}`);
-    h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.pfocus, 4, g.size)) + scrollbar(S.pscroll, g.parts.length, PVIS);
+    h += listRows(g.parts, S.pscroll, PVIS, (x, i) => row(x, i, S.mfocus === -1 && i === S.pfocus, 4, g.size)) + scrollbar(S.pscroll, g.parts.length, PVIS);
     buildChart({ id: g.cid, size: g.size, rings: g.parts.map((p) => ({ id: p.cid, name: p.name, cat: true, title: g.name, size: p.size, dir: true })) });
     return h;
   }
@@ -4066,7 +4087,7 @@ function renderGames() {
   h = `<div class="abs panel-title">${esc(tabWord(t('Games'), t('Apps')))}</div>
     <div class="abs panel-meta">${counting ? esc(t('Counting…'))
       : `${esc(tabWord(tn(n, '{n} game', '{n} games'), tn(n, '{n} app', '{n} apps')))} &middot; ${fmtSize(all.size)}${sortMeta()}`}</div>`;
-  h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus < 0 && i === S.gfocus, 3, all.size)) + scrollbar(S.gscroll, S.gameList.length, GVIS);
+  h += listRows(S.gameList, S.gscroll, GVIS, (x, i) => row(x, i, S.mfocus === -1 && i === S.gfocus, 3, all.size)) + scrollbar(S.gscroll, S.gameList.length, GVIS);
   if (!S.gameList.length) h += `<div class="abs empty">${esc(counting ? t('Counting data on all storages…') : tabWord(t('No games found'), t('No apps found')))}</div>`;
   if (S.gameList.length) {
     buildChart({ id: 'games', size: all.size, rings: S.gameList.map((x) => ({

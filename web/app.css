@@ -111,6 +111,8 @@ svg { display: block; }
 .tab { position: relative; padding: 0 26px; height: 60px; line-height: 60px; border-radius: 999px; font-size: calc(28px * var(--fs));
        font-weight: 700; color: var(--dim); transition: color .2s ease; }
 .tab.on { color: var(--text); }
+/* D-pad focus on the tab bar (app.js tabsInput): a ring round the lit tab's pill. */
+.tabs.focus .tpill { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 /* The lit tab's background, sliding from tab to tab (app.js placeTabPill). */
 .tpill { position: absolute; left: 0; top: 6px; height: 60px; border-radius: 999px; background: var(--accent);
          transition: transform .2s ease, width .2s ease; }
