@@ -120,23 +120,16 @@ jobs:
         with:
           name: disk-space-analyzer.elf
 
-      - name: Create release
+      - name: Name asset
         env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.bump.outputs.version }}
-          SHA: ${{ needs.bump.outputs.sha }}
-          NOTES: ${{ inputs.notes }}
-          DRAFT: ${{ inputs.draft }}
-        run: |
-          tag="v$VERSION"
-          elf="disk-space-analyzer-$tag.elf"
-          mv disk-space-analyzer.elf "$elf"
-          args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$tag")
-          [ "$DRAFT" = "true" ] && args+=(--draft)
-          if [ -n "$NOTES" ]; then
-            printf '%s\n' "$NOTES" > notes.md
-            args+=(--notes-file notes.md)
-          else
-            args+=(--generate-notes)
-          fi
-          gh release create "$tag" "$elf" "${args[@]}"
+        run: mv disk-space-analyzer.elf "disk-space-analyzer-v$VERSION.elf"
+
+      - name: Create release
+        uses: igorwojda/gha-release/publish@v1
+        with:
+          tag: v${{ needs.bump.outputs.version }}
+          target: ${{ needs.bump.outputs.sha }}
+          draft: ${{ inputs.draft }}
+          notes: ${{ inputs.notes }}
+          files: disk-space-analyzer-v${{ needs.bump.outputs.version }}.elf
