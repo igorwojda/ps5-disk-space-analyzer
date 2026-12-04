@@ -409,11 +409,13 @@ def main():
         ids = {x['path'][len(prefix):]: x['id'] for x in items if x['path'].startswith(prefix)}
         changed, same = 'data/del/changed.part', 'data/del/same.part'
         dumps = 'data/ps5-coredump-dumper/coredumps'
-        time.sleep(1.1)  # file times count whole seconds
-        with open(console.path('user/' + changed), 'ab') as f:
-            f.write(b'more')
-        with open(console.path('user/data/ps5-coredump-dumper/coredumps/CUSA90003_1/core.bin'), 'ab') as f:
-            f.write(b'more')
+        # File times count whole seconds, so a write in the scan's second would look
+        # unchanged: date the writes later instead of waiting for the clock.
+        later = int(time.time()) + 2
+        for rel in (changed, 'data/ps5-coredump-dumper/coredumps/CUSA90003_1/core.bin'):
+            with open(console.path('user/' + rel), 'ab') as f:
+                f.write(b'more')
+            os.utime(console.path('user/' + rel), (later, later))
         result = app.delete([ids[changed], ids[same], ids[dumps]])
         notes = ' | '.join(result.get('notes', []))
         checks = [
@@ -441,7 +443,6 @@ def main():
             refused = False
         except urllib.error.HTTPError as e:
             refused = e.code == 400
-        time.sleep(1)
         kept = sorted(os.path.join(d, n) for d, _, ns in os.walk(console.user) for n in ns) == on_disk
         ok = scan > before and refused and kept
         print('%s rescan: ids from the last scan delete nothing' % ('ok  ' if ok else 'FAIL'))
