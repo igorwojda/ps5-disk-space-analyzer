@@ -3408,7 +3408,17 @@ function ghost(el) {
 // Screens that show a job in progress (aria-busy on #main).
 const BUSY_SCREENS = new Set(['scanning', 'deleting', 'moving', 'reporting', 'updating']);
 
+// Each screen shown goes into the PS5's log: what the user did before a crash.
+let uiLogged = '';
+function logScreen() {
+  if (S.screen === uiLogged || S.screen === 'offline') return;
+  uiLogged = S.screen;
+  // Plain fetch, not api(): a refused line must not open the password dialog.
+  fetch('/api/ui?screen=' + encodeURIComponent(S.screen), { method: 'POST', headers: { 'X-DSA': '1' } }).catch(() => {});
+}
+
 function render() {
+  logScreen();
   savePlace();
   rowsSig = null;
   const main = $('#main');

@@ -112,6 +112,7 @@ int InstallLauncher(unsigned short port) {
     Log("launcher write: %s", std::strerror(errno));
     return -1;
   }
+  Log("launcher: installing the tile (port %u)", port);  // before: it calls into the system installer
   if ((err = InstallTitle(TITLE_ID, "/user/app/"))) {
     Log("launcher install: 0x%08X", err);
     return -1;

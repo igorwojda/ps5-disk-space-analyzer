@@ -165,6 +165,9 @@ if(PS5)
     INCLUDE_DIRECTORIES ${FS_OUT} OBJECT_DEPENDS ${FS_OUT}/main.c COMPILE_OPTIONS "-w")
   set_source_files_properties(${FS_OUT}/hbc_patch.c PROPERTIES COMPILE_OPTIONS "-w")
 
+  # Frame pointers: the crash handler follows them to log who called the
+  # function that crashed (src/system.cpp, OnFatalSignal).
+  target_compile_options(disk-space-analyzer PRIVATE -fno-omit-frame-pointer)
   set_target_properties(disk-space-analyzer PROPERTIES SUFFIX ".elf")
   # libSceAppInstUtil needs libSceIpmi loaded first: linked alone (or loaded
   # with sceKernelLoadStartModule) the payload hangs before main() and never

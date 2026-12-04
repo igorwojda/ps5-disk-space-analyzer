@@ -87,6 +87,56 @@ device out. The PS5 itself never asks for it. The app is served over plain
 HTTP, so the password keeps out people on your network who don't know it, but
 it is not encrypted on the way.
 
+## Reporting a crash
+
+If the app or the whole console crashes (a kernel panic), restart and run the
+jailbreak, start the app once, then attach its log to a
+[GitHub issue](https://github.com/igorwojda/ps5-disk-space-analyzer/issues):
+
+- On a phone or PC (Remote Management on): open `http://<ps5-ip>:8833/api/log`
+  and save the page.
+- Or over FTP: `/data/disk-space-analyzer/log/`, the newest `YYYY-MM-DD.log`.
+
+The log is all that is needed: it already holds the firmware, the drives,
+the other payloads running and what you did before the crash.
+
+<details>
+<summary>What the log holds, for whoever reads it</summary>
+
+Every line reaches the disk before the app goes on, so it outlives a kernel
+panic. A day's file stops at 16 MiB, and files older than 10 days are removed.
+Each line: `YYYY-MM-DD HH:MM:SS.mmm [thread] message`. Threads: `main`, `http`,
+`scan`, `games`, `names`, `delete`, `move`.
+
+- **At start:** version, firmware, console model, other payloads running
+  (loaders and servers among them), CPU temperature and memory, the address of `LogOpen` (the code anchor) and, when the previous run did not stop on its own, how it ended (console
+  restarted: kernel panic, freeze or power loss; or killed or crashed) and its
+  last line.
+- **Drives:** device, file system, size and mount flags, each time the list
+  changes; each raw read of a USB drive's label.
+- **Work:** what starts (scan, game count, delete, move, report) before it
+  starts, and every 2 seconds the path each walk is at, so the last lines show
+  where it was; the same for a delete and a move; a line before each call
+  into the system (title uninstall, tile install, browser patch); the first 20
+  unreadable entries of a walk, with the reason;
+  CPU temperature and peak memory when a walk ends.
+- **What the user did:** each screen the page shows (`ui: browse`), and each
+  request that changes something, with its arguments (passwords masked) and
+  whether it came from the PS5 or another device.
+- **A crash in the app:** two lines, `CRASH signal <n> ... pc <pc> thread <name>`
+  and `CRASH callers <caller> <caller> ...` (innermost first). A code address
+  reads `LogOpen+<offset>`; a plain address (`0x8000011fc`) is in a system
+  library, and the first caller is then the app function that called it. To
+  name a function, build the same version (check out its tag, `make ps5`) and
+  look the offset up in the unstripped ELF:
+
+  ```sh
+  base=$(llvm-nm build-ps5/disk-space-analyzer.debug.elf | awk '/ _Z7LogOpenv$/ {print $1}')
+  llvm-addr2line -f -C -e build-ps5/disk-space-analyzer.debug.elf $(printf '0x%x' $((0x$base + <offset>)))
+  ```
+
+</details>
+
 ## Build from source
 
 Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK

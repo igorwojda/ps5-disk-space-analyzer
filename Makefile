@@ -42,6 +42,7 @@ APP_RELEASE := -DAPP_RELEASE=$(if $(RELEASE),ON,OFF)
 BUILD_ID_ARGS := $(if $(RELEASE),--release)
 
 ELF := build-ps5/disk-space-analyzer.elf
+DEBUG_ELF := build-ps5/disk-space-analyzer.debug.elf
 
 .PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test clean
 
@@ -52,6 +53,8 @@ toolchain:
 ps5:
 	$(PS5_PAYLOAD_SDK)/bin/prospero-cmake -S . -B build-ps5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=OFF $(APP_RELEASE)
 	cmake --build build-ps5 -j
+	@# Kept unstripped: maps a crash pc from the log to a function (README, Reporting a crash).
+	cp $(ELF) $(DEBUG_ELF)
 	$(PS5_PAYLOAD_SDK)/bin/prospero-strip $(ELF)
 
 package: ps5

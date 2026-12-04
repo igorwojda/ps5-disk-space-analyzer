@@ -114,6 +114,8 @@ class GameScanner {
   std::map<std::string, GameFolder> named_;
   std::vector<std::pair<std::string, GamePart>> found_;  // (title ID, part)
   std::vector<GameTotal> result_;
+  long long logged_ = 0;  // LogDue
+  uint64_t seen_ = 0;     // entries looked at, to pace the clock reads
   std::atomic<bool> done_{false};
   std::atomic<bool> cancel_{false};
 };

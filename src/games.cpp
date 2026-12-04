@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "game_names.h"
+#include "system.h"
 #include "game_dump/game_dump.h"
 #include "game_dump/param.h"
 #include "platform.h"
@@ -336,10 +337,14 @@ void GameScanner::Start(const std::vector<GameRoot>& roots, const std::vector<st
 std::vector<GameTotal> GameScanner::Take() { return std::move(result_); }
 
 void* GameScanner::ThreadMain(void* p) {
+  LogThread("games");
   auto* self = static_cast<GameScanner*>(p);
   for (const GameRoot& r : self->roots_) {
     struct stat st;
-    if (lstat(r.path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) self->Find(r.path, r, 0, (uint64_t)st.st_dev);
+    if (lstat(r.path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+      Log("games: counting %s", r.path.c_str());
+      self->Find(r.path, r, 0, (uint64_t)st.st_dev);
+    }
   }
   std::map<std::string, GameTotal> by_id;
   for (auto& f : self->found_) {
@@ -390,6 +395,9 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
     // game inside too.
     auto known = dir ? named_.find(path) : named_.end();
     std::string id = known != named_.end() ? known->second.id : dir && IsGameId(nm) ? nm : EmbeddedGameId(nm);
+    if ((++seen_ & 63) == 0 && LogDue(&logged_, 2000)) Log("games: at %s", path.c_str());
+    // A dump's own format is parsed: name the file first, in case it goes wrong.
+    if (!dir && IsDumpName(nm)) Log("games: reading dump %s (%llu bytes)", path.c_str(), (unsigned long long)st.st_size);
     std::unique_ptr<GameDump> dump = dir || !IsDumpName(nm) ? nullptr : OpenGameDump(path);
     if (id.empty() && dump && IsGameId(dump->title_id())) id = dump->title_id();
     if (!id.empty()) {
@@ -429,6 +437,7 @@ void GameScanner::Measure(const std::string& path, uint64_t dev, GamePart* part)
       part->error = true;
       continue;
     }
+    if ((++seen_ & 63) == 0 && LogDue(&logged_, 2000)) Log("games: at %s", child.c_str());
     part->size += DiskBytes(st);
     part->mtime = std::max(part->mtime, (int64_t)st.st_mtime);
     if (S_ISDIR(st.st_mode)) {

@@ -11,13 +11,19 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <mutex>
 
 #include "games.h"
 #include "launcher.h"
+#include "system.h"
 #include "uninstall.h"
 
 bool QuerySpace(const std::string& path, uint64_t* total, uint64_t* free) {
@@ -112,19 +118,67 @@ std::string Fat32Label(int fd, const uint8_t* boot) {
 }  // namespace
 
 // The name the drive shows on a computer, or "" when it has none or cannot be read.
-static std::string VolumeLabel(const std::string& mount) {
-  struct statfs sf;
-  if (statfs(mount.c_str(), &sf) != 0 || strncmp(sf.f_mntfromname, "/dev/", 5) != 0) return "";
-  int fd = open(sf.f_mntfromname, O_RDONLY);
-  if (fd < 0) return "";
-  uint8_t boot[kBlock];
+// Reads the raw device under the mounted file system, so it runs once per
+// drive plugged in (cached), never while the drive is being scanned.
+static std::mutex g_label_mu;
+static std::map<std::string, std::string> g_labels;  // "mount|device|fsid|blocks" -> label
+
+static std::string VolumeLabel(const std::string& mount, const struct statfs& sf) {
+  std::mutex& mu = g_label_mu;
+  std::map<std::string, std::string>& cache = g_labels;
+  if (strncmp(sf.f_mntfromname, "/dev/", 5) != 0) return "";
+  char key[256];
+  snprintf(key, sizeof key, "%s|%s|%d:%d|%llu", mount.c_str(), sf.f_mntfromname, sf.f_fsid.val[0],
+           sf.f_fsid.val[1], (unsigned long long)sf.f_blocks);
+  std::lock_guard<std::mutex> lock(mu);
+  auto it = cache.find(key);
+  if (it != cache.end()) return it->second;
+  Log("label: reading %s (%s on %s)", sf.f_mntfromname, sf.f_fstypename, mount.c_str());
   std::string label;
-  if (ReadAt(fd, 0, boot) && Le16(boot + 510) == 0xAA55) {
-    if (memcmp(boot + 3, "EXFAT   ", 8) == 0) label = ExfatLabel(fd, boot);
-    else if (memcmp(boot + 82, "FAT32   ", 8) == 0) label = Fat32Label(fd, boot);
+  int fd = open(sf.f_mntfromname, O_RDONLY);
+  if (fd < 0) {
+    Log("label: cannot open %s: %s", sf.f_mntfromname, strerror(errno));
+  } else {
+    uint8_t boot[kBlock];
+    if (ReadAt(fd, 0, boot) && Le16(boot + 510) == 0xAA55) {
+      if (memcmp(boot + 3, "EXFAT   ", 8) == 0) label = ExfatLabel(fd, boot);
+      else if (memcmp(boot + 82, "FAT32   ", 8) == 0) label = Fat32Label(fd, boot);
+    }
+    close(fd);
+    Log("label: %s is \"%s\"", sf.f_mntfromname, label.c_str());
   }
-  close(fd);
+  cache[key] = label;
   return label;
+}
+
+// Forgets the labels of drives that are gone, so a drive renamed on a computer
+// and plugged in again is read again. `mounts`: the USB mount points in use.
+static void ForgetLabels(const std::vector<std::string>& mounts) {
+  std::lock_guard<std::mutex> lock(g_label_mu);
+  for (auto it = g_labels.begin(); it != g_labels.end();) {
+    std::string mount = it->first.substr(0, it->first.find('|'));
+    it = std::find(mounts.begin(), mounts.end(), mount) == mounts.end() ? g_labels.erase(it) : std::next(it);
+  }
+}
+
+// Logs each drive's file system when the list of drives changes: which
+// device, file system and size a bug report's drive was.
+static void LogStorages(const std::vector<std::pair<Storage, struct statfs>>& list) {
+  static std::mutex mu;
+  static std::string last;
+  std::string sig;
+  for (auto& e : list) sig += e.first.path + "|" + e.second.f_mntfromname + "|" + e.second.f_fstypename + "\n";
+  std::lock_guard<std::mutex> lock(mu);
+  if (sig == last) return;
+  last = sig;
+  Log("drives: %zu", list.size());
+  for (auto& e : list) {
+    const struct statfs& sf = e.second;
+    Log("drive %s: %s %s from %s, %llu of %llu bytes free, block %llu, flags 0x%llx, \"%s\"",
+        e.first.path.c_str(), e.first.kind.c_str(), sf.f_fstypename, sf.f_mntfromname,
+        (unsigned long long)e.first.free, (unsigned long long)e.first.total, (unsigned long long)sf.f_bsize,
+        (unsigned long long)sf.f_flags, e.first.name.c_str());
+  }
 }
 #endif
 
@@ -154,23 +208,33 @@ std::vector<Storage> ListStorages(const std::vector<std::string>& extra) {
   }
 
   std::vector<Storage> out;
+#if defined(__PROSPERO__)
+  std::vector<std::pair<Storage, struct statfs>> logged;
+#endif
   for (auto& s : cand) {
     if (!IsDir(s.path)) continue;
     if (!QuerySpace(s.path, &s.total, &s.free)) continue;
 #if defined(__PROSPERO__)
+    struct statfs sf;
+    if (statfs(s.path.c_str(), &sf) != 0) continue;
     // An empty mount point (e.g. /mnt/usb3 with nothing plugged in) reports
     // the parent file system; skip anything that is not a mount root.
-    if (s.kind == "usb" || s.kind == "ext") {
-      struct statfs sf;
-      if (statfs(s.path.c_str(), &sf) != 0 || s.path != sf.f_mntonname) continue;
-    }
+    if ((s.kind == "usb" || s.kind == "ext") && s.path != sf.f_mntonname) continue;
     if (s.kind == "usb") {
-      std::string label = VolumeLabel(s.path);
+      std::string label = VolumeLabel(s.path, sf);
       if (!label.empty()) s.name = label;
     }
+    logged.push_back({s, sf});
 #endif
     out.push_back(s);
   }
+#if defined(__PROSPERO__)
+  std::vector<std::string> usb;
+  for (auto& s : out)
+    if (s.kind == "usb") usb.push_back(s.path);
+  ForgetLabels(usb);
+  LogStorages(logged);
+#endif
   return out;
 }
 

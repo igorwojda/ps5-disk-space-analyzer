@@ -114,7 +114,7 @@ Scanner::~Scanner() {
 void Scanner::Start(const std::string& path, const std::vector<std::string>& skip) {
   root_path_ = path;
   skip_ = skip;
-  started_ = StartThread(&thread_, ThreadMain, this);
+  started_ = StartThread(&thread_, [](void* p) -> void* { LogThread("scan"); return ThreadMain(p); }, this);
   if (!started_) ThreadMain(this);
 }
 
@@ -139,12 +139,25 @@ void* Scanner::ThreadMain(void* p) {
     root->size = DiskBytes(st);
     root->mtime = (int64_t)st.st_mtime;
     self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
+    Log("walk %s: %s, %llu items, %d unreadable; %s", self->root_path_.c_str(),
+        self->cancel_ ? "cancelled" : "done", (unsigned long long)self->items_.load(), self->errors_,
+        Health().c_str());
   } else {
     root->error = true;
+    Log("walk %s: cannot read: %s", self->root_path_.c_str(), strerror(errno));
   }
   self->root_ = root;
   self->done_ = true;
   return nullptr;
+}
+
+// The first few unreadable entries of a walk, with why: a failing drive or
+// file system shows up here before it takes the console down.
+void Scanner::LogWalkError(const char* what, const std::string& path) {
+  int e = errno;
+  if (++errors_ <= kLoggedErrors)
+    Log("walk %s: cannot %s %s: %s%s", root_path_.c_str(), what, path.c_str(), strerror(e),
+        errors_ == kLoggedErrors ? " (further errors not logged)" : "");
 }
 
 Node* Scanner::ScanSync(const std::string& path) {
@@ -158,6 +171,7 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
   DIR* d = opendir(path.c_str());
   if (!d) {
     dir->error = true;
+    LogWalkError("open", path);
     return;
   }
   uint64_t local = 0;
@@ -170,6 +184,7 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     struct stat st;
     if (lstat(child_path.c_str(), &st) != 0) {
       dir->error = true;
+      LogWalkError("stat", child_path);
       continue;
     }
     items_++;
@@ -177,6 +192,8 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
       std::lock_guard<std::mutex> lock(mutex_);
       current_ = child_path;
     }
+    if ((local & 63) == 0 && LogDue(&logged_, 2000))
+      Log("walk %s: %llu items, at %s", root_path_.c_str(), (unsigned long long)items_.load(), child_path.c_str());
 
     auto* n = new Node();
     n->name = nm;
@@ -271,6 +288,7 @@ std::string Deleter::CurrentPath() {
 }
 
 void Deleter::SetCurrent(const std::string& text) {
+  if (LogDue(&logged_, 2000)) Log("delete: at %s", text.c_str());
   std::lock_guard<std::mutex> lock(mutex_);
   current_ = text;
 }
@@ -281,6 +299,7 @@ void Deleter::RemovePath(const std::string& path) {
 }
 
 void* Deleter::ThreadMain(void* p) {
+  LogThread("delete");
   auto* self = static_cast<Deleter*>(p);
   for (size_t i = 0; i < self->paths_.size(); i++) {
     self->index_ = (int)i;
@@ -456,6 +475,7 @@ std::string Mover::CurrentPath() {
 }
 
 void Mover::SetCurrent(const std::string& path) {
+  if (LogDue(&logged_, 2000)) Log("move: at %s", path.c_str());
   std::lock_guard<std::mutex> lock(mutex_);
   current_ = path;
 }
@@ -490,6 +510,7 @@ bool SyncDir(const std::string& path) {
 }  // namespace
 
 void* Mover::ThreadMain(void* p) {
+  LogThread("move");
   auto* self = static_cast<Mover*>(p);
   for (size_t i = 0; i < self->targets_.size(); i++) {
     self->index_ = (int)i;
