@@ -21,6 +21,8 @@ set(WEB_ASSETS
   "/i18n.js|application/javascript|web/i18n.js"
   "/server_text.js|application/javascript|web/server_text.js"
   "/update.js|application/javascript|web/update.js"
+  "/dialog.js|application/javascript|web/dialog.js"
+  "/toast.js|application/javascript|web/toast.js"
   "/report.html|text/html|web/report.html"
   "/icon0.png|image/png|assets/icon.png"
   "/manifest.webmanifest|application/manifest+json|web/manifest.webmanifest"
