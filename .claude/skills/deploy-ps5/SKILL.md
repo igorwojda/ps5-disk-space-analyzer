@@ -21,9 +21,11 @@ The ports the console exposes:
 
 2. **Take your turn.** Other agents may test on the same console. When PhantomTester runs on it (`http://$PS5:9933/mcp`), call its `console_lock holder=<a name unique to you>` and keep the lease id it returns; when it says the console is in use, call it again with `wait_s=300`. Done when you hold a lease, or PhantomTester does not answer (nobody to take turns with).
 
-3. **Deploy.** `make deploy PS5_HOST=$PS5 LEASE=<lease id>` builds the ELF, checks the lease, and uploads it through Payload Manager only when the console runs another build: `/api/info` reports `build`, the same id as `make build-id`. Another agent may have deployed its own build while you did not hold the console, so run it after every `console_lock`, before you test. It uploads as `disk-space-analyzer-vX.Y.Z.elf` into the slot `local/disk-space-analyzer` (falls back to elfldr on 9021 when 8084 is down), starts it, and waits until `/api/info` reports the new build. Done when it prints `the console runs build <id>` or `the console already runs build <id>`.
+3. **Deploy.** `make deploy PS5_HOST=$PS5 LEASE=<lease id>` builds the ELF, checks the lease, and uploads it through Payload Manager only when the console runs another build: `/api/info` reports `build`, the same id as `make build-id`. Another agent may have deployed its own build while you did not hold the console, so run it after every `console_lock`, before you test. It uploads as `disk-space-analyzer-vX.Y.Z.elf` into the slot `local/disk-space-analyzer` (when 8084 is down it runs the ELF through PhantomTester's `elf_run` under your lease, not installed), starts it, and waits until `/api/info` reports the new build. Done when it prints `the console runs build <id>` or `the console already runs build <id>`.
 
-   While PhantomTester runs, `make deploy` without `LEASE` is refused, also on a free console: the agent that deploys holds the console. `FORCE=1` uploads anyway: only when the user asks, or the agent holding the console is gone. `make send` (elfldr, with its output) checks the lease the same way.
+   While PhantomTester runs, `make deploy` without `LEASE` is refused, also on a free console: the agent that deploys holds the console. `FORCE=1` uploads anyway: only when the user asks, or the agent holding the console is gone. `make send` (runs the ELF without installing it and shows its output) checks the lease the same way.
+
+   While PhantomTester runs, an ELF reaches the console only through it: `elf_run holder=<lease id>`, which `make deploy` and `make send` call for you. Never `nc` or `socat` it to elfldr on 9021: the server checks the lease, the loader does not, so a direct send replaces the build another agent is testing.
 
 4. **Release the console** when your testing is done: PhantomTester's `console_unlock holder=<lease id>`.
 
@@ -38,7 +40,7 @@ curl -X POST -H "X-PLDMGR-Request: 1" -H "Content-Type: application/octet-stream
 curl -X POST -H "X-PLDMGR-Request: 1" "http://$PS5:8084/loadpayload:local/disk-space-analyzer"
 ```
 
-`mode=replace` overwrites the slot `local/disk-space-analyzer`. Use `mode=new` only when that slot does not exist yet. Port 8084 down: `nc -w 5 $PS5 9021 < build-ps5/disk-space-analyzer.elf` (`make send` needs `socat`, which the Mac lacks). Port 9021 is sometimes closed to the LAN while elfldr still runs (the Payload Manager reaches it on 127.0.0.1); then 8084 is the only way in.
+`mode=replace` overwrites the slot `local/disk-space-analyzer`. Use `mode=new` only when that slot does not exist yet. Port 8084 down: PhantomTester's `elf_run holder=<lease id> data_base64=<the ELF, base64>` (up to 16 MiB); only when PhantomTester does not run, `nc -w 5 $PS5 9021 < build-ps5/disk-space-analyzer.elf`. Port 9021 is sometimes closed to the LAN while elfldr still runs; `elf_run` and Payload Manager reach it on 127.0.0.1, so they still work.
 
 ## Gotchas
 

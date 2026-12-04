@@ -4,6 +4,7 @@
 # /api/info, and when scripts/deploy.py sends nothing.
 #
 #   python3 tests/version_test.py build-desktop/disk-space-analyzer
+import base64
 import http.server
 import json
 import os
@@ -41,11 +42,18 @@ def free_port():
 class FakePhantom(http.server.BaseHTTPRequestHandler):
     """PhantomTester's lease: "agent-a" holds the console (holder None: it is free)."""
     holder = "agent-a"
+    elf_runs = []  # the size of each ELF elf_run got
 
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         name, args = req["params"]["name"], req["params"]["arguments"]
-        if name == "system_info":
+        if name == "elf_run" and args.get("holder") == "agent-a#1":
+            data = base64.b64decode(args["data_base64"])
+            self.elf_runs.append(len(data))
+            sc, err, text = {"bytes_sent": len(data)}, False, "payload says hi"
+        elif name == "elf_run":
+            sc, err, text = {}, True, "Your lease is over"
+        elif name == "system_info":
             lock = {"holder": self.holder, "ttl_s": 180} if self.holder else {"holder": None}
             sc, err, text = {"server": {"lock": lock}}, False, ""
         elif self.holder is None or args.get("holder", "").split("#")[0] == self.holder:
@@ -111,20 +119,43 @@ def main():
         p = script("deploy.py", "127.0.0.1", binary, ident, release, env=dict(held, LEASE="agent-a#1"))
         check("deploy with the holder's lease goes on (and sends nothing: same build)",
               p.returncode == 0 and "already runs" in p.stdout, (p.returncode, p.stdout, p.stderr))
-        p = script("deploy.py", "--check", "127.0.0.1", env=held)
+        p = script("deploy.py", "--send", "127.0.0.1", binary, env=held)
         check("make send without a lease refuses while an agent holds the console",
-              p.returncode != 0 and 'locked by "agent-a"' in p.stderr, (p.returncode, p.stderr))
-        p = script("deploy.py", "--check", "127.0.0.1", env=dict(held, LEASE="agent-a#1"))
-        check("make send with the holder's lease goes on", p.returncode == 0, (p.returncode, p.stderr))
+              p.returncode != 0 and 'locked by "agent-a"' in p.stderr and not FakePhantom.elf_runs,
+              (p.returncode, p.stderr))
+        p = script("deploy.py", "--send", "127.0.0.1", binary, env=dict(held, LEASE="agent-a#1"))
+        check("make send with the holder's lease sends the ELF through elf_run",
+              p.returncode == 0 and FakePhantom.elf_runs == [os.path.getsize(binary)]
+              and "payload says hi" in p.stdout, (p.returncode, p.stdout, p.stderr))
         FakePhantom.holder = None
         p = script("deploy.py", "127.0.0.1", binary, ident, release, env=held)
         check("deploy without a lease refuses on a free console too, while PhantomTester runs",
               p.returncode != 0 and "console is free" in p.stderr, (p.returncode, p.stderr))
-        p = script("deploy.py", "--check", "127.0.0.1", env=held)
+        p = script("deploy.py", "--send", "127.0.0.1", binary, env=held)
         check("... and so does make send", p.returncode != 0 and "console is free" in p.stderr,
               (p.returncode, p.stderr))
-        p = script("deploy.py", "--check", "127.0.0.1", env=dict(no_phantom, FORCE="1"))
-        check("FORCE=1 skips the check", p.returncode == 0, (p.returncode, p.stderr))
+        # No PhantomTester: nobody is testing, so make send goes straight to the ELF loader.
+        loader = socket.create_server(("127.0.0.1", 0))
+        got = []
+        def take():
+            c, _ = loader.accept()
+            with c:
+                n = 0
+                while chunk := c.recv(1 << 16):
+                    n += len(chunk)
+                got.append(n)
+        t = threading.Thread(target=take)
+        t.start()
+        p = script("deploy.py", "--send", "127.0.0.1", binary,
+                   env=dict(no_phantom, ELFLDR_PORT=str(loader.getsockname()[1])))
+        t.join(10)
+        loader.close()
+        check("make send without PhantomTester sends straight to the ELF loader",
+              p.returncode == 0 and got == [os.path.getsize(binary)], (p.returncode, got, p.stderr))
+        p = script("deploy.py", "--send", "127.0.0.1", binary,
+                   env=dict(held, FORCE="1", LEASE="agent-a#1"))
+        check("FORCE=1 skips the lease check", p.returncode == 0 and "locked" not in p.stderr,
+              (p.returncode, p.stderr))
         fake.shutdown()
     finally:
         proc.terminate()

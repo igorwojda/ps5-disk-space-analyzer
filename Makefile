@@ -7,8 +7,9 @@
 #   make deploy     put it on the console through Payload Manager, unless the console
 #                   already runs this build: make deploy PS5_HOST=192.168.1.50
 #                   LEASE=<PhantomTester lease id> (see scripts/deploy.py)
-#   make send       send it to elfldr and show its output: make send PS5_HOST=192.168.1.50
-#                   LEASE=<PhantomTester lease id> (checked like make deploy)
+#   make send       run it (not installed) and show its output: make send PS5_HOST=192.168.1.50
+#                   LEASE=<PhantomTester lease id> (checked like make deploy; sent through
+#                   PhantomTester's elf_run while it runs)
 #   make build-id   the id of the build this tree makes (/api/info "build" on the console)
 #   make version    the version this tree builds (RELEASE=1: the release version)
 #   make desktop    build the same server for macOS/Linux (development; on Ubuntu
@@ -36,7 +37,6 @@ ifneq ($(LLVM_LIB_DIR),)
 endif
 
 PS5_HOST ?= ps5
-PS5_PORT ?= 9021
 RELEASE ?=
 APP_RELEASE := -DAPP_RELEASE=$(if $(RELEASE),ON,OFF)
 BUILD_ID_ARGS := $(if $(RELEASE),--release)
@@ -69,10 +69,11 @@ deploy: ps5
 	python3 -I scripts/deploy.py $(PS5_HOST) $(ELF) "$$(python3 -I scripts/build_id.py)" \
 	  "$$(python3 -I scripts/build_id.py --version --release)"
 
-# Checks the lease like make deploy, then always sends.
+# Checks the lease like make deploy, then always runs the ELF (not installed) and shows its
+# first output: through PhantomTester's elf_run under the lease, or straight to the ELF
+# loader when PhantomTester is not running.
 send: ps5
-	python3 -I scripts/deploy.py --check $(PS5_HOST)
-	socat -t 99999999 - TCP:$(PS5_HOST):$(PS5_PORT) < $(ELF)
+	python3 -I scripts/deploy.py --send $(PS5_HOST) $(ELF)
 
 build-id:
 	@python3 -I scripts/build_id.py

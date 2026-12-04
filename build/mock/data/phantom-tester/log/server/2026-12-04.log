@@ -1,0 +1,22 @@
+2026-12-04 14:17:23.806 [main] ---------------- start, pid 93380, Phantom Tester 0.0.0-dev+c4040ed (build c4040ed)
+2026-12-04 14:17:23.806 [main] code anchor: log_start at 0x1040da358 (a CRASH line's pc is an offset from it)
+2026-12-04 14:17:23.806 [main] backend init 0
+2026-12-04 14:17:23.806 [main] console: firmware 27.2.0, model arm64
+2026-12-04 14:17:23.808 [main] other payloads: none
+2026-12-04 14:17:23.809 [main] resources: peak memory 20032 KiB, 4 open descriptors
+2026-12-04 14:17:23.809 [main] access: MCP token off (any device may use MCP), remote access off, password off
+2026-12-04 14:17:23.809 [main] version 0.0.0-dev+c4040ed, http://192.168.2.3:9933/mcp
+2026-12-04 14:17:23.810 [main] listening on port 9933
+2026-12-04 14:17:23.810 [klog] klog: reading host mock heartbeat
+2026-12-04 14:19:32.016 [http-1] 127.0.0.1 call console_lock {"holder":"dsa-test","ttl_s":120}
+2026-12-04 14:19:32.016 [http-1] lock: taken by dsa-test as "Mia" (agent 783d07b5, lease dsa-test#6b12bde4, ttl 120 s)
+2026-12-04 14:19:32.017 [http-1] 127.0.0.1 done console_lock in 1 ms
+2026-12-04 14:19:32.082 [http-2] 127.0.0.1 call system_info {}
+2026-12-04 14:19:32.083 [http-2] 127.0.0.1 done system_info in 0 ms
+2026-12-04 14:19:32.139 [http-3] 127.0.0.1 call system_info {}
+2026-12-04 14:19:32.139 [http-3] 127.0.0.1 done system_info in 0 ms
+2026-12-04 14:19:32.140 [http-4] 127.0.0.1 call console_lock {"holder":"dsa-test#6b12bde4","ttl_s":120}
+2026-12-04 14:19:32.140 [http-4] 127.0.0.1 done console_lock in 0 ms
+2026-12-04 14:19:32.163 [http-5] 127.0.0.1 call elf_run {"holder":"dsa-test#6b12bde4","data_base64":"f0VMRrBK9SgJBJV+7SnkPEyw8/ZAPIroASFric/QsV6zUcfQ6qpq8Xj19EmcVAmRFm+Twd8sjyM14c6S5FuUIL4W+c+wh5pCh0si0qAENT7zZdmLmUxDsietQTptOk7JJPhr5D+sV+Akgpe0I1F6l6wNDPLkG7nYd4D0xOeV4thQ8rtxosiArkoNESu4z3ROWsG3NlwjMK4xvEPGvrUJE4hRfpJHdGltI/XqilOgFzCyw7I2hSrFXQs7kBD7uV1
+2026-12-04 14:19:32.187 [http-5] elf_run: sent 3000004 bytes to the loader on port 9021
+2026-12-04 14:19:33.193 [http-5] 127.0.0.1 done elf_run in 1031 ms
