@@ -100,6 +100,9 @@ jailbreak, start the app once, then attach its log to a
 The log is all that is needed: it already holds the firmware, the drives,
 the other payloads running and what you did before the crash.
 
+The log names your files and folders, the payloads you run and the console's
+address on your network. It holds no passwords. Look it over before you post it.
+
 <details>
 <summary>What the log holds, for whoever reads it</summary>
 
