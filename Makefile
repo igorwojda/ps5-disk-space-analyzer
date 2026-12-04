@@ -44,7 +44,7 @@ BUILD_ID_ARGS := $(if $(RELEASE),--release)
 ELF := build-ps5/disk-space-analyzer.elf
 DEBUG_ELF := build-ps5/disk-space-analyzer.debug.elf
 
-.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test clean
+.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version clean
 
 # Installs the pinned SDK and LLVM unless they are there already.
 toolchain:
@@ -95,8 +95,14 @@ desktop: desktop-deps
 run: desktop
 	./build-desktop/disk-space-analyzer --web web
 
+# The test files share nothing (each has its own temp dir and port), so they run at once.
 test: desktop
+	$(MAKE) -j2 test-cleanup test-version
+
+test-cleanup:
 	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
+
+test-version:
 	python3 tests/version_test.py build-desktop/disk-space-analyzer
 
 clean:
