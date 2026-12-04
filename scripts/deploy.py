@@ -30,8 +30,8 @@
 #    a moment.
 #
 # FORCE=1 skips steps 1 and 2: only when the user asks, or the agent holding the
-# console is gone. APP_PORT (default 8833) and PHANTOM_PORT (default
-# 9933) are the ports of the app and PhantomTester.
+# console is gone. APP_PORT (default 8833), PHANTOM_PORT (default 9933) and
+# ELFLDR_PORT (default 9021) are the ports of the app, PhantomTester and the ELF loader.
 import base64
 import json
 import os
@@ -42,7 +42,7 @@ import urllib.parse
 import urllib.request
 
 PM_PORT = 8084
-ELFLDR_PORT = 9021
+ELFLDR_PORT = int(os.environ.get("ELFLDR_PORT") or 9021)  # tests point it elsewhere
 SLOT = "local/disk-space-analyzer"
 RESTART_TTL_S = 600  # the lease while the payload restarts
 WAIT_S = 30
