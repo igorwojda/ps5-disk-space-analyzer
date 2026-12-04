@@ -1044,7 +1044,7 @@ void AppCache(Response& res) {
     for (size_t i = 0; const Asset* a = AssetAt(i); i++)
       if (std::strncmp(a->path, "/i18n/", 6) == 0) langs += std::string(a->path) + "\n";
     return std::string("CACHE MANIFEST\n# ") + AppVersion() + " " + tag +
-           "\nCACHE:\n/app.css\n/i18n.js\n/server_text.js\n/app.js\n/update.js\n/icon0.png\n"
+           "\nCACHE:\n/app.css\n/i18n.js\n/server_text.js\n/app.js\n/update.js\n/dialog.js\n/toast.js\n/icon0.png\n"
            "/fonts/Lato-Regular.ttf\n/fonts/Lato-Bold.ttf\n" + langs + "NETWORK:\n*\n";
   }();
   res.type = "text/cache-manifest";

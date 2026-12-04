@@ -12,7 +12,8 @@
 // Opened while the payload is not running, the page comes from the browser's
 // application cache (index.html's manifest) and shows the offline screen,
 // which reloads by itself once the payload answers.
-// Self update (Update card on home, updating screen) lives in update.js.
+// Self update (Update card on home, updating screen) lives in update.js; the
+// dialog and the toast are components of their own (dialog.js, toast.js).
 //
 // Input, all mapped to the same actions:
 //   D-pad / arrow keys      move focus          Cross / Enter      open, confirm
@@ -650,7 +651,7 @@ const ABOUT = [
 
 function openAbout() {
   showDialog({
-    title: 'Disk Space Analyzer', about: true, buttons: [t('Check for updates'), t('Close')], cancel: 1, focus: 1,
+    title: 'Disk Space Analyzer', custom: 'about', buttons: [t('Check for updates'), t('Close')], cancel: 1, focus: 1,
     onChoose: (i) => { if (i === 0) checkUpdateManually(); },
   });
 }
@@ -682,7 +683,7 @@ const S = {
   clip: null,         // cut items waiting for a destination folder, on any storage
   clipFrom: null,     // ... and the storage they were cut on
   clipMode: 'cut',    // 'cut' (Cut, Paste) or 'move' (Move to, Move here)
-  dialog: null,
+  get dialog() { return dialogs.current; },  // the dialog open (web/dialog.js), or null
   sfocus: 0, spart: 0, sreveal: false,  // settings: focused card, its focused control, scroll it into view
   settingsBack: 'home',                 // ... and the screen Circle returns to
   cursor: false,      // the pointer (left stick / mouse) is in use
@@ -846,20 +847,17 @@ function setTab(t) {
   S.tab = t;
 }
 
-let toastTimer = 0;
 // Escape text and draw button names (Cross, Square...) as their glyphs.
 // Also turns **text** into bold.
 const glyphText = (s) => esc(s).replace(/\b(Cross|Circle|Square|Triangle)\b/g,
   (m) => `<span class="ig">${GLYPH[m.toLowerCase()]}</span>`).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
-function toast(msg) {
-  if (S.offline === 'password' && S.screen === 'offline') return;  // the password dialog says it all
-  const t = $('#toast');
-  t.innerHTML = glyphText(msg);
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
-}
+// A short message at the bottom (web/toast.js).
+const toast = createToast({
+  el: () => $('#toast'),
+  format: glyphText,
+  skip: () => S.offline === 'password' && S.screen === 'offline',  // the password dialog says it all
+});
 
 // ================================================================ data flow
 
@@ -1097,10 +1095,9 @@ async function driveGone(storage) {
   if ((await driveListed(storage)) !== false) return false;
   S.screen = 'home';
   S.storage = null;
-  S.dialog = null;
+  dialogs.dismiss();
   S.marked.clear();
   restorePlace = null;
-  stopHold();
   await forgetScan();
   await loadStorages();
   toast(t('Removed: {names}', { names: ts(storage.name) }));
@@ -1247,8 +1244,7 @@ async function refreshScan(place = currentPlace()) {
   if (!S.storage || restorePlace) return false;
   const had = S.marked.size;
   // A selection holds this scan's ids: after a rescan they point elsewhere.
-  S.dialog = null;
-  stopHold();
+  dialogs.dismiss();
   restorePlace = place;
   if (!(await startScan(S.storage))) {
     restorePlace = null;
@@ -1972,7 +1968,7 @@ async function reloadAfterChange(st) {
 async function reloadStale(message) {
   S.marked.clear();
   S.clip = null;
-  S.dialog = null;
+  dialogs.dismiss();
   toast(ts(message));
   let st;
   try { st = await api('/api/status'); } catch (e) { st = null; }
@@ -2290,88 +2286,34 @@ function stopPayload() {
 
 // ================================================================ dialog
 
-// A list to choose from (vertical, more than one choice) whose last button
-// only closes it shows no such button: the hints bar has Circle for it.
-// input ({value, placeholder, type, max}): a text field above the buttons, focus -1;
-// onChoose gets the dialog too, to read input.value. error: the warning is
-// an error, shown red.
-let dialogSeq = 0;
-function showDialog(d) {
-  d = Object.assign({ lines: [], warning: '', buttons: [t('OK')], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
-  d.id = ++dialogSeq;
-  d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
-  d.focus = Math.min(d.focus, d.shown - 1);
-  if (d.focus < 0 && !d.input) d.focus = 0;
-  // Opened while Cross is still down (another dialog's button, on keydown):
-  // the PS5 turns its release into a click, which would focus the field
-  // without the console's keyboard, and then Cross on the field does nothing.
-  // That click is dropped. Opened by a click (a Settings card), Cross is
-  // already up: nothing to drop, or the next press would be lost.
-  if (d.input && !S.cursor && crossHeld) holdFinished = true;
-  S.dialog = d;
-  render();
-}
+// The check before the current choice of a list.
+const CHECK = '<svg class="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-// The hints bar while a dialog is open: above its shade, with the dialog's buttons.
-function dialogHints(d) {
-  const n = d.shown;
-  const cross = d.focus < 0 ? t('keyboard|Type') : d.focus === d.hold ? t('Hold to confirm') : d.vertical || d.cols ? t('Choose') : n === 1 ? t('OK') : t('Select');
-  const circle = d.about || d.shown < d.buttons.length ? t('Close') : t('Back');
-  return hint('cross', cross, 'confirm') + hint('circle', circle, 'back') + (n > 1 ? hint('dpad', t('navigate|Move')) : '');
-}
-function closeDialog(choice) {
-  const d = S.dialog;
-  S.dialog = null;
-  stopHold();
-  render();
-  if (d && d.onChoose && choice != null) d.onChoose(choice, d);
-}
-
-// The dialog's text field, when it has one and the browser's focus is in it.
-function typingField() {
-  const el = S.dialog && S.dialog.input ? document.querySelector('#dialog input') : null;
-  return el && document.activeElement === el ? el : null;
-}
-
-let hold = null;
-// The PS5 browser turns a Cross release into a click: after a finished hold
-// that click would land on whatever screen comes next.
-let holdFinished = false;
-// Cross is down now, as a key, a pad button or the mouse press the PS5 makes of it.
-let crossHeld = false;
-function releaseHold() {
-  if (!holdFinished) return;
-  holdFinished = false;
-  clickSuppressUntil = performance.now() + 400;
-}
-function startHold(src) {
-  const d = S.dialog;
-  if (!d || d.hold < 0 || d.focus !== d.hold || hold) return;
-  hold = { src, t0: performance.now() };
-  requestAnimationFrame(tickHold);
-}
-function endHold(src) {
-  if (hold && !hold.done && (src == null || hold.src === src)) stopHold();
-}
-function stopHold() {
-  hold = null;
-  const f = document.querySelector('#dialog .fill');
-  if (f) f.style.width = '0';
-}
-// The danger colour fills the button left to right while Cross is held;
-// a full button deletes.
-function tickHold() {
-  if (!hold || hold.done || !S.dialog) return;
-  const p = Math.min(1, (performance.now() - hold.t0) / HOLD_MS);
-  const f = document.querySelector('#dialog .fill');
-  if (f) f.style.width = (p * 100) + '%';
-  if (p < 1) { requestAnimationFrame(tickHold); return; }
-  hold.done = true;
-  holdFinished = true;
-  clickSuppressUntil = performance.now() + 10000;  // until Cross is let go
-  const d = S.dialog;
-  setTimeout(() => { if (S.dialog === d) closeDialog(d.hold); }, 150);  // show it full first
-}
+// Every dialog (web/dialog.js): the app's texts, glyphs and redraw.
+const dialogs = createDialogs({
+  box: () => $('#dialog'),
+  render: () => render(),
+  esc: (x) => esc(x),
+  format: (x) => glyphText(x),
+  hint: (g, label, a) => hint(g, label, a),
+  pointer: () => S.cursor,
+  suppressClicks: (ms) => { clickSuppressUntil = performance.now() + ms; },
+  holdMs: HOLD_MS,
+  crossGlyph: GLYPH.cross,
+  check: CHECK,
+  // Read on each draw: the language may change, or load after the start.
+  text: () => ({
+    type: t('keyboard|Type'), hold: t('Hold to confirm'), choose: t('Choose'), ok: t('OK'),
+    select: t('Select'), close: t('Close'), back: t('Back'), move: t('navigate|Move'),
+  }),
+  noteHtml: (n) => noteHtml(n),
+  custom: (d) => aboutHtml(d),
+  slideState: (root) => slideState(root),
+  playSlides: (root, before) => playSlides(root, before),
+});
+const showDialog = (d) => dialogs.show(d);
+const closeDialog = (choice) => dialogs.close(choice);
+const typingField = () => dialogs.typingField();
 
 // Settings screen: cards two per row. Focus is a card and one of its controls
 // (part): a switch has one, a choice one per value, a stepper two (- and +).
@@ -2420,48 +2362,6 @@ function settingsInput(a) {
   render();
 }
 
-function dialogInput(a) {
-  const d = S.dialog;
-  const n = d.shown;
-  // Up, Down, L2 and R2 scroll the release notes.
-  const box = d.notes && d.notes.length ? document.querySelector('#dialog .notes') : null;
-  if (box && !d.vertical && ['up', 'down', 'pageup', 'pagedown'].includes(a)) {
-    const step = a === 'up' || a === 'down' ? 80 : box.clientHeight - 60;
-    box.scrollTop += a === 'up' || a === 'pageup' ? -step : step;
-    d.noteScroll = box.scrollTop;
-    return;
-  }
-  // A text field sits above the buttons: Up goes to it, Down back to the
-  // last button (Show), and Cross on it opens the keyboard.
-  if (d.input) {
-    const el = document.querySelector('#dialog input');
-    if (a === 'up' && d.focus >= 0) { d.focus = -1; render(); return; }
-    if (a === 'down' && d.focus < 0) { d.focus = n - 1; render(); return; }
-    if (d.focus < 0 && (a === 'left' || a === 'right')) return;
-    if (d.focus < 0 && a === 'confirm') { if (el) { d.typing = true; el.focus(); } return; }
-  }
-  const prev = d.vertical ? a === 'up' : a === 'left';
-  const next = d.vertical ? a === 'down' : a === 'right';
-  // A grid (cols): Left and Right go along a row, Up and Down a column. The
-  // first `lead` buttons each fill a row of their own above the grid.
-  if (d.cols && (a === 'up' || a === 'down')) {
-    const lead = d.lead || 0, down = a === 'down';
-    let k;
-    if (d.focus < lead) k = down ? d.focus + 1 : d.focus - 1;
-    else if (!down && d.focus - lead < d.cols) k = lead - 1;
-    else k = d.focus + (down ? d.cols : -d.cols);
-    if (k >= 0 && k < n) { d.focus = k; render(); }
-  } else if (prev || next) {
-    d.focus = Math.max(0, Math.min(n - 1, d.focus + (next ? 1 : -1)));
-    stopHold();
-    render();
-  } else if (a === 'back') {
-    closeDialog(d.cancel);
-  } else if (a === 'confirm' && d.focus !== d.hold) {
-    closeDialog(d.focus);
-  }
-}
-
 // ================================================================ input dispatch
 
 const REPEATS = new Set(['up', 'down', 'left', 'right', 'pageup', 'pagedown']);
@@ -2478,7 +2378,7 @@ function input(a, src) {
   last = { a, src, t: now };
   if (['up', 'down', 'left', 'right', 'pageup', 'pagedown'].includes(a)) { S.cursor = false; S.hover = null; }
 
-  if (S.dialog) { dialogInput(a); return; }
+  if (S.dialog) { dialogs.input(a); return; }
   switch (S.screen) {
     case 'home': homeInput(a); break;
     case 'scanning': if (a === 'back') cancelScan(); break;
@@ -2816,7 +2716,7 @@ function hover(el) {
     } else if (S.focus !== i) { S.focus = i; changed = true; }
   }
   if (k === 'rbtn' && S.rbtn !== i) { S.rbtn = i; changed = true; }
-  if (k === 'dlg' && S.dialog && S.dialog.focus !== i) { S.dialog.focus = i; stopHold(); changed = true; }
+  if (k === 'dlg' && dialogs.focus(i)) changed = true;
   if (k === 'scard' && S.sfocus !== i) { S.sfocus = i; S.spart = enterPart(i, 'v'); changed = true; }
   if (k === 'spart' && (S.sfocus !== i || S.spart !== Number(el.dataset.p))) {
     S.sfocus = i; S.spart = Number(el.dataset.p); changed = true;
@@ -2886,7 +2786,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (a === 'back' && homeIdle()) return;
   if (BROWSER_KEYS.has(e.keyCode) || /^F\d$/.test(e.key)) lastFnKey = now;
-  if (a === 'confirm') { crossHeld = true; startHold('key'); }
+  if (a === 'confirm') dialogs.crossDown('key');
   if (repeat && !REPEATS.has(a)) return;
   input(a, 'key');
 });
@@ -2896,7 +2796,7 @@ document.addEventListener('keyup', (e) => {
   const a = KEYS[e.key] || KEYCODES[e.keyCode];
   if (!a) return;
   e.preventDefault();
-  if (a === 'confirm') { crossHeld = false; endHold('key'); releaseHold(); }
+  if (a === 'confirm') dialogs.crossUp('key');
 });
 
 let lastPointer = { x: -1, y: -1 };
@@ -2927,18 +2827,8 @@ document.addEventListener('click', (e) => {
 
 // The PS5 browser turns Cross into a mouse press wherever its pointer rests,
 // so with the pointer unused a press anywhere holds the focused button.
-const pointerDown = (e) => {
-  crossHeld = true;
-  const d = S.dialog;
-  if (!d || d.hold < 0) return;
-  const el = e.target.closest('[data-act="dlg"]');
-  const onHold = el && Number(el.dataset.i) === d.hold;
-  if (onHold || (!S.cursor && d.focus === d.hold)) {
-    d.focus = d.hold;
-    startHold('ptr');
-  }
-};
-const pointerUp = () => { crossHeld = false; endHold('ptr'); releaseHold(); };
+const pointerDown = (e) => dialogs.pointerDown(e.target);
+const pointerUp = () => dialogs.crossUp('ptr');
 document.addEventListener('mousedown', pointerDown);
 document.addEventListener('mouseup', pointerUp);
 document.addEventListener('touchstart', pointerDown, { passive: true });
@@ -2998,7 +2888,7 @@ function pollPad(t) {
       const down = b.pressed || b.value > 0.5, was = padPrev[i];
       if (down && !was) { padNext[i] = t + 380; padPress(a); }
       else if (down && REPEATS.has(a) && t >= padNext[i]) { padNext[i] = t + 65; input(a, 'pad'); }
-      else if (!down && was && a === 'confirm') { crossHeld = false; endHold('pad'); releaseHold(); }
+      else if (!down && was && a === 'confirm') dialogs.crossUp('pad');
       padPrev[i] = down;
     });
     // Right stick: scroll, faster the further it is pushed.
@@ -3017,9 +2907,8 @@ function pollPad(t) {
 function padPress(a) {
   if (a === 'confirm') {
     if (S.cursor) return;  // the browser turns Cross into a click under the cursor
-    crossHeld = true;
     clickSuppressUntil = performance.now() + 300;
-    startHold('pad');
+    dialogs.crossDown('pad');
   }
   input(a, 'pad');
 }
@@ -3479,7 +3368,7 @@ function render() {
   slide();
   if (S.screen === 'browse') fitRows(main);
   placeTabPill(main);
-  $('#hints').innerHTML = S.dialog && hints ? dialogHints(S.dialog) : hints;
+  $('#hints').innerHTML = S.dialog && hints ? dialogs.hints() : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
@@ -4166,71 +4055,8 @@ function renderReview() {
              hint('square', t('Unselect'), 'mark') + hint('triangle', t('Delete'), 'review') + hint('dpad', t('navigate|Move'))];
 }
 
-const CHECK = '<svg class="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function renderDialog() {
-  const box = $('#dialog');
-  const d = S.dialog;
-  if (!d) { box.innerHTML = ''; return; }
-  if (d.about) { box.innerHTML = aboutHtml(d); return; }
-  // A dialog with a text field is drawn once: drawing it again would close
-  // the console's keyboard. Later renders only move the focus.
-  const field = box.querySelector('input');
-  if (d.input && field && box.dataset.id === String(d.id)) {
-    field.parentNode.classList.toggle('focus', d.focus < 0);
-    box.querySelectorAll('.btn').forEach((b, i) => b.classList.toggle('focus', i === d.focus));
-    return;
-  }
-  // The same dialog drawn again only moves its focus, which fades (playSlides).
-  const before = box.dataset.id === String(d.id) ? slideState(box) : new Map();
-  box.dataset.id = d.id;
-  const one = d.buttons.length === 1;
-  // The current choice of a list has a check.
-  const btn = (b, i) => {
-    const cls = `${d.lead && i < d.lead ? ' lead' : ''}${i === d.focus ? ' focus' : ''}${i === d.hold && d.danger ? ' danger' : ''}${i === d.current ? ' cur' : ''}`;
-    const ico = i === d.hold ? `<i class="fill"></i><span class="btn-ico">${GLYPH.cross}</span>` : '';
-    const icon = d.icons && d.icons[i] ? d.icons[i] : '';  // trusted markup (LANG_FLAGS), not text
-    return `<div class="btn${cls}" data-act="dlg" data-i="${i}">${ico}${icon}<span>${glyphText(b)}</span>${i === d.current ? CHECK : ''}</div>`;
-  };
-  box.innerHTML = `<div class="dlg${d.cols ? ' wide' : ''}${d.narrow ? ' narrow' : ''}"><h2>${esc(d.title)}</h2>
-    ${d.lines.map((l) => `<p>${glyphText(l)}</p>`).join('')}
-    ${d.link ? `<p class="dlg-link"><a href="${esc(d.link[1])}" target="_blank" rel="noopener">${esc(d.link[0])}</a></p>` : ''}
-    ${d.notes && d.notes.length ? `<div class="notes">${d.notes.map(noteHtml).join('')}</div>` : ''}
-    ${d.warning ? `<div class="warn${d.error ? ' error' : ''}">${esc(d.warning)}</div>` : ''}
-    ${d.input ? `<label class="field${d.focus < 0 ? ' focus' : ''}${d.input.lower ? ' lower' : ''}"><input type="${d.input.type || 'url'}" value="${esc(d.input.value)}"
-      placeholder="${esc(d.input.placeholder || '')}" autocomplete="off" autocapitalize="none" autocorrect="off"
-      spellcheck="false" enterkeyhint="search" maxlength="${d.input.max || 200}"></label>` : ''}
-    <div class="btns${d.vertical ? ' v' : ''}${d.cols ? ' grid' : ''}${d.list ? ' list' : ''}${one ? ' one' : ''}"${
-      d.cols ? ` style="grid-template-columns: repeat(${d.cols}, 1fr)"` : ''}>
-      ${d.buttons.slice(0, d.shown).map(btn).join('')}
-    </div></div>`;
-  playSlides(box, before)();
-  const input = box.querySelector('input');
-  if (input) {
-    // The text is never changed while typing: the console's keyboard keeps
-    // its own copy and types a changed letter again.
-    input.oninput = () => { d.input.value = input.value; };
-    // The PS5 turns Cross into a click wherever its pointer rests, often on
-    // the field: with the pointer unused, a press there must not open the
-    // keyboard. Only Cross on the focused field does (d.typing), or a click
-    // of the pointer itself.
-    input.onmousedown = (e) => { if (!S.cursor) e.preventDefault(); };
-    input.onfocus = () => {
-      if (!d.typing && !S.cursor) { input.blur(); return; }
-      if (d.focus >= 0) { d.focus = -1; render(); }
-    };
-    // The keyboard closed: Cross now shows the files.
-    input.onblur = () => {
-      const was = d.typing;
-      d.typing = false;
-      if (was && S.dialog === d && d.focus < 0) { d.focus = d.shown - 1; render(); }
-    };
-  }
-  // Each render builds the box again: keep where it was scrolled to.
-  const notes = box.querySelector('.notes');
-  if (notes) {
-    notes.scrollTop = d.noteScroll || 0;
-    notes.onscroll = () => { d.noteScroll = notes.scrollTop; };
-  }
+  dialogs.render();
 }
 
 // One release's notes, from the Markdown written on GitHub, read line by line:
