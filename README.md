@@ -154,12 +154,15 @@ make toolchain              # install the pinned PS5 payload SDK (~700 MB) and L
 make package                # build dist/disk-space-analyzer.elf
 make deploy PS5_HOST=<ps5-ip> # put it on your console through Payload Manager
                             # (nothing to do when it already runs this build)
-make send PS5_HOST=<ps5-ip> # or send it to elfldr and watch its output
+make send PS5_HOST=<ps5-ip> # or just run it (not installed) and watch its output
 ```
 
 When PhantomTester runs on the console, agents share it with a lease: take it
 with PhantomTester's `console_lock` and pass it, `make deploy LEASE=<lease id>`.
-Both `make deploy` and `make send` refuse without one.
+Both `make deploy` and `make send` refuse without one, and while PhantomTester
+runs they send the ELF through its `elf_run` tool under the lease, never straight
+to the ELF loader, so one agent's build never replaces the one another agent is
+testing.
 
 To try the app on your computer without a PS5:
 
