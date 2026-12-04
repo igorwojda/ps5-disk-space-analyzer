@@ -1206,6 +1206,18 @@ void ApiHandle(const Request& req, Response& res) {
     }
   }
 
+  // What the user did, in the log: every request that changes something, with
+  // its arguments (never a password), and from where. Reads are polls: left out.
+  if (req.method != "GET" && req.method != "HEAD" && p != "/api/ui") {
+    std::string args;
+    for (auto& kv : req.query) {
+      std::string v = kv.first.find("password") != std::string::npos ? "***" : LogSafe(kv.second);
+      args += " " + LogSafe(kv.first, 40) + "=" + v;
+    }
+    Log("request %s %s%s (%s)", req.method.c_str(), LogSafe(p).c_str(), args.c_str(),
+        local ? "PS5" : req.peer_ip.c_str());
+  }
+
   // Log out: this device forgets its cookie, and has to type the password again.
   if (p == "/api/logout" && req.method == "POST") {
     res.headers += SignOutCookie();
@@ -1340,6 +1352,24 @@ void ApiHandle(const Request& req, Response& res) {
     return;
   }
 
+  // The page reports each screen it shows: what the user saw before a crash.
+  if (p == "/api/ui" && req.method == "POST") {
+    auto it = req.query.find("screen");
+    std::string screen = it == req.query.end() ? "" : LogSafe(it->second, 40);
+    Log("ui: %s (%s)", screen.c_str(), local ? "PS5" : req.peer_ip.c_str());
+    Json(res, 200, "{}");
+    return;
+  }
+
+  // The log, for a bug report: open it in a browser, save, attach.
+  if (p == "/api/log") {
+    res.status = 200;
+    res.type = "text/plain; charset=utf-8";
+    res.body = LogText(512 * 1024);
+    if (res.body.empty()) res.body = "No log: the app writes one only on the PS5.\n";
+    return;
+  }
+
   // Home asks every few seconds to see drives come and go: answer without
   // waiting on the lock (g_extra is set once, before the server starts).
   if (p == "/api/storages") {
@@ -1399,11 +1429,13 @@ void ApiHandle(const Request& req, Response& res) {
     }
     g.scan_storage = s;
     ClearGameCache();
+    // Before the walk starts, so a crash during it still has this line.
+    Log("scan start: %s (%s, %s), games counted alongside on every drive", s.path.c_str(), s.kind.c_str(),
+        s.name.c_str());
     g.scanner = std::make_unique<Scanner>();
     g.scanner->Start(s.path, SkipList());
     g.phase = Phase::Scanning;
     StartGamesLocked();
-    Log("scan start: %s", s.path.c_str());
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/cancel" && req.method == "POST") {
     if (g.scanner) g.scanner->Cancel();

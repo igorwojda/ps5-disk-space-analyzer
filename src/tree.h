@@ -76,6 +76,9 @@ class Scanner {
  private:
   static void* ThreadMain(void* self);
   void Walk(Node* dir, const std::string& path, uint64_t dev);
+  void LogWalkError(const char* what, const std::string& path);
+  static constexpr int kLoggedErrors = 20;
+  int errors_ = 0;
 
   pthread_t thread_{};
   bool started_ = false;
@@ -89,6 +92,7 @@ class Scanner {
   std::atomic<uint64_t> items_{0};
   std::atomic<uint64_t> bytes_{0};
   std::vector<std::pair<uint64_t, uint64_t>> hardlinks_;  // (dev, ino), sorted
+  long long logged_ = 0;  // LogDue
 };
 
 // A selected file or folder to delete or move.
@@ -134,6 +138,7 @@ class Deleter {
   bool Remove(const std::string& path, uint64_t dev);
   void RemovePath(const std::string& path);
   void SetCurrent(const std::string& text);
+  long long logged_ = 0;  // LogDue
 
   pthread_t thread_{};
   bool started_ = false;
@@ -189,6 +194,7 @@ class Mover {
   bool Copy(const std::string& src, const std::string& dst, uint64_t dev);
   bool CopyFile(const std::string& src, const std::string& dst, const struct stat& st);
   void SetCurrent(const std::string& path);
+  long long logged_ = 0;  // LogDue
 
   pthread_t thread_{};
   bool started_ = false;

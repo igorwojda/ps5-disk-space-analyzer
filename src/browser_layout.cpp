@@ -80,6 +80,8 @@ static void Run(bool fullscreen, std::string url) {
     dfl.sa_handler = SIG_DFL;
     sigemptyset(&dfl.sa_mask);
     if (sigaction(SIGCHLD, &dfl, &saved) == 0) {
+      // Before: the patch writes into the browser's process memory.
+      Log("browser layout: patching the browser (%s)", fullscreen ? "fullscreen" : "restore");
       int rc = BrowserPatch(fullscreen ? 0 : 1, url.c_str());
       sigaction(SIGCHLD, &saved, nullptr);
       Log("browser layout: %s patch result %d", fullscreen ? "fullscreen" : "restore", rc);

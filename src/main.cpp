@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +26,10 @@
 
 #include <cstdint>
 
+#include <ps5/kernel.h>
+
+extern "C" int sceKernelGetHwModelName(char* name);
+
 // The kernel keeps 19 characters of a process name. A longer name loses its
 // ".elf" ending, and the payload manager then hides the process from its
 // Active processes list, which shows only names ending in ".elf".
@@ -40,26 +45,48 @@ static bool SameName(const char* name, const char* tdname) {
   return n >= 16 && n < std::strlen(name) && std::strncmp(name, tdname, n) == 0;
 }
 
-// pid of another process with our name (an older copy still running).
-static pid_t FindOther(const char* name) {
+// pids of the other processes with our name (older copies still running).
+static std::vector<pid_t> FindOthers(const char* name) {
+  std::vector<pid_t> found;
   int mib[4] = {1, 14, 8, 0};
   size_t size = 0;
-  if (sysctl(mib, 4, nullptr, &size, nullptr, 0)) return -1;
-  auto* buf = (uint8_t*)std::malloc(size);
-  if (!buf) return -1;
-  pid_t found = -1, me = getpid();
-  if (!sysctl(mib, 4, buf, &size, nullptr, 0)) {
-    for (uint8_t* p = buf; p < buf + size;) {
+  if (sysctl(mib, 4, nullptr, &size, nullptr, 0)) return found;
+  std::vector<uint8_t> buf(size);
+  pid_t me = getpid();
+  if (!sysctl(mib, 4, buf.data(), &size, nullptr, 0)) {
+    for (uint8_t* p = buf.data(); p < buf.data() + size;) {
       int structsize = *(int*)p;
       pid_t pid = *(pid_t*)&p[72];
       const char* tdname = (const char*)&p[447];
       if (structsize <= 0) break;
       p += structsize;
-      if (SameName(name, tdname) && pid != me) found = pid;
+      if (SameName(name, tdname) && pid != me && std::find(found.begin(), found.end(), pid) == found.end())
+        found.push_back(pid);
     }
   }
-  std::free(buf);
   return found;
+}
+
+// Other payloads running ("name pid, ..."): a kernel exploit, a patcher or a
+// payload touching the same drives is a common cause the user never mentions.
+static std::string Payloads() {
+  int mib[4] = {1, 14, 8, 0};
+  size_t size = 0;
+  if (sysctl(mib, 4, nullptr, &size, nullptr, 0)) return "?";
+  std::vector<uint8_t> buf(size);
+  if (sysctl(mib, 4, buf.data(), &size, nullptr, 0)) return "?";
+  std::string out;
+  pid_t me = getpid();
+  for (uint8_t* p = buf.data(); p < buf.data() + size;) {
+    int structsize = *(int*)p;
+    if (structsize < 480 || p + structsize > buf.data() + size) break;  // the name ends at 447 + 32
+    pid_t pid = *(pid_t*)&p[72];
+    std::string name((const char*)&p[447], strnlen((const char*)&p[447], 32));
+    p += structsize;
+    if (pid != me && name.size() > 4 && name.compare(name.size() - 4, 4, ".elf") == 0)
+      out += (out.empty() ? "" : ", ") + name + " " + std::to_string(pid);
+  }
+  return out.empty() ? "none" : out;
 }
 #endif
 
@@ -92,13 +119,24 @@ int main(int argc, char* argv[]) {
 #if defined(__PROSPERO__)
   // One instance: replace an older copy so re-sending the ELF updates it.
   syscall(SYS_thr_set_name, -1, PROCESS_NAME);
-  for (int tries = 0; tries < 10; tries++) {
-    pid_t old = FindOther(PROCESS_NAME);
+  // Every older copy, not just one: a copy the system holds stopped (after a
+  // crash) cannot be killed, and must not keep the others alive.
+  std::vector<pid_t> before;
+  for (int tries = 0, same = 0; tries < 10; tries++) {
+    std::vector<pid_t> old = FindOthers(PROCESS_NAME);
     for (const char* name : kOldNames)
-      if (old <= 0) old = FindOther(name);
-    if (old <= 0) break;
-    Log("stopping older instance %d", (int)old);
-    kill(old, SIGKILL);
+      for (pid_t pid : FindOthers(name)) old.push_back(pid);
+    if (old.empty()) break;
+    same = old == before ? same + 1 : 0;
+    if (same == 3) {  // 3 seconds of SIGKILL changed nothing: go on without waiting more
+      for (pid_t pid : old) Log("older instance %d does not stop", (int)pid);
+      break;
+    }
+    for (pid_t pid : old) {
+      if (tries == 0) Log("stopping older instance %d", (int)pid);
+      kill(pid, SIGKILL);
+    }
+    before = old;
     sleep(1);
   }
 #endif
@@ -112,6 +150,15 @@ int main(int argc, char* argv[]) {
   std::string ip = LanAddress();
   std::string url = "http://" + (ip.empty() ? std::string("<PS5 IP>") : ip) + ":" + std::to_string(port);
   Log("version %s, %s", AppVersion(), url.c_str());
+#if defined(__PROSPERO__)
+  uint32_t fw = kernel_get_fw_version();
+  char model[256] = "";
+  if (sceKernelGetHwModelName(model) != 0) model[0] = 0;
+  model[sizeof model - 1] = 0;
+  Log("firmware %x.%02x (0x%08x), console model %s", fw >> 24, (fw >> 16) & 0xff, fw, model[0] ? model : "?");
+  Log("other payloads: %s", Payloads().c_str());
+  Log("health: %s", Health().c_str());
+#endif
 
   if (InstallLauncher(port) == 0) {
     Notify("Disk Space Analyzer %s is running\nOpen it from Media, or %s", AppVersion(), url.c_str());
@@ -127,5 +174,6 @@ int main(int argc, char* argv[]) {
   int rc = Serve(port, ApiHandle, BrowserLayoutResumed);
   usleep(300 * 1000);  // let the last response go out
   Log("stopped");
+  LogClose();
   return rc;
 }

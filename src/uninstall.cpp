@@ -199,9 +199,14 @@ int AsInstaller(Call uninstall) {
   const uint64_t kAuthidInstaller = 0x4800000000000006ull;
   pid_t me = getpid();
   uint64_t old = kernel_get_ucred_authid(me);
+  // Before: this changes the process's credentials in kernel memory, then
+  // calls the system installer.
+  Log("uninstall: calling the system as the installer (authid 0x%llx -> 0x%llx)", (unsigned long long)old,
+      (unsigned long long)kAuthidInstaller);
   kernel_set_ucred_authid(me, kAuthidInstaller);
   err = uninstall();
   kernel_set_ucred_authid(me, old);
+  Log("uninstall: back from the system, authid restored");
   return err;
 }
 
@@ -393,6 +398,7 @@ bool UpdateListed(const std::string& id) { return Listed(id, "/patch/"); }
 std::string UninstallTitle(const std::string& id) {
   if (!TitleListed(id)) return "";
 #if defined(__PROSPERO__)
+  Log("uninstall %s: starting", id.c_str());
   int err = AsInstaller([&] { return sceAppInstUtilAppUnInstall(id.c_str()); });
   Log("uninstall %s: 0x%08X", id.c_str(), err);
   if (err) {
@@ -414,6 +420,7 @@ std::string UninstallTitle(const std::string& id) {
 std::string UninstallUpdate(const std::string& id) {
   if (!UpdateListed(id)) return "";
 #if defined(__PROSPERO__)
+  Log("uninstall update %s: starting", id.c_str());
   int err = AsInstaller([&] { return sceAppInstUtilAppUnInstallPat(id.c_str()); });
   Log("uninstall update %s: 0x%08X", id.c_str(), err);
   if (err) {
@@ -438,6 +445,7 @@ bool AddonListed(const std::string& id, const std::string& label) { return Liste
 std::string UninstallAddon(const std::string& id, const std::string& label) {
   if (!AddonListed(id, label)) return "";
 #if defined(__PROSPERO__)
+  Log("uninstall add-on %s %s: starting", id.c_str(), label.c_str());
   int err = AsInstaller([&] { return sceAppInstUtilAppUnInstallAddcont(id.c_str(), label.c_str()); });
   Log("uninstall add-on %s %s: 0x%08X", id.c_str(), label.c_str(), err);
   if (err) {

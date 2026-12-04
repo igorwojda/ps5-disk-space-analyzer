@@ -208,6 +208,7 @@ void GameNames::StartLocked() {
 }
 
 void* GameNames::ThreadMain(void* self) {
+  LogThread("names");
   static_cast<GameNames*>(self)->Run();
   return nullptr;
 }

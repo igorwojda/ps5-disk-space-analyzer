@@ -133,6 +133,7 @@ static const char* Reason(int s) {
 }
 
 static void* Connection(void* arg) {
+  LogThread("http");
   int fd = (int)(intptr_t)arg;
   timeval tv{15, 0};
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
