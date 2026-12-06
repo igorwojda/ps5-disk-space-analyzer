@@ -37,7 +37,9 @@ A PR that changes what the player sees carries a **before/after preview**: scree
 
    Pass one `--attach` per referenced PNG. Done when `gh pr view <N> --json body` shows only `https://github.com/user-attachments/assets/…` image links, none with `./`, and nothing appended below `## Testing`.
 
-6. **Clean up**: stop both servers (`pkill -f 'disk-space-analyzer --port 890[01]'`) and `git worktree remove --force .context/before`. Done when `git worktree list` shows no `.context` entry.
+6. **Turn on auto-merge**: `gh pr merge <N> --auto --squash`. Do this after the preview is uploaded, because GitHub merges at once when the checks have already passed. Done when `gh pr view <N> --json autoMergeRequest,state` shows a merge request or `MERGED`.
+
+7. **Clean up**: stop both servers (`pkill -f 'disk-space-analyzer --port 890[01]'`) and `git worktree remove --force .context/before`. Done when `git worktree list` shows no `.context` entry.
 
 ## Screenshots
 
