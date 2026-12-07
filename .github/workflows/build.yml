@@ -100,7 +100,8 @@ jobs:
         id: deps
         run: make desktop-deps
 
-      # Builds the desktop server and runs tests/cleanup_test.py on a fake console.
+      # Builds the desktop server and runs the tests: the Clean Up rules on a fake
+      # console, the version, and the web UI in the runner's Google Chrome.
       - name: Build and test
         run: make test
 

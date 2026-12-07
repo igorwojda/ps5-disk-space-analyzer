@@ -15,7 +15,9 @@
 #   make desktop    build the same server for macOS/Linux (development; on Ubuntu
 #                   it installs libcurl and zlib first: make desktop-deps)
 #   make run        run it locally: http://localhost:8833/
-#   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py)
+#   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py),
+#                   the version (tests/version_test.py) and the web UI in Chrome
+#                   (tests/web_test.mjs; needs Node.js and Google Chrome)
 #   make clean
 #
 # RELEASE=1 builds a release (version X.Y.Z): only the Release workflow passes it.
@@ -36,7 +38,7 @@ BUILD_ID_ARGS := $(if $(RELEASE),--release)
 ELF := build-ps5/disk-space-analyzer.elf
 DEBUG_ELF := build-ps5/disk-space-analyzer.debug.elf
 
-.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version clean
+.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version test-web clean
 
 # Installs the pinned SDK and LLVM unless they are there already.
 toolchain:
@@ -90,13 +92,17 @@ run: desktop
 
 # The test files share nothing (each has its own temp dir and port), so they run at once.
 test: desktop
-	$(MAKE) -j2 test-cleanup test-version
+	$(MAKE) -j3 test-cleanup test-version test-web
 
 test-cleanup:
 	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
 
 test-version:
 	python3 tests/version_test.py build-desktop/disk-space-analyzer
+
+test-web:
+	cd tests && npm ci --no-audit --no-fund --silent
+	node tests/web_test.mjs build-desktop/disk-space-analyzer
 
 clean:
 	rm -rf build-ps5 build-desktop dist

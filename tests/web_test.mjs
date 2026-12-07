@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The web UI in a real browser (Chrome, through Playwright) against the desktop build:
+// the page can leave for another origin (PS5-139).
+//
+//   (cd tests && npm ci) && node tests/web_test.mjs build-desktop/disk-space-analyzer
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const { chromium } = createRequire(join(HERE, 'package.json'))('playwright');
+const binary = process.argv[2];
+if (!binary) { console.error('usage: node tests/web_test.mjs <disk-space-analyzer binary>'); process.exit(2); }
+
+let failed = 0;
+const check = (name, ok, detail) => {
+  console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ` -- ${detail}`));
+  failed += !ok;
+};
+
+// A server on a port of its own: another origin, like another payload's page.
+const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(server.address().port)));
+const other = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end('<title>Other</title>other'); });
+const otherUrl = `http://127.0.0.1:${await listen(other)}/`;
+const spare = createServer();
+const appPort = await listen(spare);  // a free port for the app
+await new Promise((done) => spare.close(done));
+
+const root = mkdtempSync(join(tmpdir(), 'dsa-web-'));
+const app = spawn(resolve(binary), ['--port', String(appPort), '--web', join(HERE, '..', 'web'), root],
+  { env: { ...process.env, DSA_CONSOLE_ROOT: root, HOME: root }, stdio: 'ignore' });
+const appUrl = `http://127.0.0.1:${appPort}/`;
+
+// The PS5 has no channel to pick: Chrome is on the CI runners and most desks,
+// so no browser download. CHROME_CHANNEL= (empty) uses Playwright's own Chromium.
+const channel = process.env.CHROME_CHANNEL ?? 'chrome';
+const browser = await chromium.launch(channel ? { channel } : {});
+try {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const open = async () => {
+    for (let i = 0; ; i++) {
+      try { await page.goto(appUrl); break; } catch (e) { if (i > 50) throw e; await page.waitForTimeout(100); }
+    }
+    await page.waitForFunction(() => document.querySelector('#main').children.length > 0);
+  };
+  const leaves = async (name, code) => {
+    await open();
+    await page.evaluate(code, otherUrl);
+    const left = await page.waitForURL(otherUrl, { timeout: 5000 }).then(() => true, () => false);
+    check(name, left, `still on ${page.url()}`);
+  };
+
+  await leaves('location.href opens another origin', (url) => { location.href = url; });
+  await leaves('a script click on a link opens another origin', (url) => {
+    const a = document.createElement('a');
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+  });
+
+  // The guard stays: Cross pressed with the pointer unused clicks wherever the
+  // pointer rests, and a link that happens to be there must not open.
+  await open();
+  await page.evaluate((url) => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.textContent = 'link';
+    a.style.cssText = 'position:fixed;left:0;top:0;width:50px;height:50px;z-index:99999';
+    document.body.appendChild(a);
+  }, otherUrl);
+  await page.mouse.down();  // at (0,0), with no move first: a Cross press
+  await page.mouse.up();
+  await page.waitForTimeout(1000);
+  check('a Cross press that lands on a link does not open it', page.url() === appUrl, `went to ${page.url()}`);
+} finally {
+  await browser.close();
+  app.kill();
+  other.close();
+  rmSync(root, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);
