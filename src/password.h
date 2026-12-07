@@ -32,5 +32,5 @@ bool CheckWebPassword(const std::string& pw);
 // device that keeps using the app.
 std::string SignInCookie();
 
-// The Set-Cookie line that takes the cookie off this device: Log out.
+// The Set-Cookie line that takes the cookie off this device: Log Out.
 std::string SignOutCookie();

@@ -46,7 +46,7 @@ struct UpdateStatus {
 enum class UpdateCheck {
   kAuto,    // only when none ran recently
   kAsked,   // also when the last one is over a minute old (the app was opened or brought back)
-  kManual,  // always, with a fresh catalog (Check for updates in About)
+  kManual,  // always, with a fresh catalog (Check for Updates in About)
 };
 
 // Starts a check as `check` says. Never blocks on the network.

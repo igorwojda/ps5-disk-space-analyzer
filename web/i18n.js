@@ -28,6 +28,13 @@
 // - Cross, Circle, Square and Triangle are the button names that glyphText()
 //   draws as the buttons' symbols: a translation keeps those words unchanged.
 // - **bold** stays **bold**.
+// - Names (settings, section headings, options, buttons, menu entries, hints-bar
+//   actions, tabs, headings) are English title case ("Check for Updates", "Log Out",
+//   "Turn On / Off"); descriptions, messages, toasts, dialog titles and other
+//   sentences are sentence case, but a name quoted in one keeps its case. Changing
+//   a name's case is a key rename in every web/i18n/<code>.json.
+// - Each language writes names the way the PS5 system software does in it: title
+//   case where its UI uses it, its own convention otherwise. One style per language.
 //
 // The layout is always left to right, in every language (index.html dir="ltr").
 'use strict';

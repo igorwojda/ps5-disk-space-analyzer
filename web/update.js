@@ -53,7 +53,7 @@ const PLDMGR_TEXT = {
   no_api: N_('This Payload Manager version cannot update apps. Update Payload Manager.'),
 };
 
-// About's Check for updates: always asks Payload Manager for a fresh catalog,
+// About's Check for Updates: always asks Payload Manager for a fresh catalog,
 // then tells what it found.
 async function checkUpdateManually() {
   const wait = { title: t('Checking for updates…'), lines: [t('Asking Payload Manager for the latest version.')], buttons: [t('Close')] };
@@ -100,7 +100,7 @@ function askUpdate() {
     title: t('Update to v{version}?', { version: u.latest }),
     lines: [t('Payload Manager will install the new version and start it.')],
     notes: u.notes || [], noteScroll: 0,  // from GitHub, as written
-    buttons: [t('Not now'), t('verb|Update')], cancel: 0, focus: 1,
+    buttons: [t('Not Now'), t('verb|Update')], cancel: 0, focus: 1,
     onChoose: (i) => { if (i === 1) runUpdate(); },
   });
 }

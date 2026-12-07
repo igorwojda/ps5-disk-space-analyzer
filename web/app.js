@@ -107,7 +107,7 @@ const ICON = {
 // is a disk image (UFS, for ShadowMountPlus) like .ffpfs and .exfat. Files
 // beside a package (app.si install data, app.crc, app.pbm) and trophy data
 // (.ucp) are data. A save is any file in a save folder, as the payload's
-// IsSavePath() says: the files Protect game saves keeps.
+// IsSavePath() says: the files Protect Game Saves keeps.
 const FILE_EXT = {};
 for (const [kind, exts] of Object.entries({
   pkg: 'pkg', disk: 'exfat ffpkg ffpfs ffpfsc iso img', exe: 'elf self sprx prx lnk', pup: 'pup',
@@ -198,15 +198,15 @@ const SETTINGS = [
   { key: 'lang', label: N_('Language'), kind: 'list', values: ['auto'].concat(Object.keys(LANGS)), def: 'auto',
     show: (v) => (v === 'auto' ? t('System: {lang}', { lang: LANGS[resolveLang('auto', systemLang())] }) : LANGS[v]),
     desc: N_('System uses the language of the console, or of the device showing the app.') },
-  { key: 'textSize', label: N_('Interface size'), kind: 'stepper', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
+  { key: 'textSize', label: N_('Interface Size'), kind: 'stepper', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], def: 1,
     show: (v) => fmtNum(Math.round(v * 100)) + '%',
     desc: N_('Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.') },
   { key: 'theme', label: N_('Theme'), kind: 'choice', values: ['blue', 'black', 'contrast'], def: 'blue',
-    show: (v) => ({ blue: t('Blue'), black: t('Pure black'), contrast: t('High contrast') })[v],
-    desc: N_('Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.') },
+    show: (v) => ({ blue: t('Blue'), black: t('Pure Black'), contrast: t('High Contrast') })[v],
+    desc: N_('Colours of the app. Pure Black suits OLED TVs, High Contrast is easiest to read.') },
   // Locked off on a firmware the patch has no offsets for. A saved "on" is kept
   // in settings.json, so an app update that adds the firmware turns it back on.
-  { key: 'fullscreen', label: N_('Full screen'), kind: 'switch', values: [false, true], def: false, ps5: true,
+  { key: 'fullscreen', label: N_('Full Screen'), kind: 'switch', values: [false, true], def: false, ps5: true,
     locked: () => !fullscreenSupported(),
     desc: () => (fullscreenSupported() ? t('Hides the browser address bar and toolbar, so the app fills the whole screen.')
                                        : fullscreenUnsupportedText()) },
@@ -223,11 +223,11 @@ const SETTINGS = [
     desc: (v) => (v ? t('Phones and computers type this password once, and their browser remembers it:')
                     : t('Turn on to ask phones and computers for a password before they open the app.')),
     addr: (v) => (v && serverInfo && serverInfo.password ? t('Password: {password}', { password: serverInfo.password }) : '') },
-  // Shown as Protect game saves, so its switch is the opposite of the stored
+  // Shown as Protect Game Saves, so its switch is the opposite of the stored
   // deleteSaves (invert). Protected: save folders can't be selected, and a
   // delete keeps every save folder, even inside a selected folder (the payload
   // checks too).
-  { key: 'deleteSaves', label: N_('Protect game saves'), section: 'danger', kind: 'switch', invert: true, values: [false, true], def: false,
+  { key: 'deleteSaves', label: N_('Protect Game Saves'), section: 'danger', kind: 'switch', invert: true, values: [false, true], def: false,
     desc: (v) => (v ? t('Game save folders can be selected and deleted like any other folder. Trophies and user profiles stay protected.')
                     : t('Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.')) },
 ].filter((d) => (!d.ps5 || ON_PS5) && (!d.local || LOCAL));
@@ -449,7 +449,7 @@ function askUnprotectSaves(d) {
     title: t('Turn off game save protection?'),
     lines: [t('Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.'),
             t('Trophies and user profiles stay protected, and uninstalling a game never deletes its saves, whatever this is set to.')],
-    buttons: [t('Keep protected'), t('Turn off')], cancel: 0, focus: 0, danger: true,
+    buttons: [t('Keep Protected'), t('Turn Off')], cancel: 0, focus: 0, danger: true,
     onChoose: (c) => { if (c === 1) setSetting(d, true); },
   });
 }
@@ -459,7 +459,7 @@ function askPasswordAction() {
   showDialog({
     title: t('Password'),
     vertical: true,
-    buttons: [t('Change password'), t('Turn off'), t('Cancel')],
+    buttons: [t('Change Password'), t('Turn Off'), t('Cancel')],
     cancel: 2,
     onChoose: (c) => {
       if (c === 0) askNewPassword(serverInfo ? serverInfo.password : '');
@@ -528,7 +528,7 @@ function askPassword(warning) {
 
 // What can't be selected: protected locations, and saves unless allowed.
 const isLocked = (item) => !!(item.protected || (item.save && !settings.deleteSaves));
-const SAVES_LOCKED = N_('Game saves are protected. To delete them, turn off Protect game saves in Settings');
+const SAVES_LOCKED = N_('Game saves are protected. To delete them, turn off Protect Game Saves in Settings');
 
 // Why an item can't be selected, as [button bar line while it has focus, toast on Square].
 // English, translated where shown: t(LOCKS[k][0]).
@@ -596,7 +596,7 @@ function browserFullscreen() {
   return window.innerWidth >= 1920 && window.innerHeight >= 1080;
 }
 
-// Brings the browser in line with the Full screen setting. The server closes
+// Brings the browser in line with the Full Screen setting. The server closes
 // the browser, patches it and opens it again. auto: on start, once per run of
 // the payload and once after each wake from rest mode, so a patch that fails
 // does not reopen the browser in a loop.
@@ -623,8 +623,8 @@ function askFullscreen() {
   showDialog({
     title: t('Use full screen?'),
     lines: [t('The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.'),
-            t('You can change it later in Settings, Full screen.')],
-    buttons: [t('Not now'), t('Full screen')], cancel: 0, focus: 1,
+            t('You can change it later in Settings, Full Screen.')],
+    buttons: [t('Not Now'), t('Full Screen')], cancel: 0, focus: 1,
     onChoose: async (i) => {
       try { await saveSetting('fullscreenAsked', true); } catch (e) { /* asks again next time */ }
       if (i === 1) setSetting(SETTINGS.find((d) => d.key === 'fullscreen'), true);
@@ -659,7 +659,7 @@ const ABOUT = [
 
 function openAbout() {
   showDialog({
-    title: 'Disk Space Analyzer', custom: 'about', buttons: [t('Check for updates'), t('Close')], cancel: 1, focus: 1,
+    title: 'Disk Space Analyzer', custom: 'about', buttons: [t('Check for Updates'), t('Close')], cancel: 1, focus: 1,
     onChoose: (i) => { if (i === 0) checkUpdateManually(); },
   });
 }
@@ -728,9 +728,9 @@ function clampList(focusKey, scrollKey, count, vis = VIS) {
 // save, else its newest change. Items with no date go last either way.
 // English, translated where shown: t(SORTS[k]).
 const SORTS = {
-  size: N_('Size, biggest first'), 'size-asc': N_('Size, smallest first'),
+  size: N_('Size, Biggest First'), 'size-asc': N_('Size, Smallest First'),
   name: N_('Name, A to Z'), 'name-desc': N_('Name, Z to A'),
-  date: N_('Date, oldest first'), 'date-desc': N_('Date, newest first'),
+  date: N_('Date, Oldest First'), 'date-desc': N_('Date, Newest First'),
 };
 // The menu bar button, and what panel titles add ("12 GB · 300 files · Z to A").
 const SORT_SHORT = { size: N_('Biggest'), 'size-asc': N_('Smallest'), name: N_('A to Z'), 'name-desc': N_('Z to A'), date: N_('Oldest'), 'date-desc': N_('Newest') };
@@ -1599,7 +1599,7 @@ function askDelete() {
             t('This cannot be undone.')],
     // The payload's warnings and this page's one, each in the language shown.
     warning: warns.slice(0, 3).map((w) => (w === 'Game saves are selected: they will be deleted for good.' ? t(w) : ts(w))).join('\n'),
-    buttons: [t('Cancel'), t('Hold to delete')],
+    buttons: [t('Cancel'), t('Hold to Delete')],
     cancel: 0, hold: 1, focus: 1, danger: true,
     onChoose: (i) => { if (i === 1) runDelete(list); },
   });
@@ -1667,8 +1667,8 @@ async function pollDelete(seq, back, failed) {
     title: warns.length ? t('Cleanup finished with problems') : t('Cleanup complete'),
     lines: [t('Freed {size}.', { size: fmtSize(r.freed) }),
             tn(selected, '{removed} of {n} selected item removed.', '{removed} of {n} selected items removed.', { removed: fmtCount(r.removed) })].concat(
-      r.savesKept ? [tn(r.savesKept, '{n} game save folder was kept: saves are protected (Settings, Protect game saves).',
-                        '{n} game save folders were kept: saves are protected (Settings, Protect game saves).')] : []),
+      r.savesKept ? [tn(r.savesKept, '{n} game save folder was kept: saves are protected (Settings, Protect Game Saves).',
+                        '{n} game save folders were kept: saves are protected (Settings, Protect Game Saves).')] : []),
     warning: warns.join('\n'),  // one per line
     buttons: [t('OK')],
   });
@@ -2062,7 +2062,7 @@ async function showExport(st) {
   const drives = st.drives.map(ts);
   const what = drives.length > 1 ? tn(drives.length, '{n} drive ({drives})', '{n} drives ({drives})', { drives: drives.join(', ') }) : drives[0];
   const items = [];
-  if (!ON_PS5) items.push([t('Download to this device'), downloadReport]);
+  if (!ON_PS5) items.push([t('Download to This Device'), downloadReport]);
   for (const tg of targets) items.push([t('Save to {drive}', { drive: ts(tg.name) }), () => saveReport(tg)]);
   if (!items.length) { toast(t('Plug in a USB drive to save the report')); return; }
   items.push([t('Close'), null]);
@@ -2102,19 +2102,19 @@ async function saveReport(tg) {
 }
 
 function openMenu() {
-  const items = [[t('Refresh (rescan {drive})', { drive: S.storage ? ts(S.storage.name) : '' }), () => refreshScan()],
+  const items = [[t('Refresh (Rescan {drive})', { drive: S.storage ? ts(S.storage.name) : '' }), () => refreshScan()],
                  [t('Export Report'), () => openExport(S.storage ? S.storage.path : '')]];
   if (S.clip) {
     const n = S.clip.length;
     const move = S.clipMode === 'move';
-    items.push([move ? tn(n, 'Move {n} item here', 'Move {n} items here') : tn(n, 'Paste {n} item here', 'Paste {n} items here'), pasteHere],
-               [move ? tn(n, 'Cancel move ({n} item)', 'Cancel move ({n} items)') : tn(n, 'Cancel cut ({n} item)', 'Cancel cut ({n} items)'), cancelCut]);
+    items.push([move ? tn(n, 'Move {n} Item Here', 'Move {n} Items Here') : tn(n, 'Paste {n} Item Here', 'Paste {n} Items Here'), pasteHere],
+               [move ? tn(n, 'Cancel Move ({n} Item)', 'Cancel Move ({n} Items)') : tn(n, 'Cancel Cut ({n} Item)', 'Cancel Cut ({n} Items)'), cancelCut]);
   } else if (S.marked.size) {
-    items.push([tn(S.marked.size, 'Cut {n} selected', 'Cut {n} selected'), cutSelection],
-               [t('Move selected to…'), askMoveTo],
-               [t('Clear selection'), clearSelection]);
+    items.push([tn(S.marked.size, 'Cut {n} Selected', 'Cut {n} Selected'), cutSelection],
+               [t('Move Selected To…'), askMoveTo],
+               [t('Clear Selection'), clearSelection]);
   }
-  items.push([t('Choose another storage'), leaveScan], [t('Settings'), openSettings], [t('About'), openAbout],
+  items.push([t('Choose Another Storage'), leaveScan], [t('Settings'), openSettings], [t('About'), openAbout],
              [t('Stop Disk Space Analyzer'), stopPayload], [t('Close'), null]);
   showDialog({
     title: t('Menu'),
@@ -2171,12 +2171,12 @@ function chooseSort() {
 
 // Biggest Files can show one type of file (web/app.js fileKind(), the
 // payload's FileTypeOf()); saves are the files in save folders, the ones
-// Protect game saves keeps.
-// Packages: .pkg and downloads. Disk images: .exfat, .ffpkg, .ffpfs, .ffpfsc,
+// Protect Game Saves keeps.
+// Packages: .pkg and downloads. Disk Images: .exfat, .ffpkg, .ffpfs, .ffpfsc,
 // .iso, .img. Videos: captures (.webm, .mp4) and other video files. Custom:
 // files whose name holds what was typed (S.bquery), ignoring case.
 // English, translated where shown: t(FILE_TYPES[k]).
-const FILE_TYPES = { '': N_('All files'), pkg: N_('Packages'), disk: N_('Disk images'), video: N_('Videos'), save: N_('Saves'), name: N_('Custom…') };
+const FILE_TYPES = { '': N_('All Files'), pkg: N_('Packages'), disk: N_('Disk Images'), video: N_('Videos'), save: N_('Saves'), name: N_('Custom…') };
 const quoted = (q) => t('“{text}”', { text: q });
 const showLabel = () => (S.btype === 'name' ? quoted(S.bquery) : t(FILE_TYPES[S.btype]));
 // Biggest Files' panel meta: "Top 12 videos on this storage", with the type shown.
@@ -2240,12 +2240,12 @@ function askFileName() {
 function openHomeMenu() {
   const items = [];
   if (updateReady()) items.push([t('Update to v{version}', { version: S.update.latest }), askUpdate]);
-  items.push([t('Refresh storage list'), () => loadStorages().then(() => { render(); toast(t('Storage list refreshed')); })]);
+  items.push([t('Refresh Storage List'), () => loadStorages().then(() => { render(); toast(t('Storage list refreshed')); })]);
   const f = S.storages[S.hfocus];
   items.push([t('Export Report'), () => openExport(f ? f.path : '')]);
   if (S.clip) {
     const n = S.clip.length;
-    items.push([S.clipMode === 'move' ? tn(n, 'Cancel move ({n} item)', 'Cancel move ({n} items)') : tn(n, 'Cancel cut ({n} item)', 'Cancel cut ({n} items)'), cancelCut]);
+    items.push([S.clipMode === 'move' ? tn(n, 'Cancel Move ({n} Item)', 'Cancel Move ({n} Items)') : tn(n, 'Cancel Cut ({n} Item)', 'Cancel Cut ({n} Items)'), cancelCut]);
   }
   items.push([t('Settings'), openSettings], [t('About'), openAbout], [t('Close'), null]);
   showDialog({
@@ -2311,7 +2311,7 @@ const dialogs = createDialogs({
   check: CHECK,
   // Read on each draw: the language may change, or load after the start.
   text: () => ({
-    type: t('keyboard|Type'), hold: t('Hold to confirm'), choose: t('Choose'), ok: t('OK'),
+    type: t('keyboard|Type'), hold: t('Hold to Confirm'), choose: t('Choose'), ok: t('OK'),
     select: t('Select'), close: t('Close'), back: t('Back'), move: t('navigate|Move'),
   }),
   noteHtml: (n) => noteHtml(n),
@@ -2405,12 +2405,12 @@ function input(a, src) {
 const HOME_BTNS = {
   '-3': [[N_('verb|Update'), 'update', () => askUpdate(), 'good'], [N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
     [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()],
-    [N_('Log out'), 'logout', () => askLogout(), 'out']],
+    [N_('Log Out'), 'logout', () => askLogout(), 'out']],
   '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
 // The buttons of a row shown now: the green Update when a newer version is
 // ready, the yellow one for a copy Payload Manager cannot update (update.js),
-// Log out on another device while a password is set.
+// Log Out on another device while a password is set.
 const homeRow = (row) => HOME_BTNS[row].filter((b) => (b[3] !== 'good' || updateReady()) && (b[3] !== 'warn' || updatesOff()) &&
   (b[3] !== 'out' || canLogOut()));
 const canLogOut = () => !LOCAL && !!(serverInfo && serverInfo.locked);
@@ -2420,7 +2420,7 @@ function askLogout() {
   showDialog({
     title: t('Log out?'),
     lines: [t('This device will need the password to open the app again. Other devices stay logged in.')],
-    buttons: [t('Cancel'), t('Log out')], cancel: 0,
+    buttons: [t('Cancel'), t('Log Out')], cancel: 0,
     onChoose: async (c) => {
       if (c !== 1) return;
       try {
@@ -2594,8 +2594,8 @@ function clearSelection() {
 }
 
 // Focus moves from the list to the buttons on the right:
-//   [Cut] [Move to] [Clear]
-//   [Delete permanently]
+//   [Cut] [Move To] [Clear]
+//   [Delete Permanently]
 function reviewInput(a) {
   const list = markedList();
   const b = S.rbtn, inList = b < 0;
@@ -3453,7 +3453,7 @@ function renderHome() {
     </div>`;
   };
   // Two sections alike: the storages (internal drives first), then the app's other actions.
-  h += `<div class="group-title with-desc">${esc(t('Analyze storage'))}</div>` +
+  h += `<div class="group-title with-desc">${esc(t('Analyze Storage'))}</div>` +
        `<div class="group-desc">${esc(t('Choose a storage to scan'))}</div>`;
   h += S.storages.length ? `<div class="grid">${S.storages.map(card).join('')}</div>`
     : `<div class="group-empty">${esc(t('No storage found'))}</div>`;
@@ -3802,7 +3802,7 @@ function renderBrowse() {
   if (S.tab === 0 && S.node) {
     h += folderPanel(S.node, 'focus', 'scroll');
   } else if (S.tab === 1) {
-    h += `<div class="abs panel-title">${esc(t('Biggest files'))}</div>
+    h += `<div class="abs panel-title">${esc(t('Biggest Files'))}</div>
       <div class="abs panel-meta">${esc(topMeta(S.biggest.length))}${sortMeta()}</div>`;
     h += wrapRows(S.biggest, 'bfocus', 'bscroll', BVIS, (x, i) => row(x, i, S.mfocus === -1 && i === S.bfocus, 1, 0), 'biggest');
     if (!S.biggest.length) h += `<div class="abs empty">${esc(noneMeta())}</div>`;
@@ -3860,7 +3860,7 @@ function renderBrowse() {
       ${ct.game ? `<div class="ct-g ellipsis">${esc(ct.game)}</div>` : ''}` : '';
   // Under the chart, what the payload says about the focused item, in the
   // language shown: Clean Up's reason for it (its own tab has it on the card),
-  // then what deleting it would warn about, as Review & clean says it. No
+  // then what deleting it would warn about, as Review & Clean says it. No
   // warning for a locked item (the hints bar says why), except saves: they
   // are locked only until Settings allows deleting them.
   const wi = chartShown && !S.hover ? focusedItem() : null;
@@ -3876,7 +3876,7 @@ function renderBrowse() {
     if (chartShown) h += `<div class="abs cinfo">${warnHtml}</div>`;
   }
 
-  let hints = hint('cross', fileTab() ? t('Show in folder') : t('Open'), 'confirm') + hint('circle', t('Back'), 'back') +
+  let hints = hint('cross', fileTab() ? t('Show in Folder') : t('Open'), 'confirm') + hint('circle', t('Back'), 'back') +
     hint('square', t('item|Select'), 'mark') + hint('dpad', t('navigate|Move')) + hint('lstick', t('Cursor'));
   if (S.clip) {
     hints += `<div class="hint-right"><div class="pill move" data-act="hint" data-a="review">${GLYPH.triangle}
@@ -3898,8 +3898,8 @@ function clipLabel() {
   const n = S.clip.length, move = S.clipMode === 'move';
   const from = S.clipFrom && S.storage && S.clipFrom.path !== S.storage.path ? { drive: ts(S.clipFrom.name) } : null;
   if (pasteFolder()) {
-    if (move) return from ? tn(n, 'Move {n} item here from {drive}', 'Move {n} items here from {drive}', from) : tn(n, 'Move {n} item here', 'Move {n} items here');
-    return from ? tn(n, 'Paste {n} item here from {drive}', 'Paste {n} items here from {drive}', from) : tn(n, 'Paste {n} item here', 'Paste {n} items here');
+    if (move) return from ? tn(n, 'Move {n} Item Here from {drive}', 'Move {n} Items Here from {drive}', from) : tn(n, 'Move {n} Item Here', 'Move {n} Items Here');
+    return from ? tn(n, 'Paste {n} Item Here from {drive}', 'Paste {n} Items Here from {drive}', from) : tn(n, 'Paste {n} Item Here', 'Paste {n} Items Here');
   }
   if (move) {
     return from ? tn(n, '{n} waiting · open a folder to move from {drive}', '{n} waiting · open a folder to move from {drive}', from)
@@ -3968,7 +3968,7 @@ function renderCleanup() {
   // At the top right, once there is a list: these are guesses, and deleting is the user's call.
   const meta = S.clean.length ? `<span class="risk">${esc(t('Best guesses only: delete at your own risk'))}</span>`
     : counting ? esc(t('Looking for leftovers…')) : '';
-  let h = `<div class="abs panel-title">${esc(t('Clean up'))}</div><div class="abs panel-meta">${meta}</div>`;
+  let h = `<div class="abs panel-title">${esc(t('Clean Up'))}</div><div class="abs panel-meta">${meta}</div>`;
   h += listRows(S.clean, S.cscroll, CVIS, (x, i) => cleanRow(x, i, S.mfocus === -1 && i === S.cfocus));
   if (!S.clean.length) {
     h += `<div class="abs empty">${counting ? esc(t('Looking for leftovers…')) : `${esc(t('No leftovers found on this storage'))}<div class="empty-sub">${esc(t('Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.'))}</div>`}</div>`;
@@ -3988,7 +3988,7 @@ function renderCleanup() {
 function gamesRoot() {
   let size = 0, files = 0;
   for (const g of S.gameList) { size += g.size; files += g.files; }
-  return { id: 'games', cid: 'games', name: tabWord(t('All games'), t('All apps')), size, files };
+  return { id: 'games', cid: 'games', name: tabWord(t('All Games'), t('All Apps')), size, files };
 }
 
 function renderGames() {
@@ -4023,9 +4023,9 @@ function renderGames() {
 function renderReview() {
   const st = S.storage || {};
   const list = markedList();
-  let h = header(t('Review & clean'), ts(st.name || '') + ' · ' + (st.path || ''), false) +
+  let h = header(t('Review & Clean'), ts(st.name || '') + ' · ' + (st.path || ''), false) +
     `<div class="abs panel"></div><div class="abs summary"></div>
-    <div class="abs panel-title">${esc(t('Selected items'))}</div>
+    <div class="abs panel-title">${esc(t('Selected Items'))}</div>
     <div class="abs panel-meta">${esc(tn(list.length, '{n} item', '{n} items'))}</div>`;
   h += listRows(list, S.rscroll, RVIS, (x, i) => row(x, i, S.rbtn < 0 && i === S.rfocus, 2, 0), false) + scrollbar(S.rscroll, list.length, RVIS, true);
 
@@ -4049,7 +4049,7 @@ function renderReview() {
     <div class="abs sum-count">${esc(tn(list.length, '{n} item', '{n} items'))} &middot; ${esc(tn(files, '{n} file', '{n} files'))}</div>`;
   if (st.total) {
     const now = 1 - st.free / st.total, after = Math.max(0, now - here / st.total);
-    h += `<div class="abs sum-space">${esc(t('Storage after cleanup'))}
+    h += `<div class="abs sum-space">${esc(t('Storage After Cleanup'))}
       <div class="bar"><i class="now" style="width:${(now * 100).toFixed(1)}%"></i><i class="after" style="width:${(after * 100).toFixed(1)}%"></i></div>
       <div class="row2"><b>${esc(t('{size} available', { size: fmtSize(st.free + here) }))}</b><span>${esc(t('now {size}', { size: fmtSize(st.free) }))}</span></div></div>`;
   }
@@ -4057,8 +4057,8 @@ function renderReview() {
   if (warns.length) h += `<div class="abs warns">${warns.map((w) => `<div>${esc(ts(w))}</div>`).join('')}</div>`;
   const rb = (b, cls, label, glyph) =>
     `<div class="abs rbtn ${cls}${S.rbtn === b ? ' focus' : ''}" data-act="rbtn" data-i="${b}">${glyph || ''}<span>${esc(label)}</span></div>`;
-  h += rb(RBTN.cut, 'cutbtn', t('Cut')) + rb(RBTN.move, 'movebtn', t('Move to…')) + rb(RBTN.clear, 'clearbtn', t('Clear')) +
-       rb(RBTN.del, 'delbtn', t('Delete permanently'), GLYPH.triangle);
+  h += rb(RBTN.cut, 'cutbtn', t('Cut')) + rb(RBTN.move, 'movebtn', t('Move To…')) + rb(RBTN.clear, 'clearbtn', t('Clear')) +
+       rb(RBTN.del, 'delbtn', t('Delete Permanently'), GLYPH.triangle);
   return [h, hint('cross', S.rbtn < 0 ? t('Show') : t('Choose'), 'confirm') + hint('circle', t('Back'), 'back') +
              hint('square', t('Unselect'), 'mark') + hint('triangle', t('Delete'), 'review') + hint('dpad', t('navigate|Move'))];
 }
@@ -4132,7 +4132,7 @@ function renderSettings() {
   const h = `<div class="abs home-title">${esc(t('Settings'))}</div>
     <div class="abs cards set-cards">${sections}</div>`;
   const d = list[S.sfocus];
-  const verb = !d || (d.key === 'password' && settings.password) ? t('Change') : d.kind === 'switch' ? t('Turn on / off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
+  const verb = !d || (d.key === 'password' && settings.password) ? t('Change') : d.kind === 'switch' ? t('Turn On / Off') : d.kind === 'choice' || d.kind === 'list' ? t('Choose')
     : S.spart ? t('Bigger') : t('Smaller');
   return [h, hint('cross', verb, 'confirm') + hint('circle', t('Back'), 'back') + hint('dpad', t('navigate|Move'))];
 }

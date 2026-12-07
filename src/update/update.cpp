@@ -20,7 +20,7 @@ const time_t kRetrySec = 5 * 60;     // after one that failed
 const time_t kMinGapSec = 60;
 // Payload Manager asks not to refresh its catalog on every start: asked
 // checks get a fresh one at most this often (it rate-limits to 2 minutes).
-// Check for updates in About always asks for one.
+// Check for Updates in About always asks for one.
 const time_t kRefreshGapSec = 10 * 60;
 
 struct State {
