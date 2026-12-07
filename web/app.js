@@ -47,6 +47,14 @@ const TAU = Math.PI * 2;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// A stable name for an element a test tool acts on: what it shows (a path,
+// a title ID), never its place in the list (data-i), so a tool that redraws
+// the list still finds the same row after a tab switch, a sort or a rescan.
+// The kind (row, seg, storage) keeps a row and its chart segment apart.
+const testIdAttr = (kind, x) => {
+  const k = x && (x.path || x.cid || x.id);
+  return k != null && k !== '' ? ` data-testid="${esc(kind + ':' + k)}"` : '';
+};
 
 const SIZE_UNITS = [N_('KB'), N_('MB'), N_('GB'), N_('TB'), N_('PB')];
 function fmtSize(b) {
@@ -2982,7 +2990,7 @@ function buildChart(root, flat) {
   };
   lay(root.rings, 0, TAU, 0, 0, [], root.size);
   const paths = chart.segs.map((s, i) =>
-    `<path data-act="seg" data-i="${i}" fill="${s.color}" d="${s.d = arcPath(s.r0, s.r1, s.a0, s.a1)}"/>`).join('');
+    `<path data-act="seg" data-i="${i}"${testIdAttr('seg', s)} fill="${s.color}" d="${s.d = arcPath(s.r0, s.r1, s.a0, s.a1)}"/>`).join('');
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   el.setAttribute('viewBox', '0 0 900 900');
   el.setAttribute('id', 'chart');
@@ -3059,7 +3067,7 @@ function buildMap(root, flat) {
       const label = named ? `<div class="tl${tall ? ' tall' : ''}"><span class="tn">${esc(c.title || itemName(c))}</span><span class="ts">${fmtSize(c.size)}</span></div>` : '';
       const inner = open ? `<div class="tk" style="top:${labelH}px">${tiles(c.kids, c.size, pw - 8, ph - labelH - 4, depth + 1, hh, ch)}</div>` : '';
       const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
-      html += `<div class="tile d${depth}" data-act="seg" data-i="${i}" style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${seg.color};color:${inkOn(hsl)}">${label}${inner}</div>`;
+      html += `<div class="tile d${depth}" data-act="seg" data-i="${i}"${testIdAttr('seg', c)} style="left:${pct(r[0], w)};top:${pct(r[1], h)};width:${pct(pw, w)};height:${pct(ph, h)};background:${seg.color};color:${inkOn(hsl)}">${label}${inner}</div>`;
     });
     return html;
   };
@@ -3418,7 +3426,7 @@ function header(title, sub, tabs) {
     // The lit tab's background: one pill, drawn where it last was, which
     // placeTabPill then slides to the tab now lit.
     h += `<div class="abs tabs${S.mfocus === TABS ? ' focus' : ''}">${GLYPH.l1}<div class="track" role="tablist"><i class="tpill${tabPill ? '' : ' now'}" style="${tabPill}"></i>
-      ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}" role="tab" aria-selected="${S.tab === k}">${esc(names[k])}</div>`).join('')}
+      ${shownTabs().map((k) => `<div class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-i="${k}" data-testid="tab:${k}" role="tab" aria-selected="${S.tab === k}">${esc(names[k])}</div>`).join('')}
       </div>${GLYPH.r1}</div>`;
   }
   if (st && st.total) {
@@ -3435,7 +3443,7 @@ function renderHome() {
     <div class="abs cards">`;
   const card = (s, i) => {
     const used = s.total ? 1 - s.free / s.total : 0;
-    return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}" role="button"
+    return `<div class="card${i === S.hfocus ? ' focus' : ''}" data-act="storage" data-i="${i}"${testIdAttr('storage', s)} role="button"
       aria-label="${esc(t('Scan {drive}', { drive: ts(s.name) }))}">
       <div class="ico">${driveIcon(s.kind)}</div>
       <div class="name ellipsis">${esc(ts(s.name))}</div>
@@ -3622,7 +3630,7 @@ function gameRow(g, i, focused, total) {
   const tid = g.sub ? `<span class="tid">${esc(g.sub)}</span>` : '';
   const ago = g.played ? t('Saved {when}', { when: fmtAgo(g.played) }) : g.changed ? t('Changed {when}', { when: fmtAgo(g.changed) }) : '';
   const when = fmtAgo(g.played || g.changed) ? `<div class="when">${esc(ago)}</div>` : '';
-  return `<div class="row game-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
+  return `<div class="row game-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}"${testIdAttr('row', g)}>
     ${checkbox(g, i)}<div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(g.name)}${tid}</div>${when}
         <div class="size">${fmtSize(g.size)}</div></div>
@@ -3641,7 +3649,7 @@ function fileRow(item, i, focused) {
   const color = focused ? '#fff' : chart.colors.get(item.id) || '#b9cce4';
   const when = fmtAgo(item.mtime) ? `<div class="when">${esc(t('Changed {when}', { when: fmtAgo(item.mtime) }))}</div>` : '';
   const tag = game ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
-  return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
+  return `<div class="row game-card file-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}"${testIdAttr('row', item)}>
     ${checkbox(item, i)}<div class="fbody"><div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
@@ -3661,7 +3669,7 @@ function cleanRow(item, i, focused) {
   // No tag when the name already says it (Hogwarts Legacy [PPSA01603].pkg): the folder gets the room.
   const plain = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
   const tag = game && !plain(item.name).includes(plain(game)) ? `<div class="gtag ellipsis">${esc(game)}</div>` : '';
-  return `<div class="row game-card clean-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}">
+  return `<div class="row game-card clean-card${focused ? ' focus' : ''}" data-act="row" data-i="${i}"${testIdAttr('row', item)}>
     ${checkbox(item, i)}<div class="cov">${cover}</div>
     <div class="mid"><div class="top"><div class="name ellipsis">${esc(item.name)}</div>
         <div class="size">${fmtSize(item.size)}</div></div>
@@ -3703,7 +3711,7 @@ function row(item, i, focused, style, parentSize) {
     if (item.dir) sub = tn(item.files, '{n} file', '{n} files');
   }
   const game = style === 4 ? ' tall' : '';
-  return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}">
+  return `<div class="row${focused ? ' focus' : ''}${game}" data-act="row" data-i="${i}"${testIdAttr('row', item)}>
     ${checkbox(item, i)}<div class="ico">${iconHtml(item)}</div>
     <div class="mid">${mid}</div>
     <div class="right"><div class="size">${fmtSize(item.size)}</div><div class="sub">${esc(sub)}</div></div>
