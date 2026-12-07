@@ -8,7 +8,7 @@
 @font-face { font-family: Lato; src: url(/fonts/NotoSansBengali-Regular.ttf); font-weight: 400; unicode-range: U+0980-09FF; }
 @font-face { font-family: Lato; src: url(/fonts/NotoSansBengali-Bold.ttf); font-weight: 700; unicode-range: U+0980-09FF; }
 
-/* --fs: Interface size (Settings). --row: list row height, set by app.js from --fs. */
+/* --fs: Interface Size (Settings). --row: list row height, set by app.js from --fs. */
 :root {
   --fs: 1; --row: 66px;
   --text: #eaf2ff; --dim: #8fb0d3; --faint: rgba(143, 176, 211, .55);
@@ -26,7 +26,7 @@
   --btn-bg: rgba(255, 255, 255, .08); --btn-line: none;
   --btn-ring: 0 0 0 4px var(--focus-ring);
 }
-/* Pure black for OLED screens: no gradient, neutral greys. */
+/* Pure Black for OLED screens: no gradient, neutral greys. */
 :root[data-theme="black"] {
   --text: #f2f2f2; --dim: #9a9a9a; --faint: rgba(154, 154, 154, .55);
   --panel: rgba(255, 255, 255, .06); --size: #c8c8c8;
@@ -34,7 +34,7 @@
   --dlg-bg: #141414; --toast-bg: rgba(24, 24, 24, .97); --center-bg: #1a1a1a; --center-sub: #b8b8b8;
   --info: #d0d0d0;
 }
-/* High contrast: black and white, solid focus with a white ring. */
+/* High Contrast: black and white, solid focus with a white ring. */
 :root[data-theme="contrast"] {
   --text: #fff; --dim: #e6e6e6; --faint: #c8c8c8;
   --accent: #0a5fd8; --panel: #000; --warn: #ffd84d; --size: #fff;
@@ -292,7 +292,7 @@ html[data-screen="browse"] .center { --fs: var(--rings-fs); }  /* its text, to f
 .mapbox { position: relative; flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; }
 .mapinfo { flex: none; text-align: center; margin-top: 10px; font-size: calc(24px * var(--fs)); color: var(--dim); }
 .mapinfo b { color: var(--text); }
-/* Under the chart, every tab: Clean Up's reason for the focused item and its warning, as Review & clean would give it.
+/* Under the chart, every tab: Clean Up's reason for the focused item and its warning, as Review & Clean would give it.
    A fixed height of four lines, so the chart keeps still as the focus moves. */
 .cinfo { height: calc(4 * 1.25 * 22px * var(--fs)); overflow: hidden; font-size: calc(22px * var(--fs)); line-height: 1.25; color: var(--warn); }
 .cinfo.abs { left: 1100px; width: 740px; bottom: 116px; }  /* the rings: just above the hints bar */

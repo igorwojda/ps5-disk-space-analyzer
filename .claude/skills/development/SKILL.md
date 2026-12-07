@@ -13,6 +13,8 @@ Every text the player sees goes through `t()`, `tn()` or `N_()`, written by the 
 
 During development, write the **English text only** and leave `web/i18n/*.json` as they are. A text missing from a language file shows in English, so the app works in every language meanwhile. The [release skill](../release/SKILL.md) fills in every language in one pass right before a release, once the text has settled; that keeps one translation per text instead of one per wording tried along the way.
 
+Names follow one capitalization rule: settings, section headings, options, buttons, menu entries, hints-bar actions, tabs and headings in English title case ("Check for Updates", "Log Out", "Turn On / Off"); descriptions, messages, toasts, dialog titles and other sentences in sentence case, with a quoted name keeping its case ("Settings, Full Screen"). Since the English text is the key, changing a name's case renames that key in every `web/i18n/*.json` (the translation stays), and in `web/server_text.js` and `src/` when the payload sends it.
+
 After changing text, run `node scripts/i18n.mjs check` and read only its `source:` lines: those are calls the key list cannot read (a non-literal first argument, for example), and they must be gone before the change is done. `missing:` and `unknown` lines are the expected state between releases.
 
 ## Version

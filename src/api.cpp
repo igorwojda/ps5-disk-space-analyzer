@@ -425,7 +425,7 @@ std::string FileTypeOf(const std::string& name) {
 
 // The biggest files of one type: "pkg", "disk", "video", "save", or "name":
 // the files whose name holds `query`, ignoring case (".log", "backup"). Saves are
-// what IsSavePath() says, the same files Protect game saves keeps, so the list
+// what IsSavePath() says, the same files Protect Game Saves keeps, so the list
 // agrees with what can be deleted; not files named like save data elsewhere
 // (every PS4 game has a param.sfo). Any other type: all of them.
 std::vector<Node*> BiggestOfType(const std::string& type, const std::string& query) {
@@ -1218,7 +1218,7 @@ void ApiHandle(const Request& req, Response& res) {
         local ? "PS5" : req.peer_ip.c_str());
   }
 
-  // Log out: this device forgets its cookie, and has to type the password again.
+  // Log Out: this device forgets its cookie, and has to type the password again.
   if (p == "/api/logout" && req.method == "POST") {
     res.headers += SignOutCookie();
     Json(res, 200, "{}");
@@ -1339,7 +1339,7 @@ void ApiHandle(const Request& req, Response& res) {
   }
 
   if (p == "/api/update") {
-    // check=1: the app was opened or brought back; check=manual: Check for updates.
+    // check=1: the app was opened or brought back; check=manual: Check for Updates.
     auto c = req.query.find("check");
     std::string how = c != req.query.end() ? c->second : "";
     UpdateStatus u = GetUpdateStatus(how == "manual" ? UpdateCheck::kManual
@@ -1611,8 +1611,8 @@ void ApiHandle(const Request& req, Response& res) {
         return;
       }
       if (!SavesDeletable() && HasSavesInside(t)) {
-        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn off Protect game "
-                        "saves in Settings");
+        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn off Protect Game "
+                        "Saves in Settings");
         return;
       }
       size_t slash = t.path.find_last_of('/');

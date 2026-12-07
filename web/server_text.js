@@ -48,8 +48,8 @@ const SERVER_TEXT = [
   'Items cannot be moved to this folder',
   'Installed games can\'t be moved: the console (or Playden) would lose track of them',
   'A folder cannot be moved into itself',
-  // "Protect game saves" is the setting's name in Settings.
-  'Game saves are protected, and this folder holds some. To move it, turn off Protect game saves in Settings',
+  // "Protect Game Saves" is the setting's name in Settings.
+  'Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings',
   'Nothing to move: the items are already in this folder, or no longer exist',
   'Destination folder not found',
   // Storage report (export) errors.

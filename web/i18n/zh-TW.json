@@ -12,14 +12,14 @@
   "Language": "語言",
   "System: {lang}": "系統：{lang}",
   "System uses the language of the console, or of the device showing the app.": "「系統」會使用主機或顯示此應用程式之裝置的語言。",
-  "Interface size": "介面大小",
+  "Interface Size": "介面大小",
   "Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.": "放大或縮小所有文字與清單列。離電視較遠時很實用。",
   "Theme": "主題",
   "Blue": "藍色",
-  "Pure black": "純黑",
-  "High contrast": "高對比",
-  "Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.": "應用程式的配色。純黑適合 OLED 電視，高對比最易閱讀。",
-  "Full screen": "全螢幕",
+  "Pure Black": "純黑",
+  "High Contrast": "高對比",
+  "Colours of the app. Pure Black suits OLED TVs, High Contrast is easiest to read.": "應用程式的配色。純黑適合 OLED 電視，高對比最易閱讀。",
+  "Full Screen": "全螢幕",
   "Hides the browser address bar and toolbar, so the app fills the whole screen.": "隱藏瀏覽器網址列和工具列，讓應用程式佔滿整個畫面。",
   "Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.": "尚不支援韌體 {firmware}（最高支援 {newest}）。日後的應用程式更新可能會為 {firmware} 加入全螢幕支援。",
   "Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.": "尚不支援韌體 {firmware}。日後的應用程式更新可能會為 {firmware} 加入全螢幕支援。",
@@ -32,15 +32,15 @@
   "Password": "密碼",
   "section|Display": "顯示",
   "section|Danger": "危險",
-  "Protect game saves": "保護遊戲存檔",
+  "Protect Game Saves": "保護遊戲存檔",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "遊戲存檔資料夾會被保留：無法選取，刪除資料夾時其中的存檔也會保留。",
   "Close": "關閉",
   "Turn off game save protection?": "要關閉遊戲存檔保護嗎？",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "之後存檔資料夾可以像其他資料夾一樣選取和刪除。刪除的存檔無法復原。",
-  "Keep protected": "保持保護",
-  "Turn off": "關閉",
-  "Change password": "變更密碼",
-  "Game saves are protected. To delete them, turn off Protect game saves in Settings": "遊戲存檔受到保護。若要刪除，請在設定中關閉「保護遊戲存檔」",
+  "Keep Protected": "保持保護",
+  "Turn Off": "關閉",
+  "Change Password": "變更密碼",
+  "Game saves are protected. To delete them, turn off Protect Game Saves in Settings": "遊戲存檔受到保護。若要刪除，請在設定中關閉「保護遊戲存檔」",
   "Separate volume · scan it from the storage list": "獨立磁碟區 · 請從儲存空間清單掃描",
   "Separate volume: scan it from the storage list": "獨立磁碟區：請從儲存空間清單掃描",
   "Read-only: the system partition": "唯讀：系統分割區",
@@ -59,20 +59,20 @@
   "Switching back to a window…": "正在切換回視窗…",
   "Use full screen?": "要使用全螢幕嗎？",
   "The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.": "應用程式將佔滿整個畫面，不顯示瀏覽器列。切換時瀏覽器會關閉並重新開啟。",
-  "You can change it later in Settings, Full screen.": "之後可在設定的「全螢幕」中變更。",
-  "Not now": "稍後再說",
+  "You can change it later in Settings, Full Screen.": "之後可在設定的「全螢幕」中變更。",
+  "Not Now": "稍後再說",
   "Author": "作者",
   "software|License": "授權條款",
   "GPL-3.0-or-later (free software)": "GPL-3.0-or-later（自由軟體）",
   "Source": "原始碼",
   "Feedback": "意見回饋",
-  "Check for updates": "檢查更新",
-  "Size, biggest first": "大小，由大到小",
-  "Size, smallest first": "大小，由小到大",
+  "Check for Updates": "檢查更新",
+  "Size, Biggest First": "大小，由大到小",
+  "Size, Smallest First": "大小，由小到大",
   "Name, A to Z": "名稱，A 到 Z",
   "Name, Z to A": "名稱，Z 到 A",
-  "Date, oldest first": "日期，由舊到新",
-  "Date, newest first": "日期，由新到舊",
+  "Date, Oldest First": "日期，由舊到新",
+  "Date, Newest First": "日期，由新到舊",
   "Biggest": "最大",
   "Smallest": "最小",
   "A to Z": "A 到 Z",
@@ -145,7 +145,7 @@
   "Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.": "手機和電腦只需輸入一次，瀏覽器會記住它。PS5 本身從不要求輸入密碼。",
   "Save": "儲存",
   "Type a password": "請輸入密碼",
-  "Hold to delete": "按住以刪除",
+  "Hold to Delete": "按住以刪除",
   "Delete failed to start: {error}": "無法開始刪除：{error}",
   "Cleanup finished with problems": "清理完成，但發生問題",
   "Cleanup complete": "清理完成",
@@ -153,7 +153,7 @@
   "{removed} of {n} selected items removed.": {
     "other": "已移除 {n} 個所選項目中的 {removed} 個。"
   },
-  "{n} game save folders were kept: saves are protected (Settings, Protect game saves).": {
+  "{n} game save folders were kept: saves are protected (Settings, Protect Game Saves).": {
     "other": "已保留 {n} 個遊戲存檔資料夾：存檔受到保護（設定 > 保護遊戲存檔）。"
   },
   "{n} entries could not be deleted (in use or read-only).": {
@@ -215,7 +215,7 @@
   "{n} drives ({drives})": {
     "other": "{n} 個磁碟機（{drives}）"
   },
-  "Download to this device": "下載到此裝置",
+  "Download to This Device": "下載到此裝置",
   "Save to {drive}": "儲存到 {drive}",
   "Plug in a USB drive to save the report": "插入 USB 磁碟機以儲存報告",
   "Report ready": "報告已就緒",
@@ -228,33 +228,33 @@
   "{path} ({size})": "{path}（{size}）",
   "Plug the USB drive into a computer to open the file or share it.": "將 USB 磁碟機插入電腦即可開啟或分享該檔案。",
   "Copy it to a computer (for example over FTP) to open it or share it.": "將它複製到電腦（例如透過 FTP）即可開啟或分享。",
-  "Refresh (rescan {drive})": "重新整理（重新掃描 {drive}）",
-  "Move {n} items here": {
+  "Refresh (Rescan {drive})": "重新整理（重新掃描 {drive}）",
+  "Move {n} Items Here": {
     "other": "將 {n} 個項目移到這裡"
   },
-  "Paste {n} items here": {
+  "Paste {n} Items Here": {
     "other": "將 {n} 個項目貼到這裡"
   },
-  "Cancel move ({n} items)": {
+  "Cancel Move ({n} Items)": {
     "other": "取消移動（{n} 個項目）"
   },
-  "Cancel cut ({n} items)": {
+  "Cancel Cut ({n} Items)": {
     "other": "取消剪下（{n} 個項目）"
   },
-  "Cut {n} selected": {
+  "Cut {n} Selected": {
     "other": "剪下所選的 {n} 個項目"
   },
-  "Move selected to…": "將所選項目移到…",
-  "Clear selection": "清除選取",
-  "Choose another storage": "選擇其他儲存空間",
+  "Move Selected To…": "將所選項目移到…",
+  "Clear Selection": "清除選取",
+  "Choose Another Storage": "選擇其他儲存空間",
   "Settings": "設定",
   "About": "關於",
   "Stop Disk Space Analyzer": "停止 Disk Space Analyzer",
   "Menu": "選單",
   "Sort by": "排序方式",
-  "All files": "所有檔案",
+  "All Files": "所有檔案",
   "Packages": "安裝套件",
-  "Disk images": "磁碟映像檔",
+  "Disk Images": "磁碟映像檔",
   "Videos": "影片",
   "Saves": "存檔",
   "Custom…": "自訂…",
@@ -289,7 +289,7 @@
   "Part of a file name or an extension, such as .log or backup.": "檔名的一部分或副檔名，例如 .log 或 backup。",
   "Name or extension": "名稱或副檔名",
   "Update to v{version}": "更新至 v{version}",
-  "Refresh storage list": "重新整理儲存空間清單",
+  "Refresh Storage List": "重新整理儲存空間清單",
   "Storage list refreshed": "儲存空間清單已重新整理",
   "Leave this scan?": "要離開此次掃描嗎？",
   "You will return to the storage list.": "將返回儲存空間清單。",
@@ -303,13 +303,13 @@
   "Stop": "停止",
   "Disk Space Analyzer stopped.": "Disk Space Analyzer 已停止。",
   "keyboard|Type": "輸入",
-  "Hold to confirm": "按住以確認",
+  "Hold to Confirm": "按住以確認",
   "Choose": "選擇",
   "Select": "選擇",
   "Back": "返回",
   "navigate|Move": "移動",
   "verb|Update": "更新",
-  "Log out": "登出",
+  "Log Out": "登出",
   "Log out?": "要登出嗎？",
   "This device will need the password to open the app again. Other devices stay logged in.": "此裝置需要輸入密碼才能再次開啟應用程式。其他裝置會保持登入。",
   "Could not log out: {error}": "無法登出：{error}",
@@ -322,7 +322,7 @@
   "Clean Up": "清理",
   "{free} available of {total}": "可用 {free}，共 {total}",
   "{free} free of {total} · {used} used": "可用 {free}，共 {total} · 已使用 {used}",
-  "Analyze storage": "分析儲存空間",
+  "Analyze Storage": "分析儲存空間",
   "Choose a storage to scan": "選擇要掃描的儲存空間",
   "section|Other": "其他",
   "{n} to move · {size} · scan a storage, open a folder": {
@@ -368,14 +368,13 @@
   "{n} files": {
     "other": "{n} 個檔案"
   },
-  "Biggest files": "最大檔案",
   "{percent} of storage": "佔儲存空間 {percent}",
   "{percent} of folder": "佔資料夾 {percent}",
   "{percent} of game": "佔遊戲 {percent}",
   "{percent} of app": "佔應用程式 {percent}",
   "{percent} of all games": "佔所有遊戲 {percent}",
   "{percent} of all apps": "佔所有應用程式 {percent}",
-  "Show in folder": "在資料夾中顯示",
+  "Show in Folder": "在資料夾中顯示",
   "item|Select": "選取",
   "Cursor": "游標",
   "{n} selected · {size}": {
@@ -383,10 +382,10 @@
   },
   "Review": "檢視",
   "Press Square to select items to delete or move": "按 Square 選取要刪除或移動的項目",
-  "Move {n} items here from {drive}": {
+  "Move {n} Items Here from {drive}": {
     "other": "將 {n} 個項目從 {drive} 移到這裡"
   },
-  "Paste {n} items here from {drive}": {
+  "Paste {n} Items Here from {drive}": {
     "other": "將 {n} 個項目從 {drive} 貼到這裡"
   },
   "{n} waiting · open a folder to move from {drive}": {
@@ -404,11 +403,10 @@
   "Empty folder": "空資料夾",
   "{size} safe to delete": "{size} 可安全刪除",
   "Looking for leftovers…": "正在搜尋殘留檔案…",
-  "Clean up": "清理",
   "No leftovers found on this storage": "此儲存空間中找不到殘留檔案",
   "Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.": "已搜尋：已安裝遊戲的安裝套件、未完成的傳輸、超過 10 MB 的記錄檔、當機傾印，以及已不存在之遊戲的更新、追加內容和下載。",
-  "All games": "所有遊戲",
-  "All apps": "所有應用程式",
+  "All Games": "所有遊戲",
+  "All Apps": "所有應用程式",
   "Counting…": "正在計算…",
   "{n} games": {
     "other": "{n} 個遊戲"
@@ -419,25 +417,25 @@
   "Counting data on all storages…": "正在計算所有儲存空間中的資料…",
   "No games found": "找不到遊戲",
   "No apps found": "找不到應用程式",
-  "Review & clean": "檢視並清理",
-  "Selected items": "所選項目",
+  "Review & Clean": "檢視並清理",
+  "Selected Items": "所選項目",
   "{n} items": {
     "other": "{n} 個項目"
   },
   "will be freed": "將被釋放",
-  "Storage after cleanup": "清理後的儲存空間",
+  "Storage After Cleanup": "清理後的儲存空間",
   "{size} available": "可用 {size}",
   "now {size}": "目前 {size}",
   "Cut": "剪下",
-  "Move to…": "移動到…",
+  "Move To…": "移動到…",
   "Clear": "清除",
-  "Delete permanently": "永久刪除",
+  "Delete Permanently": "永久刪除",
   "Unselect": "取消選取",
   "Delete": "刪除",
   "On": "開啟",
   "Off": "關閉",
   "Change": "變更",
-  "Turn on / off": "開啟/關閉",
+  "Turn On / Off": "開啟/關閉",
   "Bigger": "放大",
   "Smaller": "縮小",
   "See what fills your PS5 storage and free up space safely.": "查看是什麼佔用了 PS5 儲存空間，並安全地釋放空間。",
@@ -474,11 +472,11 @@
   "Restarting…": "正在重新啟動…",
   "The app reopens by itself in a few seconds.": "應用程式將在幾秒後自動重新開啟。",
   "unknown": "未知",
-  "Disk space report": "磁碟空間報告",
+  "Disk Space Report": "磁碟空間報告",
   "This file has no report data. Export a report from Disk Space Analyzer.": "此檔案不含報告資料。請從 Disk Space Analyzer 匯出報告。",
   "All drives": "所有磁碟機",
   "scanned {date}": "掃描於 {date}",
-  "Disk space report: {title}": "磁碟空間報告：{title}",
+  "Disk Space Report: {title}": "磁碟空間報告：{title}",
   "used of {size}": "已使用（共 {size}）",
   "used": "已使用",
   "free": "可用",
@@ -501,7 +499,7 @@
   "{used} used": "已使用 {used}",
   "{name}: {size}": "{name}：{size}",
   "Free": "可用",
-  "Where the space goes": "空間使用情形",
+  "Where the Space Goes": "空間使用情形",
   "Drives": "磁碟機",
   "Search files and folders": "搜尋檔案和資料夾",
   "To keep this file small, the smallest {n} files are added up per folder as “smaller files”.": {
@@ -519,7 +517,7 @@
   "Show {n} more of {total}": {
     "other": "再顯示 {n} 項（剩餘 {total} 項）"
   },
-  "Share of folder": "佔資料夾比例",
+  "Share of Folder": "佔資料夾比例",
   "Size": "大小",
   "Files": "檔案",
   "This storage is empty.": "此儲存空間是空的。",
@@ -529,7 +527,7 @@
   "The {n} biggest files on {where}.": {
     "other": "{where} 上最大的 {n} 個檔案。"
   },
-  "Share of storage": "佔儲存空間比例",
+  "Share of Storage": "佔儲存空間比例",
   "No files.": "沒有檔案。",
   "App ({platform})": "應用程式（{platform}）",
   "Game ({platform})": "遊戲（{platform}）",
@@ -539,10 +537,10 @@
   "Check first": "請先檢查",
   "{size} to check first": "{size} 需先檢查",
   "{sizes}. Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.": "{sizes}。可安全刪除：已安裝的內容都不需要它。請先檢查：可能是殘留檔案，但刪除前請先確認。",
-  "Share of all games": "佔所有遊戲比例",
+  "Share of All Games": "佔所有遊戲比例",
   "Everything each game uses on every storage: the game, updates, add-ons, saves, captures and more.": "每款遊戲在所有儲存空間中佔用的全部內容：遊戲本體、更新、追加內容、存檔、擷取內容等。",
   "The games were still being counted when this report was made, so this list may be incomplete.": "製作此報告時仍在計算遊戲，因此此清單可能不完整。",
-  "Share of all apps": "佔所有應用程式比例",
+  "Share of All Apps": "佔所有應用程式比例",
   "Everything each app uses on every storage: the app, updates, add-ons, saves, captures and more.": "每個應用程式在所有儲存空間中佔用的全部內容：應用程式本體、更新、追加內容、存檔、擷取內容等。",
   "The apps were still being counted when this report was made, so this list may be incomplete.": "製作此報告時仍在計算應用程式，因此此清單可能不完整。",
   "Nothing matches.": "沒有符合的項目。",
@@ -567,7 +565,7 @@
   "nothing deletable selected": "未選取可刪除的項目",
   "Items cannot be moved to this folder": "無法將項目移到此資料夾",
   "Installed games can't be moved: the console (or Playden) would lose track of them": "已安裝的遊戲無法移動：主機（或 Playden）將無法再找到它們",
-  "Game saves are protected, and this folder holds some. To move it, turn off Protect game saves in Settings": "遊戲存檔受到保護，而此資料夾中含有存檔。若要移動，請在設定中關閉「保護遊戲存檔」",
+  "Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings": "遊戲存檔受到保護，而此資料夾中含有存檔。若要移動，請在設定中關閉「保護遊戲存檔」",
   "Nothing to move: the items are already in this folder, or no longer exist": "無需移動：這些項目已在此資料夾中，或已不存在",
   "Destination folder not found": "找不到目的地資料夾",
   "No drive to report on": "沒有可製作報告的磁碟機",

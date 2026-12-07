@@ -12,14 +12,14 @@
   "Language": "言語",
   "System: {lang}": "システム: {lang}",
   "System uses the language of the console, or of the device showing the app.": "「システム」は、本体またはアプリを表示しているデバイスの言語を使います。",
-  "Interface size": "表示サイズ",
+  "Interface Size": "表示サイズ",
   "Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.": "すべての文字とリストの行を大きく、または小さくします。テレビから離れて座っているときに便利です。",
   "Theme": "テーマ",
   "Blue": "ブルー",
-  "Pure black": "ピュアブラック",
-  "High contrast": "ハイコントラスト",
-  "Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.": "アプリの配色です。ピュアブラックはOLEDテレビに向いていて、ハイコントラストは最も読みやすくなります。",
-  "Full screen": "全画面表示",
+  "Pure Black": "ピュアブラック",
+  "High Contrast": "ハイコントラスト",
+  "Colours of the app. Pure Black suits OLED TVs, High Contrast is easiest to read.": "アプリの配色です。ピュアブラックはOLEDテレビに向いていて、ハイコントラストは最も読みやすくなります。",
+  "Full Screen": "全画面表示",
   "Hides the browser address bar and toolbar, so the app fills the whole screen.": "ブラウザーのアドレスバーとツールバーを隠し、アプリを画面全体に表示します。",
   "Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.": "ファームウェア {firmware} にはまだ対応していません（{newest} まで対応）。今後のアプリのアップデートで {firmware} の全画面表示に対応する可能性があります。",
   "Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.": "ファームウェア {firmware} にはまだ対応していません。今後のアプリのアップデートで {firmware} の全画面表示に対応する可能性があります。",
@@ -32,15 +32,15 @@
   "Password": "パスワード",
   "section|Display": "表示",
   "section|Danger": "危険",
-  "Protect game saves": "セーブデータを保護",
+  "Protect Game Saves": "セーブデータを保護",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "セーブデータのフォルダーは保持されます。選択できず、フォルダーを削除しても中のセーブデータは残ります。",
   "Close": "閉じる",
   "Turn off game save protection?": "セーブデータの保護をオフにしますか？",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "セーブデータのフォルダーを、ほかのフォルダーと同じように選択して削除できるようになります。削除したセーブデータは元に戻せません。",
-  "Keep protected": "保護を続ける",
-  "Turn off": "オフにする",
-  "Change password": "パスワードを変更",
-  "Game saves are protected. To delete them, turn off Protect game saves in Settings": "セーブデータは保護されています。削除するには、設定で「セーブデータを保護」をオフにしてください",
+  "Keep Protected": "保護を続ける",
+  "Turn Off": "オフにする",
+  "Change Password": "パスワードを変更",
+  "Game saves are protected. To delete them, turn off Protect Game Saves in Settings": "セーブデータは保護されています。削除するには、設定で「セーブデータを保護」をオフにしてください",
   "Separate volume · scan it from the storage list": "別のボリューム · ストレージ一覧からスキャン",
   "Separate volume: scan it from the storage list": "別のボリュームです: ストレージ一覧からスキャンしてください",
   "Read-only: the system partition": "読み取り専用: システムパーティション",
@@ -59,20 +59,20 @@
   "Switching back to a window…": "ウィンドウ表示に戻しています…",
   "Use full screen?": "全画面表示にしますか？",
   "The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.": "ブラウザーのバーがなくなり、アプリが画面全体に表示されます。切り替えるために、ブラウザーがいったん閉じてからもう一度開きます。",
-  "You can change it later in Settings, Full screen.": "あとで「設定」の「全画面表示」で変更できます。",
-  "Not now": "今はしない",
+  "You can change it later in Settings, Full Screen.": "あとで「設定」の「全画面表示」で変更できます。",
+  "Not Now": "今はしない",
   "Author": "作者",
   "software|License": "ライセンス",
   "GPL-3.0-or-later (free software)": "GPL-3.0-or-later（フリーソフトウェア）",
   "Source": "ソースコード",
   "Feedback": "フィードバック",
-  "Check for updates": "アップデートを確認",
-  "Size, biggest first": "サイズ（大きい順）",
-  "Size, smallest first": "サイズ（小さい順）",
+  "Check for Updates": "アップデートを確認",
+  "Size, Biggest First": "サイズ（大きい順）",
+  "Size, Smallest First": "サイズ（小さい順）",
   "Name, A to Z": "名前（A→Z）",
   "Name, Z to A": "名前（Z→A）",
-  "Date, oldest first": "日付（古い順）",
-  "Date, newest first": "日付（新しい順）",
+  "Date, Oldest First": "日付（古い順）",
+  "Date, Newest First": "日付（新しい順）",
   "Biggest": "大きい順",
   "Smallest": "小さい順",
   "A to Z": "A→Z",
@@ -145,7 +145,7 @@
   "Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.": "スマートフォンやパソコンで一度入力すると、ブラウザーが記憶します。PS5本体で求められることはありません。",
   "Save": "保存",
   "Type a password": "パスワードを入力してください",
-  "Hold to delete": "長押しで削除",
+  "Hold to Delete": "長押しで削除",
   "Delete failed to start: {error}": "削除を開始できませんでした: {error}",
   "Cleanup finished with problems": "クリーンアップは完了しましたが、問題がありました",
   "Cleanup complete": "クリーンアップ完了",
@@ -153,7 +153,7 @@
   "{removed} of {n} selected items removed.": {
     "other": "選択した{n}個の項目のうち、{removed}個を削除しました。"
   },
-  "{n} game save folders were kept: saves are protected (Settings, Protect game saves).": {
+  "{n} game save folders were kept: saves are protected (Settings, Protect Game Saves).": {
     "other": "セーブデータのフォルダー{n}個は保持されました: セーブデータは保護されています（設定 > セーブデータを保護）。"
   },
   "{n} entries could not be deleted (in use or read-only).": {
@@ -215,7 +215,7 @@
   "{n} drives ({drives})": {
     "other": "{n}台のドライブ（{drives}）"
   },
-  "Download to this device": "このデバイスにダウンロード",
+  "Download to This Device": "このデバイスにダウンロード",
   "Save to {drive}": "{drive}に保存",
   "Plug in a USB drive to save the report": "レポートを保存するには、USBドライブを接続してください",
   "Report ready": "レポートの準備ができました",
@@ -228,33 +228,33 @@
   "{path} ({size})": "{path}（{size}）",
   "Plug the USB drive into a computer to open the file or share it.": "ファイルを開いたり共有したりするには、USBドライブをパソコンに接続してください。",
   "Copy it to a computer (for example over FTP) to open it or share it.": "ファイルを開いたり共有したりするには、パソコンにコピーしてください（FTPなどで）。",
-  "Refresh (rescan {drive})": "更新（{drive}を再スキャン）",
-  "Move {n} items here": {
+  "Refresh (Rescan {drive})": "更新（{drive}を再スキャン）",
+  "Move {n} Items Here": {
     "other": "{n}個の項目をここに移動"
   },
-  "Paste {n} items here": {
+  "Paste {n} Items Here": {
     "other": "{n}個の項目をここに貼り付け"
   },
-  "Cancel move ({n} items)": {
+  "Cancel Move ({n} Items)": {
     "other": "移動をキャンセル（{n}個の項目）"
   },
-  "Cancel cut ({n} items)": {
+  "Cancel Cut ({n} Items)": {
     "other": "切り取りをキャンセル（{n}個の項目）"
   },
-  "Cut {n} selected": {
+  "Cut {n} Selected": {
     "other": "選択した{n}個を切り取り"
   },
-  "Move selected to…": "選択した項目を移動…",
-  "Clear selection": "選択を解除",
-  "Choose another storage": "別のストレージを選ぶ",
+  "Move Selected To…": "選択した項目を移動…",
+  "Clear Selection": "選択を解除",
+  "Choose Another Storage": "別のストレージを選ぶ",
   "Settings": "設定",
   "About": "このアプリについて",
   "Stop Disk Space Analyzer": "Disk Space Analyzerを終了",
   "Menu": "メニュー",
   "Sort by": "並べ替え",
-  "All files": "すべてのファイル",
+  "All Files": "すべてのファイル",
   "Packages": "パッケージ",
-  "Disk images": "ディスクイメージ",
+  "Disk Images": "ディスクイメージ",
   "Videos": "ビデオ",
   "Saves": "セーブデータ",
   "Custom…": "カスタム…",
@@ -289,7 +289,7 @@
   "Part of a file name or an extension, such as .log or backup.": "ファイル名の一部または拡張子です（例: .log、backup）。",
   "Name or extension": "名前または拡張子",
   "Update to v{version}": "v{version}にアップデート",
-  "Refresh storage list": "ストレージ一覧を更新",
+  "Refresh Storage List": "ストレージ一覧を更新",
   "Storage list refreshed": "ストレージ一覧を更新しました",
   "Leave this scan?": "このスキャンを終了しますか？",
   "You will return to the storage list.": "ストレージ一覧に戻ります。",
@@ -303,13 +303,13 @@
   "Stop": "終了",
   "Disk Space Analyzer stopped.": "Disk Space Analyzerを終了しました。",
   "keyboard|Type": "入力",
-  "Hold to confirm": "長押しで決定",
+  "Hold to Confirm": "長押しで決定",
   "Choose": "選択",
   "Select": "決定",
   "Back": "戻る",
   "navigate|Move": "移動",
   "verb|Update": "アップデート",
-  "Log out": "ログアウト",
+  "Log Out": "ログアウト",
   "Log out?": "ログアウトしますか？",
   "This device will need the password to open the app again. Other devices stay logged in.": "このデバイスでアプリを再び開くにはパスワードが必要になります。ほかのデバイスはログインしたままです。",
   "Could not log out: {error}": "ログアウトできませんでした: {error}",
@@ -322,7 +322,7 @@
   "Clean Up": "クリーンアップ",
   "{free} available of {total}": "{total}中{free}が使用可能",
   "{free} free of {total} · {used} used": "空き{free} / {total} · 使用済み{used}",
-  "Analyze storage": "ストレージを分析",
+  "Analyze Storage": "ストレージを分析",
   "Choose a storage to scan": "スキャンするストレージを選んでください",
   "section|Other": "その他",
   "{n} to move · {size} · scan a storage, open a folder": {
@@ -368,14 +368,13 @@
   "{n} files": {
     "other": "ファイル{n}個"
   },
-  "Biggest files": "大きいファイル",
   "{percent} of storage": "ストレージの{percent}",
   "{percent} of folder": "フォルダーの{percent}",
   "{percent} of game": "ゲームの{percent}",
   "{percent} of app": "アプリの{percent}",
   "{percent} of all games": "全ゲームの{percent}",
   "{percent} of all apps": "全アプリの{percent}",
-  "Show in folder": "フォルダーで表示",
+  "Show in Folder": "フォルダーで表示",
   "item|Select": "選択",
   "Cursor": "カーソル",
   "{n} selected · {size}": {
@@ -383,10 +382,10 @@
   },
   "Review": "確認",
   "Press Square to select items to delete or move": "Squareボタンで削除または移動する項目を選択",
-  "Move {n} items here from {drive}": {
+  "Move {n} Items Here from {drive}": {
     "other": "{drive}から{n}個の項目をここに移動"
   },
-  "Paste {n} items here from {drive}": {
+  "Paste {n} Items Here from {drive}": {
     "other": "{drive}から{n}個の項目をここに貼り付け"
   },
   "{n} waiting · open a folder to move from {drive}": {
@@ -404,11 +403,10 @@
   "Empty folder": "空のフォルダー",
   "{size} safe to delete": "{size}は安全に削除可能",
   "Looking for leftovers…": "不要なファイルを探しています…",
-  "Clean up": "クリーンアップ",
   "No leftovers found on this storage": "このストレージに不要なファイルは見つかりませんでした",
   "Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.": "インストール済みゲームのインストーラー、未完了の転送、10 MBを超えるログ、クラッシュダンプ、削除済みゲームのアップデート・追加コンテンツ・ダウンロードを探しました。",
-  "All games": "すべてのゲーム",
-  "All apps": "すべてのアプリ",
+  "All Games": "すべてのゲーム",
+  "All Apps": "すべてのアプリ",
   "Counting…": "集計中…",
   "{n} games": {
     "other": "ゲーム{n}本"
@@ -419,25 +417,25 @@
   "Counting data on all storages…": "すべてのストレージのデータを集計しています…",
   "No games found": "ゲームが見つかりません",
   "No apps found": "アプリが見つかりません",
-  "Review & clean": "確認とクリーンアップ",
-  "Selected items": "選択した項目",
+  "Review & Clean": "確認とクリーンアップ",
+  "Selected Items": "選択した項目",
   "{n} items": {
     "other": "{n}個の項目"
   },
   "will be freed": "解放される容量",
-  "Storage after cleanup": "クリーンアップ後のストレージ",
+  "Storage After Cleanup": "クリーンアップ後のストレージ",
   "{size} available": "{size}が使用可能",
   "now {size}": "現在{size}",
   "Cut": "切り取り",
-  "Move to…": "移動先…",
+  "Move To…": "移動先…",
   "Clear": "解除",
-  "Delete permanently": "完全に削除",
+  "Delete Permanently": "完全に削除",
   "Unselect": "選択解除",
   "Delete": "削除",
   "On": "オン",
   "Off": "オフ",
   "Change": "変更",
-  "Turn on / off": "オン/オフ",
+  "Turn On / Off": "オン/オフ",
   "Bigger": "大きく",
   "Smaller": "小さく",
   "See what fills your PS5 storage and free up space safely.": "PS5のストレージを何が使っているかを確認し、安全に空き容量を増やせます。",
@@ -474,11 +472,11 @@
   "Restarting…": "再起動しています…",
   "The app reopens by itself in a few seconds.": "数秒後にアプリが自動的に開き直します。",
   "unknown": "不明",
-  "Disk space report": "ディスク容量レポート",
+  "Disk Space Report": "ディスク容量レポート",
   "This file has no report data. Export a report from Disk Space Analyzer.": "このファイルにはレポートデータがありません。Disk Space Analyzerからレポートを書き出してください。",
   "All drives": "すべてのドライブ",
   "scanned {date}": "{date}にスキャン",
-  "Disk space report: {title}": "ディスク容量レポート: {title}",
+  "Disk Space Report: {title}": "ディスク容量レポート: {title}",
   "used of {size}": "使用済み（{size}中）",
   "used": "使用済み",
   "free": "空き",
@@ -501,7 +499,7 @@
   "{used} used": "{used}を使用",
   "{name}: {size}": "{name}: {size}",
   "Free": "空き",
-  "Where the space goes": "容量の内訳",
+  "Where the Space Goes": "容量の内訳",
   "Drives": "ドライブ",
   "Search files and folders": "ファイルとフォルダーを検索",
   "To keep this file small, the smallest {n} files are added up per folder as “smaller files”.": {
@@ -519,7 +517,7 @@
   "Show {n} more of {total}": {
     "other": "さらに{n}件を表示（全{total}件）"
   },
-  "Share of folder": "フォルダー内の割合",
+  "Share of Folder": "フォルダー内の割合",
   "Size": "サイズ",
   "Files": "ファイル",
   "This storage is empty.": "このストレージは空です。",
@@ -529,7 +527,7 @@
   "The {n} biggest files on {where}.": {
     "other": "{where}で最も大きい{n}個のファイル。"
   },
-  "Share of storage": "ストレージ内の割合",
+  "Share of Storage": "ストレージ内の割合",
   "No files.": "ファイルはありません。",
   "App ({platform})": "アプリ（{platform}）",
   "Game ({platform})": "ゲーム（{platform}）",
@@ -539,10 +537,10 @@
   "Check first": "先に確認",
   "{size} to check first": "{size}は先に確認",
   "{sizes}. Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.": "{sizes}。安全に削除可能: インストール済みのものには不要です。先に確認: 不要な可能性が高いですが、削除する前に確認してください。",
-  "Share of all games": "全ゲームに占める割合",
+  "Share of All Games": "全ゲームに占める割合",
   "Everything each game uses on every storage: the game, updates, add-ons, saves, captures and more.": "各ゲームがすべてのストレージで使用しているデータの合計: ゲーム本体、アップデート、追加コンテンツ、セーブデータ、キャプチャーなど。",
   "The games were still being counted when this report was made, so this list may be incomplete.": "このレポートの作成時にゲームはまだ集計中だったため、この一覧は不完全な可能性があります。",
-  "Share of all apps": "全アプリに占める割合",
+  "Share of All Apps": "全アプリに占める割合",
   "Everything each app uses on every storage: the app, updates, add-ons, saves, captures and more.": "各アプリがすべてのストレージで使用しているデータの合計: アプリ本体、アップデート、追加コンテンツ、セーブデータ、キャプチャーなど。",
   "The apps were still being counted when this report was made, so this list may be incomplete.": "このレポートの作成時にアプリはまだ集計中だったため、この一覧は不完全な可能性があります。",
   "Nothing matches.": "一致するものはありません。",
@@ -567,7 +565,7 @@
   "nothing deletable selected": "削除できる項目が選択されていません",
   "Items cannot be moved to this folder": "このフォルダーには項目を移動できません",
   "Installed games can't be moved: the console (or Playden) would lose track of them": "インストール済みのゲームは移動できません: 本体（またはPlayden）がゲームを認識できなくなります",
-  "Game saves are protected, and this folder holds some. To move it, turn off Protect game saves in Settings": "セーブデータは保護されていて、このフォルダーにはセーブデータが含まれています。移動するには、設定で「セーブデータを保護」をオフにしてください",
+  "Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings": "セーブデータは保護されていて、このフォルダーにはセーブデータが含まれています。移動するには、設定で「セーブデータを保護」をオフにしてください",
   "Nothing to move: the items are already in this folder, or no longer exist": "移動するものがありません: 項目はすでにこのフォルダーにあるか、もう存在しません",
   "Destination folder not found": "移動先のフォルダーが見つかりません",
   "No drive to report on": "レポートの対象となるドライブがありません",

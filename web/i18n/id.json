@@ -12,14 +12,14 @@
   "Language": "Bahasa",
   "System: {lang}": "Sistem: {lang}",
   "System uses the language of the console, or of the device showing the app.": "Sistem memakai bahasa konsol, atau perangkat yang menampilkan aplikasi.",
-  "Interface size": "Ukuran antarmuka",
+  "Interface Size": "Ukuran antarmuka",
   "Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.": "Memperbesar atau memperkecil semua teks dan baris daftar. Berguna saat duduk jauh dari TV.",
   "Theme": "Tema",
   "Blue": "Biru",
-  "Pure black": "Hitam pekat",
-  "High contrast": "Kontras tinggi",
-  "Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.": "Warna aplikasi. Hitam pekat cocok untuk TV OLED, Kontras tinggi paling mudah dibaca.",
-  "Full screen": "Layar penuh",
+  "Pure Black": "Hitam pekat",
+  "High Contrast": "Kontras tinggi",
+  "Colours of the app. Pure Black suits OLED TVs, High Contrast is easiest to read.": "Warna aplikasi. Hitam pekat cocok untuk TV OLED, Kontras tinggi paling mudah dibaca.",
+  "Full Screen": "Layar penuh",
   "Hides the browser address bar and toolbar, so the app fills the whole screen.": "Menyembunyikan bilah alamat dan bilah alat browser, sehingga aplikasi memenuhi seluruh layar.",
   "Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.": "Firmware {firmware} belum didukung (didukung hingga {newest}). Pembaruan aplikasi berikutnya mungkin menambahkan dukungan layar penuh untuk {firmware}.",
   "Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.": "Firmware {firmware} belum didukung. Pembaruan aplikasi berikutnya mungkin menambahkan dukungan layar penuh untuk {firmware}.",
@@ -32,15 +32,15 @@
   "Password": "Kata sandi",
   "section|Display": "Tampilan",
   "section|Danger": "Zona bahaya",
-  "Protect game saves": "Lindungi data tersimpan",
+  "Protect Game Saves": "Lindungi data tersimpan",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "Folder data tersimpan dipertahankan: tidak dapat dipilih, dan menghapus folder tetap menyisakan data tersimpan di dalamnya.",
   "Close": "Tutup",
   "Turn off game save protection?": "Matikan perlindungan data tersimpan?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "Folder data tersimpan lalu dapat dipilih dan dihapus seperti folder lain. Data tersimpan yang dihapus tidak dapat dipulihkan.",
-  "Keep protected": "Tetap lindungi",
-  "Turn off": "Matikan",
-  "Change password": "Ubah kata sandi",
-  "Game saves are protected. To delete them, turn off Protect game saves in Settings": "Data tersimpan dilindungi. Untuk menghapusnya, matikan Lindungi data tersimpan di Pengaturan",
+  "Keep Protected": "Tetap lindungi",
+  "Turn Off": "Matikan",
+  "Change Password": "Ubah kata sandi",
+  "Game saves are protected. To delete them, turn off Protect Game Saves in Settings": "Data tersimpan dilindungi. Untuk menghapusnya, matikan Lindungi data tersimpan di Pengaturan",
   "Separate volume · scan it from the storage list": "Volume terpisah · pindai dari daftar penyimpanan",
   "Separate volume: scan it from the storage list": "Volume terpisah: pindai dari daftar penyimpanan",
   "Read-only: the system partition": "Hanya baca: partisi sistem",
@@ -59,20 +59,20 @@
   "Switching back to a window…": "Kembali ke jendela…",
   "Use full screen?": "Gunakan layar penuh?",
   "The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.": "Aplikasi memakai seluruh layar, tanpa bilah browser. Browser ditutup lalu dibuka lagi untuk beralih.",
-  "You can change it later in Settings, Full screen.": "Anda dapat mengubahnya nanti di Pengaturan, Layar penuh.",
-  "Not now": "Nanti saja",
+  "You can change it later in Settings, Full Screen.": "Anda dapat mengubahnya nanti di Pengaturan, Layar penuh.",
+  "Not Now": "Nanti saja",
   "Author": "Pembuat",
   "software|License": "Lisensi",
   "GPL-3.0-or-later (free software)": "GPL-3.0-or-later (perangkat lunak bebas)",
   "Source": "Kode sumber",
   "Feedback": "Masukan",
-  "Check for updates": "Periksa pembaruan",
-  "Size, biggest first": "Ukuran, terbesar dulu",
-  "Size, smallest first": "Ukuran, terkecil dulu",
+  "Check for Updates": "Periksa pembaruan",
+  "Size, Biggest First": "Ukuran, terbesar dulu",
+  "Size, Smallest First": "Ukuran, terkecil dulu",
   "Name, A to Z": "Nama, A ke Z",
   "Name, Z to A": "Nama, Z ke A",
-  "Date, oldest first": "Tanggal, terlama dulu",
-  "Date, newest first": "Tanggal, terbaru dulu",
+  "Date, Oldest First": "Tanggal, terlama dulu",
+  "Date, Newest First": "Tanggal, terbaru dulu",
   "Biggest": "Terbesar",
   "Smallest": "Terkecil",
   "A to Z": "A ke Z",
@@ -145,7 +145,7 @@
   "Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.": "Ponsel dan komputer mengetiknya sekali, lalu browser-nya akan mengingatnya. PS5 sendiri tidak pernah memintanya.",
   "Save": "Simpan",
   "Type a password": "Ketik kata sandi",
-  "Hold to delete": "Tahan untuk menghapus",
+  "Hold to Delete": "Tahan untuk menghapus",
   "Delete failed to start: {error}": "Penghapusan gagal dimulai: {error}",
   "Cleanup finished with problems": "Pembersihan selesai dengan masalah",
   "Cleanup complete": "Pembersihan selesai",
@@ -153,7 +153,7 @@
   "{removed} of {n} selected items removed.": {
     "other": "{removed} dari {n} item terpilih dihapus."
   },
-  "{n} game save folders were kept: saves are protected (Settings, Protect game saves).": {
+  "{n} game save folders were kept: saves are protected (Settings, Protect Game Saves).": {
     "other": "{n} folder data tersimpan dipertahankan: data tersimpan dilindungi (Pengaturan, Lindungi data tersimpan)."
   },
   "{n} entries could not be deleted (in use or read-only).": {
@@ -215,7 +215,7 @@
   "{n} drives ({drives})": {
     "other": "{n} drive ({drives})"
   },
-  "Download to this device": "Unduh ke perangkat ini",
+  "Download to This Device": "Unduh ke perangkat ini",
   "Save to {drive}": "Simpan ke {drive}",
   "Plug in a USB drive to save the report": "Colokkan drive USB untuk menyimpan laporan",
   "Report ready": "Laporan siap",
@@ -228,33 +228,33 @@
   "{path} ({size})": "{path} ({size})",
   "Plug the USB drive into a computer to open the file or share it.": "Colokkan drive USB ke komputer untuk membuka atau membagikan file.",
   "Copy it to a computer (for example over FTP) to open it or share it.": "Salin ke komputer (misalnya lewat FTP) untuk membuka atau membagikannya.",
-  "Refresh (rescan {drive})": "Segarkan (pindai ulang {drive})",
-  "Move {n} items here": {
+  "Refresh (Rescan {drive})": "Segarkan (pindai ulang {drive})",
+  "Move {n} Items Here": {
     "other": "Pindahkan {n} item ke sini"
   },
-  "Paste {n} items here": {
+  "Paste {n} Items Here": {
     "other": "Tempel {n} item di sini"
   },
-  "Cancel move ({n} items)": {
+  "Cancel Move ({n} Items)": {
     "other": "Batalkan pemindahan ({n} item)"
   },
-  "Cancel cut ({n} items)": {
+  "Cancel Cut ({n} Items)": {
     "other": "Batalkan potong ({n} item)"
   },
-  "Cut {n} selected": {
+  "Cut {n} Selected": {
     "other": "Potong {n} terpilih"
   },
-  "Move selected to…": "Pindahkan pilihan ke…",
-  "Clear selection": "Kosongkan pilihan",
-  "Choose another storage": "Pilih penyimpanan lain",
+  "Move Selected To…": "Pindahkan pilihan ke…",
+  "Clear Selection": "Kosongkan pilihan",
+  "Choose Another Storage": "Pilih penyimpanan lain",
   "Settings": "Pengaturan",
   "About": "Tentang",
   "Stop Disk Space Analyzer": "Hentikan Disk Space Analyzer",
   "Menu": "Menu",
   "Sort by": "Urutkan menurut",
-  "All files": "Semua file",
+  "All Files": "Semua file",
   "Packages": "Paket",
-  "Disk images": "Image disk",
+  "Disk Images": "Image disk",
   "Videos": "Video",
   "Saves": "Data tersimpan",
   "Custom…": "Kustom…",
@@ -289,7 +289,7 @@
   "Part of a file name or an extension, such as .log or backup.": "Bagian dari nama file atau ekstensi, seperti .log atau backup.",
   "Name or extension": "Nama atau ekstensi",
   "Update to v{version}": "Perbarui ke v{version}",
-  "Refresh storage list": "Segarkan daftar penyimpanan",
+  "Refresh Storage List": "Segarkan daftar penyimpanan",
   "Storage list refreshed": "Daftar penyimpanan disegarkan",
   "Leave this scan?": "Tinggalkan pemindaian ini?",
   "You will return to the storage list.": "Anda akan kembali ke daftar penyimpanan.",
@@ -303,13 +303,13 @@
   "Stop": "Hentikan",
   "Disk Space Analyzer stopped.": "Disk Space Analyzer dihentikan.",
   "keyboard|Type": "Ketik",
-  "Hold to confirm": "Tahan untuk konfirmasi",
+  "Hold to Confirm": "Tahan untuk konfirmasi",
   "Choose": "Pilih",
   "Select": "Pilih",
   "Back": "Kembali",
   "navigate|Move": "Navigasi",
   "verb|Update": "Perbarui",
-  "Log out": "Keluar",
+  "Log Out": "Keluar",
   "Log out?": "Keluar?",
   "This device will need the password to open the app again. Other devices stay logged in.": "Perangkat ini akan memerlukan kata sandi untuk membuka aplikasi lagi. Perangkat lain tetap masuk.",
   "Could not log out: {error}": "Tidak dapat keluar: {error}",
@@ -322,7 +322,7 @@
   "Clean Up": "Bersihkan",
   "{free} available of {total}": "{free} tersedia dari {total}",
   "{free} free of {total} · {used} used": "{free} kosong dari {total} · {used} terpakai",
-  "Analyze storage": "Analisis penyimpanan",
+  "Analyze Storage": "Analisis penyimpanan",
   "Choose a storage to scan": "Pilih penyimpanan untuk dipindai",
   "section|Other": "Lainnya",
   "{n} to move · {size} · scan a storage, open a folder": {
@@ -368,14 +368,13 @@
   "{n} files": {
     "other": "{n} file"
   },
-  "Biggest files": "File terbesar",
   "{percent} of storage": "{percent} dari penyimpanan",
   "{percent} of folder": "{percent} dari folder",
   "{percent} of game": "{percent} dari game",
   "{percent} of app": "{percent} dari aplikasi",
   "{percent} of all games": "{percent} dari semua game",
   "{percent} of all apps": "{percent} dari semua aplikasi",
-  "Show in folder": "Tampilkan di folder",
+  "Show in Folder": "Tampilkan di folder",
   "item|Select": "Pilih",
   "Cursor": "Kursor",
   "{n} selected · {size}": {
@@ -383,10 +382,10 @@
   },
   "Review": "Tinjau",
   "Press Square to select items to delete or move": "Tekan Square untuk memilih item yang akan dihapus atau dipindahkan",
-  "Move {n} items here from {drive}": {
+  "Move {n} Items Here from {drive}": {
     "other": "Pindahkan {n} item ke sini dari {drive}"
   },
-  "Paste {n} items here from {drive}": {
+  "Paste {n} Items Here from {drive}": {
     "other": "Tempel {n} item di sini dari {drive}"
   },
   "{n} waiting · open a folder to move from {drive}": {
@@ -404,11 +403,10 @@
   "Empty folder": "Folder kosong",
   "{size} safe to delete": "{size} aman dihapus",
   "Looking for leftovers…": "Mencari sisa file…",
-  "Clean up": "Bersihkan",
   "No leftovers found on this storage": "Tidak ada sisa file di penyimpanan ini",
   "Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.": "Telah dicari: penginstal game yang terinstal, transfer yang belum selesai, log lebih dari 10 MB, crash dump, serta pembaruan, add-on, dan unduhan dari game yang sudah tidak ada.",
-  "All games": "Semua game",
-  "All apps": "Semua aplikasi",
+  "All Games": "Semua game",
+  "All Apps": "Semua aplikasi",
   "Counting…": "Menghitung…",
   "{n} games": {
     "other": "{n} game"
@@ -419,25 +417,25 @@
   "Counting data on all storages…": "Menghitung data di semua penyimpanan…",
   "No games found": "Tidak ada game",
   "No apps found": "Tidak ada aplikasi",
-  "Review & clean": "Tinjau & bersihkan",
-  "Selected items": "Item terpilih",
+  "Review & Clean": "Tinjau & bersihkan",
+  "Selected Items": "Item terpilih",
   "{n} items": {
     "other": "{n} item"
   },
   "will be freed": "akan dibebaskan",
-  "Storage after cleanup": "Penyimpanan setelah dibersihkan",
+  "Storage After Cleanup": "Penyimpanan setelah dibersihkan",
   "{size} available": "{size} tersedia",
   "now {size}": "sekarang {size}",
   "Cut": "Potong",
-  "Move to…": "Pindahkan ke…",
+  "Move To…": "Pindahkan ke…",
   "Clear": "Kosongkan",
-  "Delete permanently": "Hapus permanen",
+  "Delete Permanently": "Hapus permanen",
   "Unselect": "Batal pilih",
   "Delete": "Hapus",
   "On": "Aktif",
   "Off": "Nonaktif",
   "Change": "Ubah",
-  "Turn on / off": "Aktifkan / nonaktifkan",
+  "Turn On / Off": "Aktifkan / nonaktifkan",
   "Bigger": "Perbesar",
   "Smaller": "Perkecil",
   "See what fills your PS5 storage and free up space safely.": "Lihat apa yang memenuhi penyimpanan PS5 Anda dan kosongkan ruang dengan aman.",
@@ -474,11 +472,11 @@
   "Restarting…": "Memulai ulang…",
   "The app reopens by itself in a few seconds.": "Aplikasi akan terbuka lagi dengan sendirinya dalam beberapa detik.",
   "unknown": "tidak diketahui",
-  "Disk space report": "Laporan ruang disk",
+  "Disk Space Report": "Laporan ruang disk",
   "This file has no report data. Export a report from Disk Space Analyzer.": "File ini tidak berisi data laporan. Ekspor laporan dari Disk Space Analyzer.",
   "All drives": "Semua drive",
   "scanned {date}": "dipindai {date}",
-  "Disk space report: {title}": "Laporan ruang disk: {title}",
+  "Disk Space Report: {title}": "Laporan ruang disk: {title}",
   "used of {size}": "terpakai dari {size}",
   "used": "terpakai",
   "free": "kosong",
@@ -501,7 +499,7 @@
   "{used} used": "{used} terpakai",
   "{name}: {size}": "{name}: {size}",
   "Free": "Kosong",
-  "Where the space goes": "Ke mana ruang terpakai",
+  "Where the Space Goes": "Ke mana ruang terpakai",
   "Drives": "Drive",
   "Search files and folders": "Cari file dan folder",
   "To keep this file small, the smallest {n} files are added up per folder as “smaller files”.": {
@@ -519,7 +517,7 @@
   "Show {n} more of {total}": {
     "other": "Tampilkan {n} lagi dari {total}"
   },
-  "Share of folder": "Porsi folder",
+  "Share of Folder": "Porsi folder",
   "Size": "Ukuran",
   "Files": "File",
   "This storage is empty.": "Penyimpanan ini kosong.",
@@ -529,7 +527,7 @@
   "The {n} biggest files on {where}.": {
     "other": "{n} file terbesar di {where}."
   },
-  "Share of storage": "Porsi penyimpanan",
+  "Share of Storage": "Porsi penyimpanan",
   "No files.": "Tidak ada file.",
   "App ({platform})": "Aplikasi ({platform})",
   "Game ({platform})": "Game ({platform})",
@@ -539,10 +537,10 @@
   "Check first": "Periksa dulu",
   "{size} to check first": "{size} perlu diperiksa dulu",
   "{sizes}. Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.": "{sizes}. Aman: tidak dibutuhkan oleh apa pun yang terinstal. Periksa dulu: kemungkinan sisa file, tetapi lihat dulu sebelum menghapus.",
-  "Share of all games": "Porsi dari semua game",
+  "Share of All Games": "Porsi dari semua game",
   "Everything each game uses on every storage: the game, updates, add-ons, saves, captures and more.": "Semua yang dipakai setiap game di semua penyimpanan: game, pembaruan, add-on, data tersimpan, tangkapan, dan lainnya.",
   "The games were still being counted when this report was made, so this list may be incomplete.": "Game masih dihitung saat laporan ini dibuat, jadi daftar ini mungkin belum lengkap.",
-  "Share of all apps": "Porsi dari semua aplikasi",
+  "Share of All Apps": "Porsi dari semua aplikasi",
   "Everything each app uses on every storage: the app, updates, add-ons, saves, captures and more.": "Semua yang dipakai setiap aplikasi di semua penyimpanan: aplikasi, pembaruan, add-on, data tersimpan, tangkapan, dan lainnya.",
   "The apps were still being counted when this report was made, so this list may be incomplete.": "Aplikasi masih dihitung saat laporan ini dibuat, jadi daftar ini mungkin belum lengkap.",
   "Nothing matches.": "Tidak ada yang cocok.",
@@ -567,7 +565,7 @@
   "nothing deletable selected": "tidak ada pilihan yang dapat dihapus",
   "Items cannot be moved to this folder": "Item tidak dapat dipindahkan ke folder ini",
   "Installed games can't be moved: the console (or Playden) would lose track of them": "Game yang terinstal tidak dapat dipindahkan: konsol (atau Playden) akan kehilangan jejaknya",
-  "Game saves are protected, and this folder holds some. To move it, turn off Protect game saves in Settings": "Data tersimpan dilindungi, dan folder ini berisi data tersimpan. Untuk memindahkannya, matikan Lindungi data tersimpan di Pengaturan",
+  "Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings": "Data tersimpan dilindungi, dan folder ini berisi data tersimpan. Untuk memindahkannya, matikan Lindungi data tersimpan di Pengaturan",
   "Nothing to move: the items are already in this folder, or no longer exist": "Tidak ada yang dipindahkan: item sudah ada di folder ini, atau sudah tidak ada",
   "Destination folder not found": "Folder tujuan tidak ditemukan",
   "No drive to report on": "Tidak ada drive untuk dilaporkan",

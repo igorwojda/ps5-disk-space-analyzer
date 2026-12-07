@@ -11,7 +11,7 @@
 // start (not on a PS5, a switch is running, or auto_once skipped it).
 bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port);
 
-// Full screen on this console, for /api/info: "supported" (true or false),
+// Full Screen on this console, for /api/info: "supported" (true or false),
 // "firmware" (this console's, like "13.80") and "newest" (the newest firmware
 // the patch supports). "" when not on a PS5.
 std::string BrowserFullscreenJson();

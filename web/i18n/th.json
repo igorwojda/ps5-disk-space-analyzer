@@ -12,14 +12,14 @@
   "Language": "ภาษา",
   "System: {lang}": "ระบบ: {lang}",
   "System uses the language of the console, or of the device showing the app.": "“ระบบ” จะใช้ภาษาของคอนโซล หรือของอุปกรณ์ที่แสดงแอปนี้",
-  "Interface size": "ขนาดอินเทอร์เฟซ",
+  "Interface Size": "ขนาดอินเทอร์เฟซ",
   "Makes all text and list rows bigger or smaller. Useful when sitting far from the TV.": "ทำให้ข้อความและแถวรายการทั้งหมดใหญ่ขึ้นหรือเล็กลง เหมาะเมื่อนั่งห่างจากทีวี",
   "Theme": "ธีม",
   "Blue": "น้ำเงิน",
-  "Pure black": "ดำสนิท",
-  "High contrast": "คอนทราสต์สูง",
-  "Colours of the app. Pure black suits OLED TVs, High contrast is easiest to read.": "สีของแอป ดำสนิทเหมาะกับทีวี OLED ส่วนคอนทราสต์สูงอ่านง่ายที่สุด",
-  "Full screen": "เต็มหน้าจอ",
+  "Pure Black": "ดำสนิท",
+  "High Contrast": "คอนทราสต์สูง",
+  "Colours of the app. Pure Black suits OLED TVs, High Contrast is easiest to read.": "สีของแอป ดำสนิทเหมาะกับทีวี OLED ส่วนคอนทราสต์สูงอ่านง่ายที่สุด",
+  "Full Screen": "เต็มหน้าจอ",
   "Hides the browser address bar and toolbar, so the app fills the whole screen.": "ซ่อนแถบที่อยู่และแถบเครื่องมือของเบราว์เซอร์ ให้แอปเต็มทั้งหน้าจอ",
   "Firmware {firmware} isn't supported yet (supported up to {newest}). A future app update may add full screen support for {firmware}.": "ยังไม่รองรับเฟิร์มแวร์ {firmware} (รองรับถึง {newest}) การอัปเดตแอปในอนาคตอาจเพิ่มการรองรับเต็มหน้าจอสำหรับ {firmware}",
   "Firmware {firmware} isn't supported yet. A future app update may add full screen support for {firmware}.": "ยังไม่รองรับเฟิร์มแวร์ {firmware} การอัปเดตแอปในอนาคตอาจเพิ่มการรองรับเต็มหน้าจอสำหรับ {firmware}",
@@ -32,15 +32,15 @@
   "Password": "รหัสผ่าน",
   "section|Display": "การแสดงผล",
   "section|Danger": "อันตราย",
-  "Protect game saves": "ปกป้องข้อมูลที่บันทึกของเกม",
+  "Protect Game Saves": "ปกป้องข้อมูลที่บันทึกของเกม",
   "Game save folders are kept: they cannot be selected, and deleting a folder keeps the saves inside it.": "เก็บโฟลเดอร์ข้อมูลที่บันทึกของเกมไว้: เลือกไม่ได้ และการลบโฟลเดอร์จะเก็บข้อมูลที่บันทึกข้างในไว้",
   "Close": "ปิด",
   "Turn off game save protection?": "ปิดการปกป้องข้อมูลที่บันทึกของเกมไหม?",
   "Save folders can then be selected and deleted like any other folder. A deleted save cannot be recovered.": "จากนั้นโฟลเดอร์ข้อมูลที่บันทึกจะเลือกและลบได้เหมือนโฟลเดอร์อื่นๆ ข้อมูลที่บันทึกที่ลบแล้วจะกู้คืนไม่ได้",
-  "Keep protected": "ปกป้องต่อไป",
-  "Turn off": "ปิดใช้งาน",
-  "Change password": "เปลี่ยนรหัสผ่าน",
-  "Game saves are protected. To delete them, turn off Protect game saves in Settings": "ข้อมูลที่บันทึกของเกมได้รับการปกป้อง หากต้องการลบ ให้ปิด “ปกป้องข้อมูลที่บันทึกของเกม” ในการตั้งค่า",
+  "Keep Protected": "ปกป้องต่อไป",
+  "Turn Off": "ปิดใช้งาน",
+  "Change Password": "เปลี่ยนรหัสผ่าน",
+  "Game saves are protected. To delete them, turn off Protect Game Saves in Settings": "ข้อมูลที่บันทึกของเกมได้รับการปกป้อง หากต้องการลบ ให้ปิด “ปกป้องข้อมูลที่บันทึกของเกม” ในการตั้งค่า",
   "Separate volume · scan it from the storage list": "วอลุ่มแยก · สแกนได้จากรายการที่เก็บข้อมูล",
   "Separate volume: scan it from the storage list": "วอลุ่มแยก: สแกนได้จากรายการที่เก็บข้อมูล",
   "Read-only: the system partition": "อ่านอย่างเดียว: พาร์ติชันระบบ",
@@ -59,20 +59,20 @@
   "Switching back to a window…": "กำลังกลับไปเป็นหน้าต่าง…",
   "Use full screen?": "ใช้เต็มหน้าจอไหม?",
   "The app gets the whole screen, without the browser bar. The browser closes and opens again to switch.": "แอปจะใช้ทั้งหน้าจอโดยไม่มีแถบเบราว์เซอร์ เบราว์เซอร์จะปิดและเปิดใหม่เพื่อสลับ",
-  "You can change it later in Settings, Full screen.": "เปลี่ยนภายหลังได้ในการตั้งค่า > เต็มหน้าจอ",
-  "Not now": "ไม่ใช่ตอนนี้",
+  "You can change it later in Settings, Full Screen.": "เปลี่ยนภายหลังได้ในการตั้งค่า > เต็มหน้าจอ",
+  "Not Now": "ไม่ใช่ตอนนี้",
   "Author": "ผู้สร้าง",
   "software|License": "สัญญาอนุญาต",
   "GPL-3.0-or-later (free software)": "GPL-3.0-or-later (ซอฟต์แวร์เสรี)",
   "Source": "ซอร์สโค้ด",
   "Feedback": "ความคิดเห็น",
-  "Check for updates": "ตรวจหาอัปเดต",
-  "Size, biggest first": "ขนาด ใหญ่สุดก่อน",
-  "Size, smallest first": "ขนาด เล็กสุดก่อน",
+  "Check for Updates": "ตรวจหาอัปเดต",
+  "Size, Biggest First": "ขนาด ใหญ่สุดก่อน",
+  "Size, Smallest First": "ขนาด เล็กสุดก่อน",
   "Name, A to Z": "ชื่อ A ถึง Z",
   "Name, Z to A": "ชื่อ Z ถึง A",
-  "Date, oldest first": "วันที่ เก่าสุดก่อน",
-  "Date, newest first": "วันที่ ใหม่สุดก่อน",
+  "Date, Oldest First": "วันที่ เก่าสุดก่อน",
+  "Date, Newest First": "วันที่ ใหม่สุดก่อน",
   "Biggest": "ใหญ่สุด",
   "Smallest": "เล็กสุด",
   "A to Z": "A ถึง Z",
@@ -145,7 +145,7 @@
   "Phones and computers type it once, and their browser remembers it. The PS5 itself never asks for it.": "โทรศัพท์และคอมพิวเตอร์พิมพ์เพียงครั้งเดียว แล้วเบราว์เซอร์จะจำไว้ ตัว PS5 เองไม่ถามรหัสผ่านเลย",
   "Save": "บันทึก",
   "Type a password": "พิมพ์รหัสผ่าน",
-  "Hold to delete": "กดค้างเพื่อลบ",
+  "Hold to Delete": "กดค้างเพื่อลบ",
   "Delete failed to start: {error}": "เริ่มลบไม่ได้: {error}",
   "Cleanup finished with problems": "ทำความสะอาดเสร็จแต่มีปัญหา",
   "Cleanup complete": "ทำความสะอาดเสร็จแล้ว",
@@ -153,7 +153,7 @@
   "{removed} of {n} selected items removed.": {
     "other": "ลบแล้ว {removed} จาก {n} รายการที่เลือก"
   },
-  "{n} game save folders were kept: saves are protected (Settings, Protect game saves).": {
+  "{n} game save folders were kept: saves are protected (Settings, Protect Game Saves).": {
     "other": "เก็บโฟลเดอร์ข้อมูลที่บันทึกของเกมไว้ {n} โฟลเดอร์: ข้อมูลที่บันทึกได้รับการปกป้อง (การตั้งค่า > ปกป้องข้อมูลที่บันทึกของเกม)"
   },
   "{n} entries could not be deleted (in use or read-only).": {
@@ -215,7 +215,7 @@
   "{n} drives ({drives})": {
     "other": "{n} ไดรฟ์ ({drives})"
   },
-  "Download to this device": "ดาวน์โหลดลงอุปกรณ์นี้",
+  "Download to This Device": "ดาวน์โหลดลงอุปกรณ์นี้",
   "Save to {drive}": "บันทึกลง {drive}",
   "Plug in a USB drive to save the report": "เสียบไดรฟ์ USB เพื่อบันทึกรายงาน",
   "Report ready": "รายงานพร้อมแล้ว",
@@ -228,33 +228,33 @@
   "{path} ({size})": "{path} ({size})",
   "Plug the USB drive into a computer to open the file or share it.": "เสียบไดรฟ์ USB เข้ากับคอมพิวเตอร์เพื่อเปิดหรือแชร์ไฟล์",
   "Copy it to a computer (for example over FTP) to open it or share it.": "คัดลอกไปยังคอมพิวเตอร์ (เช่น ผ่าน FTP) เพื่อเปิดหรือแชร์",
-  "Refresh (rescan {drive})": "รีเฟรช (สแกน {drive} ใหม่)",
-  "Move {n} items here": {
+  "Refresh (Rescan {drive})": "รีเฟรช (สแกน {drive} ใหม่)",
+  "Move {n} Items Here": {
     "other": "ย้าย {n} รายการมาที่นี่"
   },
-  "Paste {n} items here": {
+  "Paste {n} Items Here": {
     "other": "วาง {n} รายการที่นี่"
   },
-  "Cancel move ({n} items)": {
+  "Cancel Move ({n} Items)": {
     "other": "ยกเลิกการย้าย ({n} รายการ)"
   },
-  "Cancel cut ({n} items)": {
+  "Cancel Cut ({n} Items)": {
     "other": "ยกเลิกการตัด ({n} รายการ)"
   },
-  "Cut {n} selected": {
+  "Cut {n} Selected": {
     "other": "ตัด {n} รายการที่เลือก"
   },
-  "Move selected to…": "ย้ายที่เลือกไปที่…",
-  "Clear selection": "ล้างการเลือก",
-  "Choose another storage": "เลือกที่เก็บข้อมูลอื่น",
+  "Move Selected To…": "ย้ายที่เลือกไปที่…",
+  "Clear Selection": "ล้างการเลือก",
+  "Choose Another Storage": "เลือกที่เก็บข้อมูลอื่น",
   "Settings": "การตั้งค่า",
   "About": "เกี่ยวกับ",
   "Stop Disk Space Analyzer": "หยุด Disk Space Analyzer",
   "Menu": "เมนู",
   "Sort by": "เรียงตาม",
-  "All files": "ไฟล์ทั้งหมด",
+  "All Files": "ไฟล์ทั้งหมด",
   "Packages": "แพ็กเกจ",
-  "Disk images": "อิมเมจดิสก์",
+  "Disk Images": "อิมเมจดิสก์",
   "Videos": "วิดีโอ",
   "Saves": "ข้อมูลที่บันทึก",
   "Custom…": "กำหนดเอง…",
@@ -289,7 +289,7 @@
   "Part of a file name or an extension, such as .log or backup.": "ส่วนหนึ่งของชื่อไฟล์หรือนามสกุล เช่น .log หรือ backup",
   "Name or extension": "ชื่อหรือนามสกุล",
   "Update to v{version}": "อัปเดตเป็น v{version}",
-  "Refresh storage list": "รีเฟรชรายการที่เก็บข้อมูล",
+  "Refresh Storage List": "รีเฟรชรายการที่เก็บข้อมูล",
   "Storage list refreshed": "รีเฟรชรายการที่เก็บข้อมูลแล้ว",
   "Leave this scan?": "ออกจากการสแกนนี้ไหม?",
   "You will return to the storage list.": "คุณจะกลับไปที่รายการที่เก็บข้อมูล",
@@ -303,13 +303,13 @@
   "Stop": "หยุด",
   "Disk Space Analyzer stopped.": "Disk Space Analyzer หยุดแล้ว",
   "keyboard|Type": "พิมพ์",
-  "Hold to confirm": "กดค้างเพื่อยืนยัน",
+  "Hold to Confirm": "กดค้างเพื่อยืนยัน",
   "Choose": "เลือก",
   "Select": "เลือก",
   "Back": "กลับ",
   "navigate|Move": "เลื่อน",
   "verb|Update": "อัปเดต",
-  "Log out": "ออกจากระบบ",
+  "Log Out": "ออกจากระบบ",
   "Log out?": "ออกจากระบบไหม",
   "This device will need the password to open the app again. Other devices stay logged in.": "อุปกรณ์นี้จะต้องใช้รหัสผ่านเพื่อเปิดแอปอีกครั้ง อุปกรณ์อื่นยังคงเข้าสู่ระบบอยู่",
   "Could not log out: {error}": "ออกจากระบบไม่ได้: {error}",
@@ -322,7 +322,7 @@
   "Clean Up": "ทำความสะอาด",
   "{free} available of {total}": "ว่าง {free} จาก {total}",
   "{free} free of {total} · {used} used": "ว่าง {free} จาก {total} · ใช้ไป {used}",
-  "Analyze storage": "วิเคราะห์ที่เก็บข้อมูล",
+  "Analyze Storage": "วิเคราะห์ที่เก็บข้อมูล",
   "Choose a storage to scan": "เลือกที่เก็บข้อมูลที่จะสแกน",
   "section|Other": "อื่นๆ",
   "{n} to move · {size} · scan a storage, open a folder": {
@@ -368,14 +368,13 @@
   "{n} files": {
     "other": "{n} ไฟล์"
   },
-  "Biggest files": "ไฟล์ใหญ่สุด",
   "{percent} of storage": "{percent} ของที่เก็บข้อมูล",
   "{percent} of folder": "{percent} ของโฟลเดอร์",
   "{percent} of game": "{percent} ของเกม",
   "{percent} of app": "{percent} ของแอป",
   "{percent} of all games": "{percent} ของเกมทั้งหมด",
   "{percent} of all apps": "{percent} ของแอปทั้งหมด",
-  "Show in folder": "แสดงในโฟลเดอร์",
+  "Show in Folder": "แสดงในโฟลเดอร์",
   "item|Select": "เลือก",
   "Cursor": "เคอร์เซอร์",
   "{n} selected · {size}": {
@@ -383,10 +382,10 @@
   },
   "Review": "ตรวจทาน",
   "Press Square to select items to delete or move": "กด Square เพื่อเลือกรายการที่จะลบหรือย้าย",
-  "Move {n} items here from {drive}": {
+  "Move {n} Items Here from {drive}": {
     "other": "ย้าย {n} รายการจาก {drive} มาที่นี่"
   },
-  "Paste {n} items here from {drive}": {
+  "Paste {n} Items Here from {drive}": {
     "other": "วาง {n} รายการจาก {drive} ที่นี่"
   },
   "{n} waiting · open a folder to move from {drive}": {
@@ -404,11 +403,10 @@
   "Empty folder": "โฟลเดอร์ว่าง",
   "{size} safe to delete": "ลบได้อย่างปลอดภัย {size}",
   "Looking for leftovers…": "กำลังค้นหาไฟล์ตกค้าง…",
-  "Clean up": "ทำความสะอาด",
   "No leftovers found on this storage": "ไม่พบไฟล์ตกค้างบนที่เก็บข้อมูลนี้",
   "Looked for installers of installed games, unfinished transfers, logs over 10 MB, crash dumps, and updates, add-ons and downloads of games that are gone.": "ค้นหาตัวติดตั้งของเกมที่ติดตั้งแล้ว การโอนย้ายที่ไม่เสร็จ ไฟล์ล็อกที่เกิน 10 MB ไฟล์แครชดัมพ์ รวมถึงอัปเดต ส่วนเสริม และการดาวน์โหลดของเกมที่ไม่มีแล้ว",
-  "All games": "เกมทั้งหมด",
-  "All apps": "แอปทั้งหมด",
+  "All Games": "เกมทั้งหมด",
+  "All Apps": "แอปทั้งหมด",
   "Counting…": "กำลังนับ…",
   "{n} games": {
     "other": "{n} เกม"
@@ -419,25 +417,25 @@
   "Counting data on all storages…": "กำลังนับข้อมูลบนที่เก็บข้อมูลทั้งหมด…",
   "No games found": "ไม่พบเกม",
   "No apps found": "ไม่พบแอป",
-  "Review & clean": "ตรวจทานและทำความสะอาด",
-  "Selected items": "รายการที่เลือก",
+  "Review & Clean": "ตรวจทานและทำความสะอาด",
+  "Selected Items": "รายการที่เลือก",
   "{n} items": {
     "other": "{n} รายการ"
   },
   "will be freed": "จะได้พื้นที่คืน",
-  "Storage after cleanup": "ที่เก็บข้อมูลหลังทำความสะอาด",
+  "Storage After Cleanup": "ที่เก็บข้อมูลหลังทำความสะอาด",
   "{size} available": "ว่าง {size}",
   "now {size}": "ตอนนี้ {size}",
   "Cut": "ตัด",
-  "Move to…": "ย้ายไปที่…",
+  "Move To…": "ย้ายไปที่…",
   "Clear": "ล้าง",
-  "Delete permanently": "ลบถาวร",
+  "Delete Permanently": "ลบถาวร",
   "Unselect": "ยกเลิกเลือก",
   "Delete": "ลบ",
   "On": "เปิด",
   "Off": "ปิด",
   "Change": "เปลี่ยน",
-  "Turn on / off": "เปิด / ปิด",
+  "Turn On / Off": "เปิด / ปิด",
   "Bigger": "ใหญ่ขึ้น",
   "Smaller": "เล็กลง",
   "See what fills your PS5 storage and free up space safely.": "ดูว่าอะไรใช้พื้นที่ที่เก็บข้อมูล PS5 ของคุณ และเพิ่มพื้นที่ว่างอย่างปลอดภัย",
@@ -474,11 +472,11 @@
   "Restarting…": "กำลังเริ่มใหม่…",
   "The app reopens by itself in a few seconds.": "แอปจะเปิดขึ้นเองในไม่กี่วินาที",
   "unknown": "ไม่ทราบ",
-  "Disk space report": "รายงานพื้นที่ดิสก์",
+  "Disk Space Report": "รายงานพื้นที่ดิสก์",
   "This file has no report data. Export a report from Disk Space Analyzer.": "ไฟล์นี้ไม่มีข้อมูลรายงาน ส่งออกรายงานจาก Disk Space Analyzer",
   "All drives": "ทุกไดรฟ์",
   "scanned {date}": "สแกนเมื่อ {date}",
-  "Disk space report: {title}": "รายงานพื้นที่ดิสก์: {title}",
+  "Disk Space Report: {title}": "รายงานพื้นที่ดิสก์: {title}",
   "used of {size}": "ใช้ไปจาก {size}",
   "used": "ใช้ไป",
   "free": "ว่าง",
@@ -501,7 +499,7 @@
   "{used} used": "ใช้ไป {used}",
   "{name}: {size}": "{name}: {size}",
   "Free": "ว่าง",
-  "Where the space goes": "พื้นที่ถูกใช้ไปกับอะไร",
+  "Where the Space Goes": "พื้นที่ถูกใช้ไปกับอะไร",
   "Drives": "ไดรฟ์",
   "Search files and folders": "ค้นหาไฟล์และโฟลเดอร์",
   "To keep this file small, the smallest {n} files are added up per folder as “smaller files”.": {
@@ -519,7 +517,7 @@
   "Show {n} more of {total}": {
     "other": "แสดงเพิ่มอีก {n} จาก {total}"
   },
-  "Share of folder": "สัดส่วนในโฟลเดอร์",
+  "Share of Folder": "สัดส่วนในโฟลเดอร์",
   "Size": "ขนาด",
   "Files": "ไฟล์",
   "This storage is empty.": "ที่เก็บข้อมูลนี้ว่างเปล่า",
@@ -529,7 +527,7 @@
   "The {n} biggest files on {where}.": {
     "other": "ไฟล์ใหญ่สุด {n} ไฟล์บน {where}"
   },
-  "Share of storage": "สัดส่วนในที่เก็บข้อมูล",
+  "Share of Storage": "สัดส่วนในที่เก็บข้อมูล",
   "No files.": "ไม่มีไฟล์",
   "App ({platform})": "แอป ({platform})",
   "Game ({platform})": "เกม ({platform})",
@@ -539,10 +537,10 @@
   "Check first": "ตรวจสอบก่อน",
   "{size} to check first": "ต้องตรวจสอบก่อน {size}",
   "{sizes}. Safe: nothing installed needs it. Check first: likely a leftover, but look before deleting.": "{sizes} ลบได้อย่างปลอดภัย: ไม่มีสิ่งที่ติดตั้งไว้ต้องใช้ ตรวจสอบก่อน: น่าจะเป็นไฟล์ตกค้าง แต่ควรดูก่อนลบ",
-  "Share of all games": "สัดส่วนในเกมทั้งหมด",
+  "Share of All Games": "สัดส่วนในเกมทั้งหมด",
   "Everything each game uses on every storage: the game, updates, add-ons, saves, captures and more.": "ทุกอย่างที่แต่ละเกมใช้บนที่เก็บข้อมูลทุกแห่ง: ตัวเกม อัปเดต ส่วนเสริม ข้อมูลที่บันทึก การจับภาพ และอื่นๆ",
   "The games were still being counted when this report was made, so this list may be incomplete.": "ตอนที่ทำรายงานนี้ยังนับเกมไม่เสร็จ รายการนี้จึงอาจไม่ครบ",
-  "Share of all apps": "สัดส่วนในแอปทั้งหมด",
+  "Share of All Apps": "สัดส่วนในแอปทั้งหมด",
   "Everything each app uses on every storage: the app, updates, add-ons, saves, captures and more.": "ทุกอย่างที่แต่ละแอปใช้บนที่เก็บข้อมูลทุกแห่ง: ตัวแอป อัปเดต ส่วนเสริม ข้อมูลที่บันทึก การจับภาพ และอื่นๆ",
   "The apps were still being counted when this report was made, so this list may be incomplete.": "ตอนที่ทำรายงานนี้ยังนับแอปไม่เสร็จ รายการนี้จึงอาจไม่ครบ",
   "Nothing matches.": "ไม่มีรายการที่ตรงกัน",
@@ -567,7 +565,7 @@
   "nothing deletable selected": "ไม่ได้เลือกสิ่งที่ลบได้",
   "Items cannot be moved to this folder": "ย้ายรายการไปยังโฟลเดอร์นี้ไม่ได้",
   "Installed games can't be moved: the console (or Playden) would lose track of them": "ย้ายเกมที่ติดตั้งแล้วไม่ได้: คอนโซล (หรือ Playden) จะหาเกมไม่เจอ",
-  "Game saves are protected, and this folder holds some. To move it, turn off Protect game saves in Settings": "ข้อมูลที่บันทึกของเกมได้รับการปกป้อง และโฟลเดอร์นี้มีข้อมูลที่บันทึกอยู่ หากต้องการย้าย ให้ปิด “ปกป้องข้อมูลที่บันทึกของเกม” ในการตั้งค่า",
+  "Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings": "ข้อมูลที่บันทึกของเกมได้รับการปกป้อง และโฟลเดอร์นี้มีข้อมูลที่บันทึกอยู่ หากต้องการย้าย ให้ปิด “ปกป้องข้อมูลที่บันทึกของเกม” ในการตั้งค่า",
   "Nothing to move: the items are already in this folder, or no longer exist": "ไม่มีอะไรให้ย้าย: รายการอยู่ในโฟลเดอร์นี้แล้ว หรือไม่มีอยู่แล้ว",
   "Destination folder not found": "ไม่พบโฟลเดอร์ปลายทาง",
   "No drive to report on": "ไม่มีไดรฟ์ให้ทำรายงาน",
