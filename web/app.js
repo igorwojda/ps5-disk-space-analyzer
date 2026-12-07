@@ -597,9 +597,9 @@ function browserFullscreen() {
 }
 
 // Brings the browser in line with the Full Screen setting. The server closes
-// the browser, patches it and opens it again. auto: on start, once per run of
-// the payload and once after each wake from rest mode, so a patch that fails
-// does not reopen the browser in a loop.
+// the browser, patches it and opens it again. auto: on start, each time the
+// browser opens in a window; the server stops these when one did not take, so
+// a patch that fails does not reopen the browser in a loop.
 async function applyFullscreen(auto) {
   if (!ON_PS5 || !fullscreenSupported()) return;
   const full = settings.fullscreen;
