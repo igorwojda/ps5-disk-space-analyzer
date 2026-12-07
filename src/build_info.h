@@ -6,6 +6,10 @@
 // X.Y.Z-dev+<build id>, the patch after the last release.
 const char* AppVersion();
 
+// A release build (AppVersion is X.Y.Z), not a development or test one. Toasts
+// only a developer wants (the app started) show in the others only.
+bool AppIsRelease();
+
 // 7 hex digits made from the sources this build was made of: the same code gives
 // the same id whoever builds it. "unknown" when built outside git.
 const char* AppBuildId();

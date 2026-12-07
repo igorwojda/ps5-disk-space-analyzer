@@ -160,12 +160,15 @@ int main(int argc, char* argv[]) {
   Log("health: %s", Health().c_str());
 #endif
 
-  if (InstallLauncher(port) == 0) {
-    Notify("Disk Space Analyzer %s is running\nOpen it from Media, or %s", AppVersion(), url.c_str());
-  } else {
-    Notify("Disk Space Analyzer %s is running on %s\n(the Media tile could not be added, see log)",
-           AppVersion(), url.c_str());
-  }
+  // "Running" is for whoever sends a development or test build: a release
+  // starts without a toast, as an app does. A tile that failed is told in every
+  // build: without it the user cannot open the app.
+  const bool tile = InstallLauncher(port) == 0;
+  if (!AppIsRelease())
+    Notify(tile ? "Disk Space Analyzer %s is running" : "Disk Space Analyzer %s is running\nNo Media tile",
+           AppVersion());
+  else if (!tile)
+    Notify("Disk Space Analyzer: no Media tile");
 #if !defined(__PROSPERO__)
   std::printf("Open http://localhost:%u/ (LAN: %s/)\n", port, url.c_str());
   std::fflush(stdout);
