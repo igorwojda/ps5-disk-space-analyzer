@@ -18,11 +18,13 @@
 #   ./ps5toolchainw resolve    print PS5_PAYLOAD_SDK=, LLVM_CONFIG=, LLVM_LIB_DIR=
 #
 # Like the Gradle wrapper, it fetches the pinned release of the toolchain script
-# (toolchain.sh) the first time, checks its SHA-256 and runs it.
+# (toolchain.sh) the first time, checks it against the SHA-256 GitHub lists for
+# the release and runs it.
 #
 # Environment:
 #   PS5_PAYLOAD_SDK_HOME              where to install (default ~/.ps5-payload-sdk)
 #   PS5_PAYLOAD_DEV_TOOLCHAIN_SCRIPT  run this local toolchain.sh instead of the release
+#   GITHUB_TOKEN                      used for GitHub's API when set (CI), to avoid its rate limit
 set -euo pipefail
 
 die() {
@@ -66,15 +68,17 @@ if [ -z "$script" ]; then
     mkdir -p "$home/wrapper"
     tmp=$(mktemp -d "$home/wrapper/.download.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    if ! curl -fsSL --retry 3 "$url" -o "$tmp/$asset" \
-      || ! curl -fsSL --retry 3 "$url.sha256" -o "$tmp/$asset.sha256"; then
-      die "could not download $url. Check that toolchainVersion=$toolchain_version in $(basename "$props") is a release listed on https://github.com/igorwojda/ps5-payload-dev-toolchain/releases and that you are online."
+    # The SHA-256 GitHub lists for the release's file, from its API.
+    api=https://api.github.com/repos/igorwojda/ps5-payload-dev-toolchain/releases/tags/v$toolchain_version
+    sha=$(curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} "$api" \
+      | awk -v a="\"$asset\"" '
+          $1 == "\"name\":" && index($2, a) == 1 { found = 1 }
+          found && $1 == "\"digest\":" { gsub(/[",]|sha256:/, "", $2); print $2; found = 0 }') || true
+    if [ -z "$sha" ] || ! curl -fsSL --retry 3 "$url" -o "$tmp/$asset"; then
+      die "could not download $url. Check that toolchainVersion=$toolchain_version in $(basename "$props") is a release listed on https://github.com/igorwojda/ps5-payload-dev-toolchain/releases and that you are online. (GitHub's API also allows 60 requests an hour without a GITHUB_TOKEN.)"
     fi
-    if command -v sha256sum > /dev/null; then
-      (cd "$tmp" && sha256sum --check --quiet "$asset.sha256")
-    else
-      (cd "$tmp" && shasum -a 256 --check --quiet "$asset.sha256")
-    fi || die "checksum mismatch for $asset"
+    actual=$({ sha256sum "$tmp/$asset" 2> /dev/null || shasum -a 256 "$tmp/$asset"; } | awk '{ print $1 }')
+    [ "$actual" = "$sha" ] || die "checksum mismatch for $asset"
     mkdir "$tmp/root"
     tar xzf "$tmp/$asset" -C "$tmp/root"
     [ -x "$tmp/root/toolchain.sh" ] || die "$asset has no toolchain.sh"
