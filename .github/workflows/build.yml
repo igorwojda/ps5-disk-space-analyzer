@@ -65,6 +65,9 @@ jobs:
       - name: Install toolchain
         id: toolchain
         run: make toolchain
+        env:
+          # ps5toolchainw's first download reads a checksum from GitHub's API.
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Build
         run: make package ${{ inputs.release && 'RELEASE=1' || '' }}

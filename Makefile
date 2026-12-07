@@ -23,18 +23,10 @@
 
 # The PS5 payload SDK and LLVM, pinned in ps5-payload-dev-toolchain.properties and
 # installed once per machine, for every project, into ~/.ps5-payload-sdk by
-# ps5toolchainw (https://github.com/igorwojda/ps5-payload-dev-toolchain). Reading
-# their paths downloads nothing; `make toolchain` installs them. ?= keeps a
-# PS5_PAYLOAD_SDK or LLVM_CONFIG set in the environment.
-TOOLCHAIN := $(shell ./ps5toolchainw resolve)
-toolchain_key = $(firstword $(subst =, ,$(1)))
-$(foreach kv,$(TOOLCHAIN),$(eval $(call toolchain_key,$(kv)) ?= $(patsubst $(call toolchain_key,$(kv))=%,%,$(kv))))
-# The SDK's prospero-* wrappers find clang and lld through LLVM_CONFIG.
-export LLVM_CONFIG
-# Linux: libLLVM and libclang-cpp sit where the loader only looks when told to.
-ifneq ($(LLVM_LIB_DIR),)
-  export LD_LIBRARY_PATH := $(LLVM_LIB_DIR)$(if $(LD_LIBRARY_PATH),:$(LD_LIBRARY_PATH))
-endif
+# ps5toolchainw (https://github.com/igorwojda/ps5-payload-dev-toolchain). Sets
+# PS5_PAYLOAD_SDK and what the SDK needs; downloads them the first time. A
+# PS5_PAYLOAD_SDK or LLVM_CONFIG set in the environment wins.
+include $(shell ./ps5toolchainw makefile)
 
 PS5_HOST ?= ps5
 RELEASE ?=

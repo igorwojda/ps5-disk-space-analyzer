@@ -1,26 +1,52 @@
 #!/usr/bin/env bash
 # ps5-payload-dev-toolchain wrapper: https://github.com/igorwojda/ps5-payload-dev-toolchain
 #
-# Commit this file and ps5-payload-dev-toolchain.properties next to it. Like the
-# Gradle wrapper, it fetches the pinned release of the toolchain script once per
-# machine, verifies its checksum and runs it with the pinned SDK and LLVM
-# versions:
+# Gets the PS5 payload SDK and the LLVM it needs, once per machine, in the
+# versions pinned in ps5-payload-dev-toolchain.properties next to this file.
+# Commit both files. Works on macOS and Linux (on Windows, inside WSL).
 #
+# In a Makefile, one line sets PS5_PAYLOAD_SDK and everything the SDK needs,
+# downloading the toolchain the first time:
+#
+#   include $(shell ./ps5toolchainw makefile)
+#
+# Commands:
+#   ./ps5toolchainw makefile   install if needed, print a Makefile fragment's path
+#   ./ps5toolchainw env        install if needed, print export lines for a shell:
+#                                eval "$(./ps5toolchainw env)"
 #   ./ps5toolchainw install    download the SDK and LLVM unless already there
 #   ./ps5toolchainw resolve    print PS5_PAYLOAD_SDK=, LLVM_CONFIG=, LLVM_LIB_DIR=
 #
-# PS5_PAYLOAD_SDK_HOME moves the cache (default ~/.ps5-payload-sdk).
-# PS5_PAYLOAD_DEV_TOOLCHAIN_SCRIPT runs a local toolchain.sh instead of the release.
+# Like the Gradle wrapper, it fetches the pinned release of the toolchain script
+# (toolchain.sh) the first time, checks it against the SHA-256 GitHub lists for
+# the release and runs it.
+#
+# Environment:
+#   PS5_PAYLOAD_SDK_HOME              where to install (default ~/.ps5-payload-sdk)
+#   PS5_PAYLOAD_DEV_TOOLCHAIN_SCRIPT  run this local toolchain.sh instead of the release
+#   GITHUB_TOKEN                      used for GitHub's API when set (CI), to avoid its rate limit
 set -euo pipefail
+
+die() {
+  echo "ps5toolchainw: error: $*" >&2
+  exit 1
+}
+
+case ${1:-} in
+  -h | --help | help)
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'
+    exit 0
+    ;;
+esac
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 props=$dir/ps5-payload-dev-toolchain.properties
-[ -f "$props" ] || { echo "ps5toolchainw: $props not found" >&2; exit 1; }
+[ -f "$props" ] || die "$props not found. Download it next to this script: https://github.com/igorwojda/ps5-payload-dev-toolchain#add-it-to-a-project"
 
 prop() {
   local value
   value=$(sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" "$props" | tail -n 1 | sed 's/#.*//' | tr -d '[:space:]')
-  [ -n "$value" ] || { echo "ps5toolchainw: no $1 in $props" >&2; exit 1; }
+  [ -n "$value" ] || die "no $1 in $props"
   echo "$value"
 }
 
@@ -35,22 +61,27 @@ if [ -z "$script" ]; then
   install_dir=$home/wrapper/$toolchain_version
   script=$install_dir/toolchain.sh
   if [ ! -x "$script" ]; then
+    command -v curl > /dev/null || die "curl is not installed. Install it with your package manager."
     asset=ps5-payload-dev-toolchain-$toolchain_version.tar.gz
     url=https://github.com/igorwojda/ps5-payload-dev-toolchain/releases/download/v$toolchain_version/$asset
     echo "ps5toolchainw: downloading ps5-payload-dev-toolchain $toolchain_version" >&2
     mkdir -p "$home/wrapper"
     tmp=$(mktemp -d "$home/wrapper/.download.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    curl -fsSL --retry 3 "$url" -o "$tmp/$asset"
-    curl -fsSL --retry 3 "$url.sha256" -o "$tmp/$asset.sha256"
-    if command -v sha256sum > /dev/null; then
-      (cd "$tmp" && sha256sum --check --quiet "$asset.sha256")
-    else
-      (cd "$tmp" && shasum -a 256 --check --quiet "$asset.sha256")
+    # The SHA-256 GitHub lists for the release's file, from its API.
+    api=https://api.github.com/repos/igorwojda/ps5-payload-dev-toolchain/releases/tags/v$toolchain_version
+    sha=$(curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} "$api" \
+      | awk -v a="\"$asset\"" '
+          $1 == "\"name\":" && index($2, a) == 1 { found = 1 }
+          found && $1 == "\"digest\":" { gsub(/[",]|sha256:/, "", $2); print $2; found = 0 }') || true
+    if [ -z "$sha" ] || ! curl -fsSL --retry 3 "$url" -o "$tmp/$asset"; then
+      die "could not download $url. Check that toolchainVersion=$toolchain_version in $(basename "$props") is a release listed on https://github.com/igorwojda/ps5-payload-dev-toolchain/releases and that you are online. (GitHub's API also allows 60 requests an hour without a GITHUB_TOKEN.)"
     fi
+    actual=$({ sha256sum "$tmp/$asset" 2> /dev/null || shasum -a 256 "$tmp/$asset"; } | awk '{ print $1 }')
+    [ "$actual" = "$sha" ] || die "checksum mismatch for $asset"
     mkdir "$tmp/root"
     tar xzf "$tmp/$asset" -C "$tmp/root"
-    [ -x "$tmp/root/toolchain.sh" ] || { echo "ps5toolchainw: $asset has no toolchain.sh" >&2; exit 1; }
+    [ -x "$tmp/root/toolchain.sh" ] || die "$asset has no toolchain.sh"
     # Another project may have fetched the same version meanwhile.
     [ -x "$script" ] || { rm -rf "$install_dir"; mv "$tmp/root" "$install_dir"; }
   fi
