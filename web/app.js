@@ -2821,8 +2821,9 @@ let clickSuppressUntil = 0;
 document.addEventListener('click', (e) => {
   if (performance.now() < clickSuppressUntil) return;
   // A link opens when the pointer clicked it; a Cross press that only lands
-  // on it acts on the focused item instead.
-  if (e.target.closest('a[href]')) { if (S.cursor) return; e.preventDefault(); }
+  // on it acts on the focused item instead. A script's click (a.click(), a
+  // test tool) is no press at all: the link opens.
+  if (e.target.closest('a[href]')) { if (S.cursor || !e.isTrusted) return; e.preventDefault(); }
   const el = e.target.closest('[data-act]');
   // D-pad users press Cross wherever the browser's cursor happens to rest:
   // act on the focused item unless the cursor was moved since.

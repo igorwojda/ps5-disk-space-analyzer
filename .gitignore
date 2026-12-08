@@ -4,3 +4,4 @@ dist/
 .DS_Store
 .toolchain/
 CLAUDE.md
+tests/node_modules/

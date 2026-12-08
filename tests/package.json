@@ -1,0 +1,8 @@
+{
+  "name": "disk-space-analyzer-tests",
+  "private": true,
+  "description": "tests/web_test.mjs: the web UI in Chrome through Playwright",
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
