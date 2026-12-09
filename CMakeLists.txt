@@ -95,6 +95,7 @@ configure_file(${GEN}/web_assets_table.cpp.in ${GEN}/web_assets_table.cpp COPYON
 add_executable(disk-space-analyzer
   src/main.cpp
   src/api.cpp
+  src/app_identity.cpp
   src/browser_layout.cpp
   src/cleanup.cpp
   src/game_dump/disk_image.cpp
@@ -197,4 +198,11 @@ else()
   find_package(CURL REQUIRED)
   find_package(ZLIB REQUIRED)
   target_link_libraries(disk-space-analyzer PRIVATE CURL::libcurl ZLIB::ZLIB)
+
+  # ---- unit test of the install and launch IDs (make test-identity)
+  add_executable(app_identity_test
+    tests/app_identity_test.cpp src/app_identity.cpp src/settings.cpp src/system.cpp src/update/json.cpp)
+  target_include_directories(app_identity_test PRIVATE src)
+  target_compile_options(app_identity_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+  target_link_libraries(app_identity_test PRIVATE Threads::Threads)
 endif()

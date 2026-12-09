@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "api.h"
+#include "app_identity.h"
 #include "browser_layout.h"
 #include "build_info.h"
 #include "http.h"
@@ -113,8 +114,9 @@ int main(int argc, char* argv[]) {
   }
 
   signal(SIGPIPE, SIG_IGN);
-  LogOpen();
-  Log("starting");
+  // Both IDs before the first log line, so every line of the run has them.
+  LogOpen(std::string("version ") + AppVersion() + ", build " + AppBuildId() + ", " + AppIdentityLine() +
+          (AppInstallIdIsNew() ? " (new install)" : ""));
 
 #if defined(__PROSPERO__)
   // One instance: replace an older copy so re-sending the ELF updates it.
