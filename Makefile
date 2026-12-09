@@ -16,7 +16,8 @@
 #                   it installs libcurl and zlib first: make desktop-deps)
 #   make run        run it locally: http://localhost:8833/
 #   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py),
-#                   the version (tests/version_test.py) and the web UI in Chrome
+#                   the version (tests/version_test.py), the install and launch IDs
+#                   (tests/app_identity_test.cpp) and the web UI in Chrome
 #                   (tests/web_test.mjs; needs Node.js and Google Chrome)
 #   make clean
 #
@@ -38,7 +39,7 @@ BUILD_ID_ARGS := $(if $(RELEASE),--release)
 ELF := build-ps5/disk-space-analyzer.elf
 DEBUG_ELF := build-ps5/disk-space-analyzer.debug.elf
 
-.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version test-web clean
+.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version test-identity test-web clean
 
 # Installs the pinned SDK and LLVM unless they are there already.
 toolchain:
@@ -92,13 +93,16 @@ run: desktop
 
 # The test files share nothing (each has its own temp dir and port), so they run at once.
 test: desktop
-	$(MAKE) -j3 test-cleanup test-version test-web
+	$(MAKE) -j4 test-cleanup test-version test-identity test-web
 
 test-cleanup:
 	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
 
 test-version:
 	python3 tests/version_test.py build-desktop/disk-space-analyzer
+
+test-identity:
+	build-desktop/app_identity_test
 
 test-web:
 	cd tests && npm ci --no-audit --no-fund --silent

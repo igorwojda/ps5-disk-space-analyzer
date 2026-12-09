@@ -248,7 +248,7 @@ static void InstallCrashHandler() {
   closedir(d);
 }
 
-void LogOpen() {
+void LogOpen(const std::string& about) {
   LogThread("main");
 #if defined(__PROSPERO__)
   // Logs of older builds: disk-analyzer, then a single disk-space-analyzer.log.
@@ -276,7 +276,7 @@ void LogOpen() {
     OpenDay(day);
   }
   InstallCrashHandler();
-  Log("---------------------------------------- start, pid %ld", (long)getpid());
+  Log("---------------------------------------- start, pid %ld, %s", (long)getpid(), about.c_str());
   long pid = 0, started = 0;
   if (FILE* f = std::fopen(kRunMark, "r")) {
     if (std::fscanf(f, "%ld %ld", &pid, &started) != 2) pid = 0;
@@ -301,6 +301,7 @@ void LogOpen() {
   Log("code anchor: LogOpen at %p (for crash pc offsets)", (void*)&LogOpen);
 #else
   InstallCrashHandler();
+  Log("start, pid %ld, %s", (long)getpid(), about.c_str());
 #endif
 }
 

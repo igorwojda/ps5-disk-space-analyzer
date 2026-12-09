@@ -11,7 +11,8 @@
 // risky step, never in a hot loop. LogOpen also notes when the previous run
 // ended without LogClose (a crash or kernel panic).
 // Also installs a handler that logs a fatal signal (pc, address, thread).
-void LogOpen();
+// `about` goes into the run's first line: version, build id, install and launch ID.
+void LogOpen(const std::string& about);
 void LogClose();
 // Names the calling thread in its log lines ("scan"); others show "t<n>".
 void LogThread(const char* tag);

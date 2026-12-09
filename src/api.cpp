@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "app_identity.h"
 #include "browser_layout.h"
 #include "build_info.h"
 #include "cleanup.h"
@@ -1367,8 +1368,11 @@ void ApiHandle(const Request& req, Response& res) {
   if (p == "/api/log") {
     res.status = 200;
     res.type = "text/plain; charset=utf-8";
-    res.body = LogText(512 * 1024);
-    if (res.body.empty()) res.body = "No log: the app writes one only on the PS5.\n";
+    // The header names the install and this run, so a log sent in joins the rest from that console.
+    std::string head = std::string("Disk Space Analyzer ") + AppVersion() + ", build " + AppBuildId() + ", " +
+                       AppIdentityLine() + "\n";
+    std::string text = LogText(512 * 1024);
+    res.body = head + (text.empty() ? "No log: the app writes one only on the PS5.\n" : text);
     return;
   }
 

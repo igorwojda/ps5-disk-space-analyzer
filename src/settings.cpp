@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings.h"
 
+#include <sys/stat.h>
+
 #include <cerrno>
 #include <cstdio>
 #include <map>
@@ -12,9 +14,11 @@
 namespace {
 
 #if defined(__PROSPERO__)
+const char* const kDir = "/data/disk-space-analyzer";
 const char* const kFile = "/data/disk-space-analyzer/settings.json";
 const char* const kTmp = "/data/disk-space-analyzer/settings.json.tmp";
 #else
+const char* const kDir = nullptr;
 const char* const kFile = nullptr;  // computer: for this run only
 const char* const kTmp = nullptr;
 #endif
@@ -76,6 +80,8 @@ bool Parse(const std::string& s, std::map<std::string, std::string>& out) {
 // Caller holds g_mu.
 void Save() {
   if (!kFile) return;
+  // The first write can come before LogOpen made the folder (the install ID, at start).
+  mkdir(kDir, 0755);
   FILE* f = std::fopen(kTmp, "w");
   if (!f) {
     Log("settings: cannot write %s", kTmp);

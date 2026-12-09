@@ -94,7 +94,7 @@ jailbreak, start the app once, then attach its log to a
 [GitHub issue](https://github.com/igorwojda/ps5-disk-space-analyzer/issues):
 
 - On a phone or PC (Remote Management on): open `http://<ps5-ip>:8833/api/log`
-  and save the page.
+  and save the page. Its first line names the version, the install and this run.
 - Or over FTP: `/data/disk-space-analyzer/log/`, the newest `YYYY-MM-DD.log`.
 
 The log is all that is needed: it already holds the firmware, the drives,
@@ -111,7 +111,10 @@ panic. A day's file stops at 16 MiB, and files older than 10 days are removed.
 Each line: `YYYY-MM-DD HH:MM:SS.mmm [thread] message`. Threads: `main`, `http`,
 `scan`, `games`, `names`, `delete`, `move`.
 
-- **At start:** version, firmware, console model, other payloads running
+- **At start:** version and build ID, `appInstallId` (a random ID made on the
+  first start and kept in `/data/disk-space-analyzer/settings.json`; deleting
+  that file makes a new one) and `appLaunchId` (a new random ID every start),
+  firmware, console model, other payloads running
   (loaders and servers among them), CPU temperature and memory, the address of `LogOpen` (the code anchor) and, when the previous run did not stop on its own, how it ended (console
   restarted: kernel panic, freeze or power loss; or killed or crashed) and its
   last line.
