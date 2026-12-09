@@ -13,3 +13,7 @@ bool AppIsRelease();
 // 7 hex digits made from the sources this build was made of: the same code gives
 // the same id whoever builds it. "unknown" when built outside git.
 const char* AppBuildId();
+
+// When a development build was made, UTC ISO 8601 ("2026-12-09T12:11:22Z"); ""
+// in a release. The same build id keeps its first time (scripts/build_id.py).
+const char* AppBuildTime();

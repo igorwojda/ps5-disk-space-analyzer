@@ -13,3 +13,5 @@ const char* AppBuildId() { return APP_BUILD_ID; }
 
 // A development build's version is X.Y.Z-dev+<build id>.
 bool AppIsRelease() { return std::strpbrk(APP_VERSION, "-+") == nullptr; }
+
+const char* AppBuildTime() { return BUILD_TIME; }

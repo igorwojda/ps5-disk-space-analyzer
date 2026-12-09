@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The web UI in a real browser (Chrome, through Playwright) against the desktop build:
-// the page can leave for another origin (PS5-139).
+// the page can leave for another origin (PS5-139), and the status bar shows when a
+// development build was made (PS5-162).
 //
 //   (cd tests && npm ci) && node tests/web_test.mjs build-desktop/disk-space-analyzer
 import { createRequire } from 'node:module';
@@ -53,6 +54,13 @@ try {
     const left = await page.waitForURL(otherUrl, { timeout: 5000 }).then(() => true, () => false);
     check(name, left, `still on ${page.url()}`);
   };
+
+  // A development build: the version, then when it was built.
+  await open();
+  await page.waitForFunction(() => document.querySelector('#statusbar').textContent.includes('Built'));
+  const bar = await page.textContent('#statusbar span');
+  check('the status bar shows the version and when a development build was made',
+    /^v\d+\.\d+\.\d+-dev\+[0-9a-f]{7} · Built \S/.test(bar), bar);
 
   await leaves('location.href opens another origin', (url) => { location.href = url; });
   await leaves('a script click on a link opens another origin', (url) => {

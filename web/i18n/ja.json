@@ -440,6 +440,7 @@
   "Smaller": "小さく",
   "See what fills your PS5 storage and free up space safely.": "PS5のストレージを何が使っているかを確認し、安全に空き容量を増やせます。",
   "Remote Management: {address}": "リモート管理: {address}",
+  "Built {time}": "ビルド日時 {time}",
   "Password: {password}": "パスワード: {password}",
   "Remote Management is off": "リモート管理はオフです",
   "Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.": "PS5のDisk Space Analyzerで、「設定」の「リモート管理」をオンにしてください。",

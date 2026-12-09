@@ -85,6 +85,29 @@ def main():
           dev == f"{major}.{minor}.{patch + 1}-dev+{ident}", dev)
     check("a release is the version in CMakeLists.txt", release == f"{major}.{minor}.{patch}", release)
 
+    # The build time: set for development builds, kept while the build id stays.
+    hdr = os.path.join(tempfile.mkdtemp(prefix="build-info-"), "build_info_values.h")
+    def built():
+        with open(hdr) as f:
+            return re.search(r'^#define BUILD_TIME "(.*)"$', f.read(), re.M).group(1)
+    script("build_id.py", "--header", hdr)
+    first = built()
+    check("a development header has the build time in UTC",
+          re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", first), first)
+    with open(hdr) as f:
+        old_text = f.read().replace(first, "2000-01-01T00:00:00Z")
+    with open(hdr, "w") as f:
+        f.write(old_text)
+    script("build_id.py", "--header", hdr)
+    with open(hdr) as f:
+        check("the same build id keeps its build time and the header", f.read() == old_text)
+    with open(hdr, "w") as f:
+        f.write(old_text.replace(ident, "0000000"))
+    script("build_id.py", "--header", hdr)
+    check("another build id gets a new build time", built() >= first, (first, built()))
+    script("build_id.py", "--header", hdr, "--release")
+    check("a release header has no build time", built() == "", built())
+
     port = free_port()
     data = tempfile.mkdtemp(prefix="version-test-")
     proc = subprocess.Popen([binary, "--port", str(port), data], stdout=subprocess.DEVNULL,
@@ -100,6 +123,9 @@ def main():
                 time.sleep(0.1)
         check("/api/info reports the version and the build id",
               info is not None and info.get("version") == dev and info.get("build") == ident, info)
+        check("/api/info of a development build reports when it was built",
+              info is not None and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", info.get("built", "")),
+              info)
 
         # make deploy: no PhantomTester here, so no lease to check.
         no_phantom = {"APP_PORT": str(port), "PHANTOM_PORT": str(free_port()), "LEASE": "", "FORCE": ""}

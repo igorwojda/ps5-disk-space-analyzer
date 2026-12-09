@@ -6,8 +6,9 @@
 #   python3 -I scripts/build_id.py --version           the version, such as 1.6.2-dev+3f9c2a1
 #   python3 -I scripts/build_id.py --version --release the release version, such as 1.6.1
 #   python3 -I scripts/build_id.py --header <file> [--release] [--override <version>]
-#                                                      write both into a C header, only
-#                                                      when they changed (CMake runs this)
+#                                                      write both and the build time into
+#                                                      a C header, only when they changed
+#                                                      (CMake runs this)
 #
 # The build id is 7 hex digits made from what the payload is built from
 # (BUILD_INPUTS): the files at HEAD, the changes not committed and the files git
@@ -21,6 +22,10 @@
 # patch, "-dev", and the build id as build metadata, so 1.6.1 gives
 # 1.6.2-dev+3f9c2a1. It sorts after the release it was built on, so the update
 # check never offers that release back, and before whatever comes next.
+#
+# The build time (BUILD_TIME, UTC ISO 8601) is set for development builds only;
+# a release writes "". The same build id keeps the time it was first built at,
+# so the header stays the same and nothing recompiles.
 import argparse
 import hashlib
 import os
@@ -71,14 +76,26 @@ def version(release, ident):
     return f"{major}.{minor}.{patch + 1}-dev+{ident}"
 
 
-def write_header(path, ident, ver):
-    text = f'#define APP_BUILD_ID "{ident}"\n#define APP_VERSION "{ver}"\n'
+def header_text(ident, ver, built):
+    return f'#define APP_BUILD_ID "{ident}"\n#define APP_VERSION "{ver}"\n#define BUILD_TIME "{built}"\n'
+
+
+def write_header(path, ident, ver, release):
     try:
         with open(path) as f:
-            if f.read() == text:
-                return  # unchanged: nothing recompiles
+            old = f.read()
     except OSError:
-        pass
+        old = ""
+    built = ""
+    if not release:
+        # The same build id keeps its old time: the header stays the same.
+        m = re.search(r'^#define APP_BUILD_ID "(.*)"$', old, re.M)
+        t = re.search(r'^#define BUILD_TIME "(.+)"$', old, re.M)
+        built = t.group(1) if m and t and m.group(1) == ident else \
+            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    text = header_text(ident, ver, built)
+    if old == text:
+        return  # unchanged: nothing recompiles
     os.makedirs(os.path.dirname(path), exist_ok=True)
     # A new header is dated a second later: CMake's Makefiles run on make 3.81 on
     # macOS, which compares whole seconds, and a header written in the second its
@@ -99,7 +116,7 @@ def main():
     ident = build_id()
     ver = a.override or version(a.release, ident)
     if a.header:
-        write_header(a.header, ident, ver)
+        write_header(a.header, ident, ver, a.release)
     else:
         print(ver if a.version else ident)
 

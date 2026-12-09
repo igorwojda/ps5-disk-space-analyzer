@@ -1277,7 +1277,9 @@ void ApiHandle(const Request& req, Response& res) {
     std::string ip = IsLoopback(req.local_ip) ? LanAddress() : req.local_ip;
     std::string full = BrowserFullscreenJson();  // "" when not on a PS5
     if (!full.empty()) full = ",\"fullscreen\":" + full;
-    Json(res, 200, "{\"version\":" + Str(AppVersion()) + ",\"build\":" + Str(AppBuildId()) + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
+    // Development builds only: a release has no build time.
+    std::string built = *AppBuildTime() ? ",\"built\":" + Str(AppBuildTime()) : std::string();
+    Json(res, 200, "{\"version\":" + Str(AppVersion()) + ",\"build\":" + Str(AppBuildId()) + built + ",\"ip\":" + Str(ip) + ",\"port\":" + Num(g_port) +
                       ",\"remote\":" + (g_remote ? "true" : "false") + ",\"systemLang\":" + Str(SystemLang()) + full +
                       ",\"locked\":" + (WebPassword().empty() ? "false" : "true") +
                       (local ? ",\"password\":" + Str(WebPassword()) : std::string()) + "}");

@@ -4175,13 +4175,33 @@ function remoteUrl() {
   return `http://${host || '<PS5 IP>'}:${info.port || location.port}/`;
 }
 
+// When a development build was made, in the viewer's time zone and the
+// language shown, in Latin digits like every number (9 Dec 2026, 13:10). The
+// browser's region (en-GB) when it speaks the language shown, so English is
+// not always written the US way. The PS5 browser's Intl has no time zone
+// (Etc/Unknown) and writes UTC, while Date knows the offset: shift by it and
+// write that as UTC.
+function fmtBuilt(iso) {
+  const d = new Date(iso);
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  const nav = navigator.language || '';
+  const locale = nav.split('-')[0] === LANG.split('-')[0] ? nav : LANG;
+  try {
+    return local.toLocaleString(locale + '-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  } catch (e) {
+    return d.toLocaleString();
+  }
+}
+
 function renderStatus() {
   const info = serverInfo;
   if (!info) return;
   // The PS5 tile opens 127.0.0.1; any other device already is "in a browser".
   const remote = settings.remote ? `<b>${esc(remoteUrl())}</b>` : `<b>${esc(t('Off'))}</b>`;
   // The address goes into the translated line already escaped, in bold.
-  $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b></span>` +
+  // Development builds only: a release reply has no `built`.
+  const built = info.built ? ` · ${esc(t('Built {time}', { time: fmtBuilt(info.built) }))}` : '';
+  $('#statusbar').innerHTML = `<span><b>v${esc(info.version)}</b>${built}</span>` +
     (LOCAL ? `<span>${esc(t('Remote Management: {address}')).replace('{address}', remote)}</span>` : '') +
     (LOCAL && settings.remote && info.password
       ? `<span>${esc(t('Password: {password}')).replace('{password}', `<b>${esc(info.password)}</b>`)}</span>` : '');

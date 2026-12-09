@@ -440,6 +440,7 @@
   "Smaller": "เล็กลง",
   "See what fills your PS5 storage and free up space safely.": "ดูว่าอะไรใช้พื้นที่ที่เก็บข้อมูล PS5 ของคุณ และเพิ่มพื้นที่ว่างอย่างปลอดภัย",
   "Remote Management: {address}": "การจัดการระยะไกล: {address}",
+  "Built {time}": "สร้างเมื่อ {time}",
   "Password: {password}": "รหัสผ่าน: {password}",
   "Remote Management is off": "การจัดการระยะไกลปิดอยู่",
   "Turn it on in Disk Space Analyzer on the PS5: Settings, Remote Management.": "เปิดได้ใน Disk Space Analyzer บน PS5: การตั้งค่า > การจัดการระยะไกล",
