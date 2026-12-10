@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -43,8 +44,21 @@ std::string BrowserFullscreenJson() {
          FirmwareText(BrowserPatchNewestFirmware()) + "\"}";
 }
 
+// An automatic request this soon after a switch ended means the browser opened
+// in a window again right after it: that switch did not take.
+static constexpr int64_t kAutoRetakeMs = 60000;
+
 static std::atomic<bool> g_busy{false};
-static std::atomic<bool> g_auto_done{false};
+// Automatic switches stopped until a wake or a restart (browser_layout.h).
+static std::atomic<bool> g_auto_off{false};
+// NowMs() when the last switch ended, 0 for none. Written before g_busy clears.
+static std::atomic<int64_t> g_last_end_ms{0};
+
+static int64_t NowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
 
 static int GoHome() {
   struct {
@@ -65,7 +79,9 @@ static int GoHome() {
   return launch("pshomeui:navigateToHome?bootCondition=psButton", &param);
 }
 
-static void Run(bool fullscreen, std::string url) {
+// Returns false when going home or the patch failed.
+static bool Run(bool fullscreen, std::string url) {
+  bool ok = false;
   usleep(250 * 1000);  // let the HTTP response reach the page first
   int err = GoHome();
   if (err) {
@@ -84,6 +100,7 @@ static void Run(bool fullscreen, std::string url) {
       Log("browser layout: patching the browser (%s)", fullscreen ? "fullscreen" : "restore");
       int rc = BrowserPatch(fullscreen ? 0 : 1, url.c_str());
       sigaction(SIGCHLD, &saved, nullptr);
+      ok = rc != 1;  // 2: it worked, only its cache was not saved
       Log("browser layout: %s patch result %d", fullscreen ? "fullscreen" : "restore", rc);
     }
   }
@@ -93,30 +110,55 @@ static void Run(bool fullscreen, std::string url) {
     Log("browser layout: reopening the browser failed: 0x%08X", err);
     Notify("Disk Space Analyzer: open it again from Media");
   }
-  g_busy = false;
+  return ok;
 }
 
 struct Job {
   bool fullscreen;
+  bool automatic;
   std::string url;
 };
 
 static void* RunThread(void* arg) {
   auto* job = (Job*)arg;
-  Run(job->fullscreen, job->url);
+  if (!Run(job->fullscreen, job->url) && job->automatic && !g_auto_off.exchange(true))
+    Log("browser layout: automatic switches stopped: this one failed");
   delete job;
+  g_last_end_ms = NowMs();
+  g_busy = false;
   return nullptr;
 }
 
-bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port) {
+// Whether an automatic switch may run; called holding g_busy.
+static bool AutoAllowed() {
+  if (g_auto_off) {
+    Log("browser layout: no automatic switch: stopped until the console wakes or the payload restarts");
+    return false;
+  }
+  const int64_t end = g_last_end_ms, now = NowMs();
+  if (end != 0 && now - end < kAutoRetakeMs) {
+    g_auto_off = true;
+    Log("browser layout: automatic switches stopped: the browser opened in a window again %lld ms "
+        "after the last switch, so it did not take",
+        (long long)(now - end));
+    return false;
+  }
+  return true;
+}
+
+bool StartBrowserLayout(bool fullscreen, bool automatic, unsigned short port) {
   // The page does not offer it then; this covers an older page.
   if (fullscreen && !Supported()) return false;
-  if (auto_once && g_auto_done.exchange(true)) return false;
   if (g_busy.exchange(true)) return false;
-  Log("browser layout: switching to %s", fullscreen ? "fullscreen" : "window");
+  if (automatic && !AutoAllowed()) {
+    g_busy = false;
+    return false;
+  }
+  Log("browser layout: switching to %s%s", fullscreen ? "fullscreen" : "window",
+      automatic ? " (automatic)" : "");
   char url[64];
   std::snprintf(url, sizeof url, "http://127.0.0.1:%u/", port);
-  auto* job = new Job{fullscreen, url};
+  auto* job = new Job{fullscreen, automatic, url};
   // The patch keeps large tables on the stack: give it 2 MB, as
   // ps5-web-file-manager does.
   pthread_attr_t attr;
@@ -136,7 +178,10 @@ bool StartBrowserLayout(bool fullscreen, bool auto_once, unsigned short port) {
   return true;
 }
 
-void BrowserLayoutResumed() { g_auto_done = false; }
+void BrowserLayoutResumed() {
+  g_auto_off = false;
+  g_last_end_ms = 0;
+}
 
 #else
 
