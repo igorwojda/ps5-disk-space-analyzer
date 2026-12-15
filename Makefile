@@ -22,7 +22,8 @@
 #   make clean
 #
 # RELEASE=1 builds a release (version X.Y.Z): only the Release workflow passes it.
-# Every other build is a development build, X.Y.Z-dev+<build id>.
+# Every other build is a development build: X.Y.Z-dev+<build id> on CI (CI set),
+# X.Y.Z-local+<build id> on a developer's machine.
 
 # The PS5 payload SDK and LLVM, pinned in ps5-payload-dev-toolchain.properties and
 # installed once per machine, for every project, into ~/.ps5-payload-sdk by

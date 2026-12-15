@@ -81,8 +81,22 @@ def main():
     release = script("build_id.py", "--version", "--release").stdout.strip()
     check("the build id is 7 hex digits", re.fullmatch(r"[0-9a-f]{7}", ident), ident)
     check("the build id does not change between runs", script("build_id.py").stdout.strip() == ident)
-    check("a development build is the next patch, -dev and the build id",
-          dev == f"{major}.{minor}.{patch + 1}-dev+{ident}", dev)
+    tag = "dev" if os.environ.get("CI") else "local"
+    check(f"a development build here is the next patch, -{tag} and the build id",
+          dev == f"{major}.{minor}.{patch + 1}-{tag}+{ident}", dev)
+    on_ci = script("build_id.py", "--version", env={"CI": "true"}).stdout.strip()
+    check("a build on CI (CI set) is the next patch, -dev and the build id",
+          on_ci == f"{major}.{minor}.{patch + 1}-dev+{ident}", on_ci)
+    for unset in ({"CI": ""}, None):
+        env = dict(os.environ, CI="") if unset else {k: v for k, v in os.environ.items() if k != "CI"}
+        p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "scripts", "build_id.py"), "--version"],
+                           capture_output=True, text=True, timeout=60, env=env)
+        local = p.stdout.strip()
+        check(f"a local build (CI {'empty' if unset else 'unset'}) is the next patch, -local and the build id",
+              local == f"{major}.{minor}.{patch + 1}-local+{ident}", local)
+    check("a release ignores CI",
+          script("build_id.py", "--version", "--release", env={"CI": "true"}).stdout.strip()
+          == script("build_id.py", "--version", "--release", env={"CI": ""}).stdout.strip())
     check("a release is the version in CMakeLists.txt", release == f"{major}.{minor}.{patch}", release)
 
     # The build time: set for development builds, kept while the build id stays.

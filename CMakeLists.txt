@@ -3,10 +3,10 @@ cmake_minimum_required(VERSION 3.16)
 project(disk-space-analyzer VERSION 1.6.2 LANGUAGES C CXX)
 # The version above is the last release; only the Release workflow changes it. A
 # release build (-DAPP_RELEASE=ON, make RELEASE=1) reports it as is; every other
-# build reports the next patch, -dev and its build id: 1.6.2-dev+3f9c2a1
-# (scripts/build_id.py). -DAPP_VERSION=... reports another version, e.g. to try
+# build reports the next patch, -local (-dev on CI, where CI is set) and its
+# build id: 1.6.2-local+3f9c2a1 (scripts/build_id.py). -DAPP_VERSION=... reports another version, e.g. to try
 # the update on an older one.
-option(APP_RELEASE "A release build: the version without -dev+<build id>" OFF)
+option(APP_RELEASE "A release build: the version without -dev/-local+<build id>" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
