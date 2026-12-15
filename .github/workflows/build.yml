@@ -55,6 +55,8 @@ jobs:
       - name: Set up PS5 payload toolchain
         uses: igorwojda/gha-ps5-payload-dev-toolchain@v1
 
+      # GitHub Actions sets CI, so a non-release build is X.Y.Z-dev+<build id>
+      # (X.Y.Z-local+<build id> when built on a developer's machine).
       - name: Build
         run: make package ${{ inputs.release && 'RELEASE=1' || '' }}
 

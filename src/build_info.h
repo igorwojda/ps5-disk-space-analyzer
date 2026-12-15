@@ -3,7 +3,8 @@
 #pragma once
 
 // A release: X.Y.Z (make RELEASE=1, the Release workflow). Any other build:
-// X.Y.Z-dev+<build id>, the patch after the last release.
+// X.Y.Z-dev+<build id> on CI or X.Y.Z-local+<build id> on a developer's
+// machine, the patch after the last release.
 const char* AppVersion();
 
 // A release build (AppVersion is X.Y.Z), not a development or test one. Toasts

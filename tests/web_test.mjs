@@ -60,7 +60,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#statusbar').textContent.includes('Built'));
   const bar = await page.textContent('#statusbar span');
   check('the status bar shows the version and when a development build was made',
-    /^v\d+\.\d+\.\d+-dev\+[0-9a-f]{7} · Built \S/.test(bar), bar);
+    new RegExp(`^v\\d+\\.\\d+\\.\\d+-${process.env.CI ? 'dev' : 'local'}\\+[0-9a-f]{7} · Built \\S`).test(bar), bar);
 
   await leaves('location.href opens another origin', (url) => { location.href = url; });
   await leaves('a script click on a link opens another origin', (url) => {

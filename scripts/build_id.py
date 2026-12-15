@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 #   python3 -I scripts/build_id.py                     the build id, such as 3f9c2a1
-#   python3 -I scripts/build_id.py --version           the version, such as 1.6.2-dev+3f9c2a1
+#   python3 -I scripts/build_id.py --version           the version, such as 1.6.2-local+3f9c2a1
+#                                                      (1.6.2-dev+3f9c2a1 on CI)
 #   python3 -I scripts/build_id.py --version --release the release version, such as 1.6.1
 #   python3 -I scripts/build_id.py --header <file> [--release] [--override <version>]
 #                                                      write both and the build time into
@@ -19,9 +20,12 @@
 # (project(disk-space-analyzer VERSION X.Y.Z)), and only the Release workflow
 # changes it. A release build (make RELEASE=1, passed by the Release workflow)
 # is exactly that version. Every other build is a development build: the next
-# patch, "-dev", and the build id as build metadata, so 1.6.1 gives
-# 1.6.2-dev+3f9c2a1. It sorts after the release it was built on, so the update
-# check never offers that release back, and before whatever comes next.
+# patch, a prerelease tag, and the build id as build metadata. The tag is "dev"
+# on CI (the CI environment variable is set, as GitHub Actions does) and "local"
+# on a developer's machine, so 1.6.1 gives 1.6.2-dev+3f9c2a1 on CI and
+# 1.6.2-local+3f9c2a1 locally. Both sort after the release they were built on,
+# so the update check never offers that release back, and before whatever comes
+# next (semver: 1.6.2-dev < 1.6.2-local < 1.6.2).
 #
 # The build time (BUILD_TIME, UTC ISO 8601) is set for development builds only;
 # a release writes "". The same build id keeps the time it was first built at,
@@ -69,11 +73,16 @@ def released_version():
     return tuple(int(p) for p in m.groups())
 
 
+def prerelease_tag():
+    """"dev" for a build made on CI (CI set and not empty), "local" for one made locally."""
+    return "dev" if os.environ.get("CI") else "local"
+
+
 def version(release, ident):
     major, minor, patch = released_version()
     if release:
         return f"{major}.{minor}.{patch}"
-    return f"{major}.{minor}.{patch + 1}-dev+{ident}"
+    return f"{major}.{minor}.{patch + 1}-{prerelease_tag()}+{ident}"
 
 
 def header_text(ident, ver, built):

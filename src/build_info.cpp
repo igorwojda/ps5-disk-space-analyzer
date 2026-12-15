@@ -11,7 +11,8 @@ const char* AppVersion() { return APP_VERSION; }
 
 const char* AppBuildId() { return APP_BUILD_ID; }
 
-// A development build's version is X.Y.Z-dev+<build id>.
+// A development build's version is X.Y.Z-dev+<build id> (CI) or
+// X.Y.Z-local+<build id> (built locally): any prerelease or build metadata.
 bool AppIsRelease() { return std::strpbrk(APP_VERSION, "-+") == nullptr; }
 
 const char* AppBuildTime() { return BUILD_TIME; }

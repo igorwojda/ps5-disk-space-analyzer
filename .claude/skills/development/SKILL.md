@@ -19,7 +19,7 @@ Follow **iw:translations**: English only during development, every language fill
 
 Follow the version rule of **iw:create-release**: `project(disk-space-analyzer VERSION X.Y.Z)` in `CMakeLists.txt` is the last release and only the Release workflow bumps it.
 
-Every build but a release reports the next patch, `-dev` and its build id, for example `1.6.2-dev+3f9c2a1` after release `1.6.1` (`make version`). The build id (`make build-id`) is made from the sources, uncommitted changes included, so the same code gives the same id in every worktree. `/api/info` reports both (`version`, `build`), and `make deploy` uses the build id to skip a build the console already runs. Only the Release workflow builds a release (`make package RELEASE=1`), which reports plain `X.Y.Z`. See `scripts/build_id.py`.
+Every build but a release reports the next patch, a prerelease tag and its build id: `-local` on your machine and `-dev` on CI (the `CI` environment variable set), for example `1.6.2-local+3f9c2a1` or `1.6.2-dev+3f9c2a1` after release `1.6.1` (`make version`). Both are development builds: they show the build time and sort before the release (`1.6.2-dev < 1.6.2-local < 1.6.2`). The build id (`make build-id`) is made from the sources, uncommitted changes included, so the same code gives the same id in every worktree. `/api/info` reports both (`version`, `build`), and `make deploy` uses the build id to skip a build the console already runs. Only the Release workflow builds a release (`make package RELEASE=1`), which reports plain `X.Y.Z`. See `scripts/build_id.py`.
 
 ## Done
 
