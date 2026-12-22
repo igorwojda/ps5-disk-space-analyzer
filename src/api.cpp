@@ -739,15 +739,16 @@ std::string GamesJson() {
   return o.str();
 }
 
-// What the uninstall of a plan's title frees, as far as the scan and the game
-// count know.
-uint64_t SystemBytes(const DeletePlan& plan) {
-  uint64_t bytes = 0;
+// Fills in what the uninstall of a plan's title frees, as far as the scan and
+// the game count know.
+void SetSystemSizes(DeletePlan& plan) {
   for (const std::string& p : plan.system_removes) {
-    if (Node* n = FindNode(g.root, p)) bytes += n->size;
-    else if (const GamePart* part = FindGamePart(p)) bytes += part->size;
+    uint64_t bytes = 0;
+    if (Node* n = FindNode(g.root, p)) bytes = n->size;
+    else if (const GamePart* part = FindGamePart(p)) bytes = part->size;
+    plan.system_sizes.push_back(bytes);
+    plan.system_bytes += bytes;
   }
-  return bytes;
 }
 
 // Whether a folder holds game saves somewhere inside: from the scanned tree
@@ -1527,7 +1528,7 @@ void ApiHandle(const Request& req, Response& res) {
         Error(res, 400, plan.refuse);
         return;
       }
-      plan.system_bytes = SystemBytes(plan);
+      SetSystemSizes(plan);
       planned.push_back({t, plan});
     }
     auto rank = [](const DeletePlan& p) {
@@ -1550,6 +1551,16 @@ void ApiHandle(const Request& req, Response& res) {
         if (other.second.uninstall == id && RemovedWithTitle(other.first.path) == id) own += other.first.size;
       g.delete_bytes += std::max(own, tp.second.system_bytes);
     }
+    // What a title's uninstall takes along waits for it: when the console
+    // refuses, or does not finish, it stays with the title.
+    for (auto& tp : planned) {
+      if (!tp.second.uninstall.empty()) continue;
+      for (const auto& title : planned)
+        if (!title.second.uninstall.empty() && GoesWithUninstall(tp.first.path, title.second)) {
+          tp.second.depends_on = title.second.uninstall;
+          break;
+        }
+    }
     // An update whose game goes too needs no uninstall of its own: the game's
     // takes it, and what is left is deleted. Each other update counts once.
     std::vector<std::string> updates;
@@ -1560,6 +1571,7 @@ void ApiHandle(const Request& req, Response& res) {
       if (std::find(uninstalled.begin(), uninstalled.end(), id) != uninstalled.end()) {
         plan.uninstall_update.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
@@ -1579,6 +1591,7 @@ void ApiHandle(const Request& req, Response& res) {
         plan.addon_title.clear();
         plan.addon_labels.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
