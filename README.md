@@ -49,6 +49,10 @@ up space, so you can choose what to remove.
 
 You need a jailbroken PS5.
 
+The app's screens support system software 3.00 and newer. For 3.00 to 5.50 they
+were checked in a browser engine of the same level (WebKit of Safari 14.0), not on
+a console with that system software.
+
 ### Recommended: Payload Manager (automatic updates)
 
 1. Set up [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on
