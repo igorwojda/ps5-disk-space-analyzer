@@ -23,6 +23,7 @@ set(WEB_ASSETS
   "/update.js|application/javascript|web/update.js"
   "/dialog.js|application/javascript|web/dialog.js"
   "/toast.js|application/javascript|web/toast.js"
+  "/support_qr.js|application/javascript|web/support_qr.js"
   "/report.html|text/html|web/report.html"
   "/icon0.png|image/png|assets/icon.png"
   "/manifest.webmanifest|application/manifest+json|web/manifest.webmanifest"

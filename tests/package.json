@@ -3,6 +3,7 @@
   "private": true,
   "description": "tests/web_test.mjs: the web UI in Chrome through Playwright",
   "devDependencies": {
+    "jsqr": "1.4.0",
     "playwright": "1.65.2"
   }
 }
