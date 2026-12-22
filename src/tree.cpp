@@ -11,7 +11,9 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <queue>
+#include <set>
 
 #include "platform.h"
 #include "system.h"
@@ -62,6 +64,34 @@ void DetachAndFree(Node* n) {
   delete n;
 }
 
+void RecountHardLinks(Node* root) {
+  std::map<std::pair<uint64_t, uint64_t>, Node*> counted;  // (dev, ino) -> the name to count it at
+  std::vector<std::pair<Node*, uint64_t>> changes;         // name, its new size
+  std::vector<Node*> stack{root};
+  while (!stack.empty()) {
+    Node* n = stack.back();
+    stack.pop_back();
+    for (Node* c : n->children) stack.push_back(c);
+    if (!n->link) continue;
+    auto [it, first] = counted.try_emplace({n->link->dev, n->link->ino}, n);
+    if (first || n->size == 0) continue;
+    if (it->second->size == 0) it->second = n;
+    else changes.emplace_back(n, 0);
+  }
+  for (auto& [key, n] : counted)
+    if (n->size == 0 && n->link->bytes > 0) changes.emplace_back(n, n->link->bytes);
+
+  std::set<Node*> folders;  // each sorted once, however many links changed in it
+  for (auto& [n, size] : changes) {
+    for (Node* a = n->parent; a; a = a->parent) {
+      a->size = a->size - std::min(a->size, n->size) + size;
+      folders.insert(a);
+    }
+    n->size = size;
+  }
+  for (Node* f : folders) std::stable_sort(f->children.begin(), f->children.end(), BySizeDesc);
+}
+
 // ---------------------------------------------------------------- Index
 
 void Index::Add(Node* subtree) {
@@ -91,6 +121,12 @@ static std::string Join(const std::string& dir, const char* name) {
   std::string p = dir;
   if (p.empty() || p.back() != '/') p += '/';
   return p + name;
+}
+
+// The file behind a name with other hard links, null for any other entry.
+static std::unique_ptr<HardLink> LinkOf(const struct stat& st) {
+  if (!S_ISREG(st.st_mode) || st.st_nlink <= 1) return nullptr;
+  return std::make_unique<HardLink>(HardLink{(uint64_t)st.st_dev, (uint64_t)st.st_ino, DiskBytes(st)});
 }
 
 static bool StartThread(pthread_t* t, void* (*fn)(void*), void* arg) {
@@ -137,6 +173,7 @@ void* Scanner::ThreadMain(void* p) {
   struct stat st;
   if (lstat(self->root_path_.c_str(), &st) == 0) {
     root->size = DiskBytes(st);
+    root->link = LinkOf(st);  // ScanSync of a file
     root->mtime = (int64_t)st.st_mtime;
     // A scanned storage may be a link to its folder; a refreshed item that is
     // a link stays one, as Walk() lists it.
@@ -219,8 +256,9 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     } else {
       n->files = 1;
       // Count hard-linked data once.
-      if (S_ISREG(st.st_mode) && st.st_nlink > 1) {
-        auto key = std::make_pair((uint64_t)st.st_dev, (uint64_t)st.st_ino);
+      n->link = LinkOf(st);
+      if (n->link) {
+        auto key = std::make_pair(n->link->dev, n->link->ino);
         auto it = std::lower_bound(hardlinks_.begin(), hardlinks_.end(), key);
         if (it != hardlinks_.end() && *it == key) {
           n->size = 0;
