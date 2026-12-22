@@ -138,7 +138,11 @@ void* Scanner::ThreadMain(void* p) {
   if (lstat(self->root_path_.c_str(), &st) == 0) {
     root->size = DiskBytes(st);
     root->mtime = (int64_t)st.st_mtime;
-    self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
+    // A scanned storage may be a link to its folder; a refreshed item that is
+    // a link stays one, as Walk() lists it.
+    root->isDir = S_ISDIR(st.st_mode) || (self->follow_root_ && S_ISLNK(st.st_mode));
+    if (root->isDir) self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
+    else root->files = 1;
     Log("walk %s: %s, %llu items, %d unreadable; %s", self->root_path_.c_str(),
         self->cancel_ ? "cancelled" : "done", (unsigned long long)self->items_.load(), self->errors_,
         Health().c_str());
@@ -160,8 +164,9 @@ void Scanner::LogWalkError(const char* what, const std::string& path) {
         errors_ == kLoggedErrors ? " (further errors not logged)" : "");
 }
 
-Node* Scanner::ScanSync(const std::string& path) {
+Node* Scanner::ScanSync(const std::string& path, bool follow_root) {
   Scanner s;
+  s.follow_root_ = follow_root;
   s.root_path_ = path;
   ThreadMain(&s);
   return s.TakeRoot();
@@ -565,7 +570,7 @@ void* Mover::ThreadMain(void* p) {
   }
   if (self->scan_dest_) {
     self->SetCurrent(self->dest_);
-    self->dest_scan_ = Scanner::ScanSync(self->dest_);
+    self->dest_scan_ = Scanner::ScanSync(self->dest_, true);
   }
   self->done_ = true;
   return nullptr;

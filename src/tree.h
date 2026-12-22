@@ -70,8 +70,11 @@ class Scanner {
   uint64_t Bytes() const { return bytes_.load(); }
   std::string CurrentPath();
 
-  // Synchronous scan, used to refresh a subtree after a partial delete.
-  static Node* ScanSync(const std::string& path);
+  // Synchronous scan of a folder or a single file, used to refresh it after a
+  // delete or move left it in place. A link is counted as itself, unless
+  // follow_root: then the folder it points to is scanned. When the path cannot
+  // be read at all, the node has its error set and mtime 0 (type not known).
+  static Node* ScanSync(const std::string& path, bool follow_root = false);
 
  private:
   static void* ThreadMain(void* self);
@@ -86,6 +89,7 @@ class Scanner {
   std::string root_path_;
   std::string current_;
   std::vector<std::string> skip_;
+  bool follow_root_ = true;
   Node* root_ = nullptr;
   std::atomic<bool> done_{false};
   std::atomic<bool> cancel_{false};
