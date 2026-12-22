@@ -6,13 +6,18 @@
 //   GET  /api/storages            storages with free/total
 //   POST /api/scan?path=P         start scanning P (replaces the last scan)
 //   POST /api/cancel              cancel the running scan
-//   GET  /api/status              phase, progress, last delete or move result
+//   GET  /api/status              phase, progress, last delete or move result;
+//                                 scan: names the scan the node ids belong to
 //   GET  /api/node?id=N           folder N: children (all) + rings for the chart
 //   GET  /api/biggest             biggest files of the scan
 //   GET  /api/games               every game's folders on every volume, added up
-//   POST /api/delete?ids=1,2,3    delete these nodes (protected ones are refused);
+//   POST /api/delete?ids=1,2,3&scan=S
+//                                 delete these nodes (protected ones are refused);
+//                                 S from /api/status when they were listed, else
+//                                 409 with "stale":true, for a move too;
 //                                 paths=a\nb deletes game folders found by /api/games
-//   POST /api/move?dest=D&ids=..  move the same kind of selection into folder D
+//   POST /api/move?dest=D&ids=..&scan=S
+//                                 move the same kind of selection into folder D
 //                                 (a storage or an unprotected scanned folder);
 //                                 srcs=a\nb&sizes=1,2 adds cut items by path,
 //                                 from any listed storage
