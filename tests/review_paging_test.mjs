@@ -176,7 +176,7 @@ try {
   // A delete on a later page comes back to it.
   await page.evaluate(([i]) => { S.marked.clear(); return openNode(i, null, { name: 'item-12345' }); }, [id]);
   await page.waitForFunction(() => S.node.offset === 10000);
-  await page.evaluate(() => { toggleMark(focusedItem()); return runDelete(markedList()); });
+  await page.evaluate(() => { toggleMark(focusedItem()); return runDelete(markedList(), S.scanId); });
   await page.waitForFunction(() => S.screen === 'browse' && S.node && S.node.total === 24999);
   v = await at();
   check('after a delete the list is at the next item, on the same page', v.offset === 10000 && v.focus === 'item-12346', v);
