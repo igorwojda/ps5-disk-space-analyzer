@@ -200,7 +200,8 @@ node scripts/i18n.mjs keys  # every text with where it is used, as JSON
 To try uninstalls on a computer, point `DSA_CONSOLE_ROOT` at a folder laid out
 like the console (`user/app`, `user/patch`, `user/data/homebrew`,
 `user/data/playden-games`, ...) and scan its `user` folder. An uninstall then
-removes the title's folders, as the console would.
+removes the title's folders, as the console would. Set `DSA_UNINSTALL_RESULT` to
+`refuse`, `timeout` or `partial` to try a game's uninstall that goes wrong.
 
 ## Credits
 
