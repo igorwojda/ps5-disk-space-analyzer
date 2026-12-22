@@ -77,12 +77,9 @@ struct State {
   int games_seq = 0;  // each time the games are counted
   // Clean Up's reason for each path it lists, shown in every tab (CleanNoteOf):
   // worked out again once the tree, the games or the saves setting change.
-  struct CleanNote {
-    bool safe = false;
-    std::string reason;
-  };
-  std::map<std::string, CleanNote> clean_notes;
+  std::map<std::string, CleanItem> clean_notes;  // node null: only the reason is used
   std::string clean_notes_key;  // what they were worked out for, "" when not yet
+  CleanupCache cleanup;         // what Clean Up lists, while it holds
   // Playden's games and their PS5 titles, read when the games are counted.
   PlaydenTitles playden;
   // Report export: scans the chosen drives one by one, then builds the page.
@@ -289,26 +286,37 @@ void KeepCleanNotes(const std::vector<CleanItem>& items) {
   g.clean_notes.clear();
   for (const CleanItem& c : items) {
     Node* n = c.node;
-    g.clean_notes[JoinPath(n->parent ? n->parent->path() : "", n->name)] = {c.safe, c.reason};
+    CleanItem& note = g.clean_notes[JoinPath(n->parent ? n->parent->path() : "", n->name)];
+    note = c;
+    note.node = nullptr;
   }
   g.clean_notes_key = CleanNotesKey();
+}
+
+// What Clean Up lists on the scanned drive, worked out again only when what it
+// is based on changed. Kept for the other tabs too once the games are counted.
+const std::vector<CleanItem>& CleanItems() {
+  bool renewed = false;
+  const std::vector<CleanItem>& items = g.cleanup.Items(g.root, g.games, CleanNotesKey(), &renewed);
+  if (!g.game_scanner && g.games_ready && (renewed || g.clean_notes_key != CleanNotesKey())) KeepCleanNotes(items);
+  return items;
 }
 
 // Clean Up's reason for `path` ("Log file", "... is installed. This is its
 // installer."), so every tab says what Clean Up says about it; null when Clean
 // Up does not list it, or before the games are counted (it needs them).
-const State::CleanNote* CleanNoteOf(const std::string& path) {
+const CleanItem* CleanNoteOf(const std::string& path) {
   if (g.clean_notes_key != CleanNotesKey()) {
     if (!g.root || ReadOnlyScanLocked() || g.game_scanner || !g.games_ready) return nullptr;
-    KeepCleanNotes(FindCleanup(g.root, g.games, ReadPlaydenLibrary()));
+    CleanItems();
   }
   auto it = g.clean_notes.find(path);
   return it == g.clean_notes.end() ? nullptr : &it->second;
 }
 
 void NoteFields(std::ostringstream& o, const std::string& path) {
-  if (const State::CleanNote* cn = CleanNoteOf(path))
-    o << ",\"note\":" << Str(cn->reason) << ",\"noteSafe\":" << Bool(cn->safe);
+  if (const CleanItem* cn = CleanNoteOf(path))
+    o << ",\"note\":" << Str(cn->Reason()) << ",\"noteSafe\":" << Bool(cn->safe);
 }
 
 // Fields shared by list rows and biggest files. True when it wrote the
@@ -477,9 +485,10 @@ std::string BiggestJson(const std::vector<Node*>& biggest) {
 std::string CleanupJson() {
   std::ostringstream o;
   o << "{\"state\":\"" << (g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
-  std::vector<CleanItem> items =
-      g.root && !ReadOnlyScanLocked() ? FindCleanup(g.root, g.games, ReadPlaydenLibrary()) : std::vector<CleanItem>{};
-  if (g.root && !g.game_scanner && g.games_ready) KeepCleanNotes(items);  // the other tabs show the same
+  // A copy: the saves setting changes without the lock, and the notes looked up
+  // below would then work the list out again.
+  std::vector<CleanItem> items;
+  if (g.root && !ReadOnlyScanLocked()) items = CleanItems();
   for (size_t i = 0; i < items.size(); i++) {
     const CleanItem& c = items[i];
     Node* n = c.node;
@@ -487,7 +496,7 @@ std::string CleanupJson() {
     o << (i ? "," : "") << "{";
     bool named = ItemFields(o, n, JoinPath(parent, n->name));
     o << ",\"folder\":" << Str(parent) << ",\"parentId\":" << (n->parent ? n->parent->id : g.root->id)
-      << ",\"safe\":" << Bool(c.safe) << ",\"reason\":" << Str(c.reason);
+      << ",\"safe\":" << Bool(c.safe) << ",\"reason\":" << Str(c.Reason());
     // A file or a folder not named by title ID: the game it is for, with its icon.
     if (!named && !c.title.empty() && (!n->isDir || !IsTitleId(n->name))) {
       GameInfo gi = LookupGame(c.title, "");
@@ -934,6 +943,26 @@ void FinishDeleteLocked() {
       (unsigned long long)g.result_errors);
 }
 
+// The scanned folder a move puts items in, or null when the scan does not show
+// what is inside it (another volume, also one mounted in the scanned tree).
+Node* MoveDestNodeLocked(const std::string& path) {
+  Node* n = FindNode(g.root, path);
+  return n && !n->isMount ? n : nullptr;
+}
+
+// Reads a folder's own size again after entries moved in or out: some file
+// systems grow and shrink a folder with its entries. Not what is inside it.
+void RefreshOwnSizeLocked(Node* dir) {
+  struct stat st;
+  if (lstat(dir->path().c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) return;
+  uint64_t size = DiskBytes(st);
+  for (const Node* c : dir->children) size += c->size;
+  int64_t d = (int64_t)size - (int64_t)dir->size;
+  if (!d) return;
+  for (Node* a = dir; a; a = a->parent) a->size = (uint64_t)std::max<int64_t>(0, (int64_t)a->size + d);
+  ResortUp(dir);
+}
+
 void FinishMoveLocked() {
   auto results = g.mover->Results();
   g.result_freed = g.mover->Moved();
@@ -943,22 +972,45 @@ void FinishMoveLocked() {
   g.result_notes = g.mover->Notes();
   g.result_saves_kept = 0;
   g.result_cancelled = g.mover->Cancelled();
-  Node* dest_scan = g.mover->TakeDestScan();
   g.mover.reset();
+  // The folder the items went to, when it is part of this scan.
+  Node* dest = MoveDestNodeLocked(g.move_dest);
+  std::vector<Node*> arrived;
+  std::unordered_set<Node*> left;  // folders items moved out of
   for (auto& res : results) {
     Node* n = res.node;
     if (res.gone) g.result_removed++;
+    if (res.arrived) {
+      g.index.Add(res.arrived);
+      arrived.push_back(res.arrived);
+    }
     if (!n) continue;  // on another volume: not in the tree
-    if (res.gone && n->parent) {
+    if (res.gone && n->parent) left.insert(n->parent);
+    if (res.renamed && dest) {  // the same files in another folder: keep their nodes and ids
+      Detach(n);
+      arrived.push_back(n);
+    } else if (res.gone && n->parent) {
       g.index.Remove(n);
       DetachAndFree(n);
     } else {
       ReplaceLocked(n, res.fresh);  // partly moved
     }
   }
-  // The folder the items went to, when it is part of this scan.
-  if (Node* d = FindNode(g.root, g.move_dest)) ReplaceLocked(d, dest_scan);
-  else delete dest_scan;
+  for (Node* dir : left) RefreshOwnSizeLocked(dir);
+  // After every item left its old place, so none is below what is dropped here.
+  for (Node* n : arrived) {
+    // An entry of that name was gone from the drive since the scan, or the
+    // item would not have moved there.
+    auto& in = dest->children;
+    auto old = std::find_if(in.begin(), in.end(), [&](const Node* c) { return c->name == n->name; });
+    if (old != in.end()) {
+      Node* stale = *old;
+      g.index.Remove(stale);
+      DetachAndFree(stale);
+    }
+    Attach(n, dest);
+  }
+  if (!arrived.empty()) RefreshOwnSizeLocked(dest);
   RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "move";
@@ -1455,7 +1507,7 @@ void ApiHandle(const Request& req, Response& res) {
       o << ",\"index\":" << g.mover->Index() << ",\"total\":" << g.mover->Total()
         << ",\"moved\":" << g.mover->Moved() << ",\"goal\":" << g.move_bytes
         << ",\"dest\":" << Str(g.move_dest) << ",\"current\":" << Str(g.mover->CurrentPath())
-        << ",\"cancelling\":" << (g.mover->Cancelled() ? "true" : "false");
+        << ",\"cancelling\":" << (g.mover->Cancelling() ? "true" : "false");
     o << ",\"result\":{\"op\":" << Str(g.result_op) << ",\"seq\":" << g.result_seq << ",\"freed\":" << g.result_freed
       << ",\"errors\":" << g.result_errors << ",\"removed\":" << g.result_removed
       << ",\"total\":" << g.result_total << ",\"savesKept\":" << g.result_saves_kept
@@ -1504,6 +1556,7 @@ void ApiHandle(const Request& req, Response& res) {
   } else if (p == "/api/forget" && req.method == "POST") {
     // Back on Home: the scan is dropped, so reopening the app stays on Home.
     if (g.phase == Phase::Ready) {
+      g.cleanup.Clear();
       KeepRootForReportLocked();
       delete g.root;
       g.root = nullptr;
@@ -1715,7 +1768,7 @@ void ApiHandle(const Request& req, Response& res) {
     }
     g.move_dest = dest;
     g.mover = std::make_unique<Mover>();
-    g.mover->Start(top, dest, FindNode(g.root, dest) != nullptr);
+    g.mover->Start(top, dest, MoveDestNodeLocked(dest) != nullptr);
     g.phase = Phase::Moving;
     Json(res, 200, "{\"ok\":true,\"count\":" + Num(top.size()) + "}");
   } else if (p == "/api/report/targets") {
