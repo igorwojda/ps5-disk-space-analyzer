@@ -862,6 +862,7 @@ void ReplaceLocked(Node* n, Node* fresh) {
   }
   n->size = fresh->size;
   n->files = fresh->files;
+  n->link = std::move(fresh->link);
   n->error = n->error || fresh->error;
   delete fresh;
   for (Node* a = n->parent; a; a = a->parent) {
@@ -905,6 +906,7 @@ void FinishDeleteLocked() {
       DetachAndFree(n);
     }
   }
+  RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "delete";
   g.result_seq++;
@@ -940,6 +942,7 @@ void FinishMoveLocked() {
   // The folder the items went to, when it is part of this scan.
   if (Node* d = FindNode(g.root, g.move_dest)) ReplaceLocked(d, dest_scan);
   else delete dest_scan;
+  RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "move";
   g.result_seq++;
