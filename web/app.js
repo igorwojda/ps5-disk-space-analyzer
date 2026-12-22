@@ -3419,14 +3419,14 @@ function render() {
   }
   renderDialog();
   syncHistory();
-  if (!revealing) reveal();
+  if (!stageShown) showStage();
 }
 
 // The stage stays hidden (theme background only) until its first screen is
 // drawn and the fonts are in, so nothing is seen half drawn or in a fallback font.
-let revealing = false;
-function reveal() {
-  revealing = true;
+let stageShown = false;
+function showStage() {
+  stageShown = true;
   const show = () => { document.documentElement.dataset.ready = '1'; };
   const fonts = document.fonts && document.fonts.ready;
   if (!fonts) { show(); return; }

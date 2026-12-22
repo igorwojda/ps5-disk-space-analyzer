@@ -68,7 +68,7 @@ html, body {
   transform-origin: 0 0; overflow: hidden;
   background: var(--stage-bg);
 }
-/* Hidden until app.js draws the first screen (see reveal()). */
+/* Hidden until app.js draws the first screen (see showStage()). */
 :root:not([data-ready]) #stage { visibility: hidden; }
 /* LAYERS: how #stage's parts stack. Dialogs always draw on top.
    Bottom to top:
