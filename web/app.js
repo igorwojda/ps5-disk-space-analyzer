@@ -94,6 +94,8 @@ const ICON = {
   update: '<svg class="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.5 3h3v8.2l3.1-3.1 2.1 2.1L12 16.9l-6.7-6.7 2.1-2.1 3.1 3.1zM4 18.5h16V21H4z"/></svg>',
   sort: '<svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6h7M14 12h5M14 18h3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   filter: '<svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor"/></svg>',
+  prev: '<svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   rescan: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 2.5v8h-8z" fill="currentColor"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M3 3h10v11H3zM15 3h6v6h-6zM15 11h6v10h-6zM3 16h10v5H3z" fill="currentColor"/></svg>',
   rings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 1.5A10.5 10.5 0 0 1 22.5 12h-3A7.5 7.5 0 0 0 12 4.5zM22.5 12A10.5 10.5 0 0 1 4.6 19.4l2.1-2.1A7.5 7.5 0 0 0 19.5 12z" fill="currentColor"/></svg>',
@@ -793,7 +795,7 @@ function sortItems(list) {
   return list;
 }
 // Panel titles add the order when it is not by size: "12 GB · 300 files · by name".
-const sortMeta = () => (SORT_META[S.sort] ? ` &middot; ${esc(t(SORT_META[S.sort]))}` : '');
+const sortMeta = (sort = S.sort) => (SORT_META[sort] ? ` &middot; ${esc(t(SORT_META[sort]))}` : '');
 
 // "3 months ago"; short: "3 mo ago", for the narrow column on the right of a
 // row. Times before 2000 are a file system's placeholder, not a real date.
@@ -819,13 +821,17 @@ function markedBytes() {
   for (const m of S.marked.values()) b += m.size;
   return b;
 }
-function isMarked(item) {
-  if (S.marked.has(item.path)) return true;
-  for (const m of S.marked.values()) if (item.path.startsWith(m.path + '/')) return true;
+// Whether a folder above `path` is in `paths` (a Set or Map by path). Looked up
+// folder by folder: a selection can hold every item of a huge folder.
+function insideAny(path, paths) {
+  for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) if (paths.has(path.slice(0, i))) return true;
   return false;
 }
+const isMarked = (item) => S.marked.has(item.path) || insideAny(item.path, S.marked);
 function hasMarkedInside(item) {
-  for (const m of S.marked.values()) if (m.path.startsWith(item.path + '/')) return true;
+  if (item.dir === false) return false;
+  const base = item.path + '/';
+  for (const k of S.marked.keys()) if (k.startsWith(base)) return true;
   return false;
 }
 
@@ -943,9 +949,59 @@ setInterval(pollStorages, STORAGE_POLL_MS);
 
 // `at` ({name, index, scroll}): the row to come back to after a change. The
 // item by name when it is still there, else the row it was in.
-function rowAt(children, at) {
+function rowAt(children, at, offset = 0) {
   const i = at.name ? children.findIndex((c) => c.name === at.name) : -1;
-  return i >= 0 ? i : at.index || 0;
+  return i >= 0 ? i : Math.max(0, (at.index || 0) - offset);
+}
+
+// A folder with more items than one reply lists (api.cpp, kNodePage) comes in
+// pages, sorted by the server: `children` is the page from row `offset` of
+// `total`. S.focus and S.scroll count from the page's first row; a place kept
+// for later (`at`) counts from the folder's.
+const paged = (n) => !!n && n.total > n.children.length;
+
+// A folder, in the list order: the page with the item `focusId`, else with
+// the row `at` ({name, index}), else the first.
+async function fetchNode(id, focusId, at) {
+  const sort = S.sort;
+  let q = `/api/node?id=${id}&sort=${sort}`;
+  if (focusId != null) q += '&focus=' + focusId;
+  if (at && at.name) q += '&name=' + encodeURIComponent(at.name);
+  if (at && at.index) q += '&at=' + at.index;
+  const n = await api(q);
+  if (paged(n) && sort !== S.sort) return fetchNode(id, focusId, at);  // picked meanwhile
+  n.sort = S.sort;
+  // Whole: sorted here, names by the rules of the language shown.
+  if (!paged(n)) sortItems(n.children);
+  return n;
+}
+
+// Shows the page with row `to` of the open folder, which may be past either
+// end of the page on screen; false when it is on this page already.
+function turnPage(to) {
+  const n = browseList().node;
+  if (!paged(n)) return false;
+  to = Math.max(0, Math.min(to, n.total - 1));
+  if (to >= n.offset && to < n.offset + n.children.length) return false;
+  if (n.turning) return true;  // a held button: the page is on its way
+  n.turning = true;
+  (isGamesTab() ? openGameNode : openNode)(n.id, null, { index: to }).then(() => { n.turning = false; });
+  return true;
+}
+// The menu bar's Previous Page (-1) and Next Page (1).
+function stepPage(dir) {
+  const n = browseList().node;
+  if (!turnPage(n.offset + dir * n.page)) toast(dir < 0 ? t('This is the first page') : t('This is the last page'));
+}
+
+// A page sorted before the order was changed: asked for again in the new one,
+// around the same item.
+function resortPage() {
+  const n = browseList().node;
+  if (!paged(n) || n.sort === S.sort || n.resorting) return;
+  n.resorting = true;
+  const f = focusedItem();
+  (isGamesTab() ? openGameNode : openNode)(n.id, f ? f.id : null).then(() => { n.resorting = false; });
 }
 
 // The server holds no scan any more: it was restarted (a new payload sent)
@@ -961,7 +1017,7 @@ function scanLost(e) {
 async function openNode(id, focusId, at) {
   const token = ++loadToken;
   let n;
-  try { n = await api('/api/node?id=' + id); } catch (e) {
+  try { n = await fetchNode(id, focusId, at); } catch (e) {
     // Left the scan meanwhile (Circle pressed again, drive removed): the answer
     // is about a scan that is gone, so it says nothing.
     if (token !== loadToken || S.screen !== 'browse') return;
@@ -971,15 +1027,14 @@ async function openNode(id, focusId, at) {
     return;
   }
   if (token !== loadToken) return;
-  sortItems(n.children);
   S.node = n;
   S.hover = null;
   S.focus = 0;
   if (focusId != null) {
     const i = n.children.findIndex((c) => c.id === focusId);
     if (i >= 0) S.focus = i;
-  } else if (at) S.focus = rowAt(n.children, at);
-  S.scroll = at && at.scroll != null ? at.scroll : Math.max(0, S.focus - (VIS >> 1));
+  } else if (at) S.focus = rowAt(n.children, at, n.offset);
+  S.scroll = at && at.scroll != null ? at.scroll - n.offset : Math.max(0, S.focus - (VIS >> 1));
   clampList('focus', 'scroll', n.children.length);
   if (n.id === S.rootId) S.rootNode = n;
   render();
@@ -1217,9 +1272,12 @@ async function walkTo(n, path, nearest = false) {
   if (!path || path === n.path) return n;
   if (!path.startsWith(base)) return nearest ? n : null;
   for (const name of path.slice(base.length).split('/').filter(Boolean)) {
-    const c = n.children.find((x) => x.name === name && x.dir && !x.mount);
-    if (!c) return nearest ? n : null;
-    try { n = await api('/api/node?id=' + c.id); } catch (e) { return nearest ? n : null; }
+    const find = (list) => list.find((x) => x.name === name && x.dir && !x.mount);
+    try {
+      const c = find(n.children) || (paged(n) && find((await fetchNode(n.id, null, { name })).children));
+      if (!c) return nearest ? n : null;
+      n = await fetchNode(c.id);
+    } catch (e) { return nearest ? n : null; }
   }
   return n;
 }
@@ -1252,8 +1310,7 @@ async function restoreGames(done) {
   n = (await walkTo(n, p.npath)) || n;
   if (S.game !== g) return;  // left the game meanwhile
   S.gpart = part;
-  const f = p.nfocus ? n.children.find((x) => x.name === p.nfocus) : null;
-  await openGameNode(n.id, f ? f.id : null);
+  await openGameNode(n.id, null, { name: p.nfocus });
 }
 function loadPlace() {
   try { return JSON.parse(localStorage.getItem(PLACE_KEY)); } catch (e) { return null; }
@@ -1269,8 +1326,7 @@ async function openPath(path, focusName) {
     toast(t('{path} no longer exists: showing the drive root', { path: path.slice(root.path.length).replace(/^\//, '') }));
     return openNode(S.rootId);
   }
-  const f = focusName ? n.children.find((x) => x.name === focusName) : null;
-  return openNode(n.id, f ? f.id : null);
+  return openNode(n.id, null, { name: focusName });
 }
 
 // Rescan the open drive and come back to `place` (the folder open now).
@@ -1328,16 +1384,17 @@ function cancelScan() {
 
 // ================================================================ menu bar
 
-// The list on screen in the browse tab, with its focus and scroll keys.
+// The list on screen in the browse tab, with its focus and scroll keys, and
+// the folder (`node`) it is a page of, or all of.
 function browseList() {
   const ft = fileTab();
   if (ft) return ft;
   if (isGamesTab()) {
-    if (S.gnode) return { fk: 'nfocus', sk: 'nscroll', list: S.gnode.children };
+    if (S.gnode) return { fk: 'nfocus', sk: 'nscroll', list: S.gnode.children, node: S.gnode };
     if (S.game) return { fk: 'pfocus', sk: 'pscroll', list: S.game.parts };
     return { fk: 'gfocus', sk: 'gscroll', list: S.gameList };
   }
-  return { fk: 'focus', sk: 'scroll', list: S.node ? S.node.children : [] };
+  return { fk: 'focus', sk: 'scroll', list: S.node ? S.node.children : [], node: S.node };
 }
 
 // Items Select All can take: not protected locations or other volumes.
@@ -1351,43 +1408,53 @@ function allSelected(list) {
 }
 
 // Selects every item in the open list; when all already are, unselects them.
+// Of a folder shown in pages only the page on screen: the button and the toast
+// say so, and what is selected on other pages stays selected.
 function selectAll() {
   if (S.clip) {
     toast(S.clipMode === 'move' ? t('Move the waiting items first, or cancel in the Options menu')
                                 : t('Paste the waiting items first, or cancel in the Options menu'));
     return;
   }
-  const list = selectable();
+  const list = selectable(), node = browseList().node;
   if (!list.length) { toast(S.tab === 4 ? t('No safe items: check the others one by one') : t('Nothing here can be selected')); return; }
   // A game row stands for its folders.
   const items = list.flatMap((x) => (x.kind === 'game' ? x.parts.filter((p) => !isLocked(p)) : [x]));
   if (allSelected(list)) {
     for (const x of items) S.marked.delete(x.path);
-    toast(items.some(isMarked) ? t('Some items stay selected: a parent folder is selected') : t('Selection cleared'));
+    toast(items.some(isMarked) ? t('Some items stay selected: a parent folder is selected')
+      : paged(node) ? t('Selection cleared on this page') : t('Selection cleared'));
   } else {
-    for (const x of items) if (!isMarked(x)) addMark(x);
-    toast(S.tab === 4 && list.length < S.clean.length
+    addMarks(items.filter((x) => !isMarked(x)));
+    toast(paged(node)
+      ? tn(list.length, '{n} item selected on this page only: the folder has {total}', '{n} items selected on this page only: the folder has {total}', { total: fmtCount(node.total) })
+      : S.tab === 4 && list.length < S.clean.length
       ? tn(list.length, '{n} safe item selected: check the others one by one', '{n} safe items selected: check the others one by one')
       : tn(list.length, '{n} item selected', '{n} items selected'));
   }
   render();
 }
 
-// The menu bar's buttons; Show (a file type) only on Biggest Files. When the
+// The menu bar's buttons; Show (a file type) only on Biggest Files, the page
+// buttons (`bare`: icons only) only in a folder shown in pages. When the
 // bar is wider than the panel (big interface sizes), fitMenuBar() first shows
 // the `opt` buttons as icons only, then drops the `pre` of the labels.
 // While the open list is empty only Rescan stays (and Show while it picks a
 // type, so another can be picked): there is nothing to select, sort or chart.
 function menuItems() {
-  const empty = !browseList().list.length;
+  const empty = !browseList().list.length, pages = paged(browseList().node);
   const items = empty ? [] : [
-    { label: () => (allSelected(selectable()) ? t('Unselect All') : S.tab === 4 ? t('Select All Safe') : t('Select All')), opt: true,
+    { label: () => (allSelected(selectable()) ? (pages ? t('Unselect Page') : t('Unselect All')) : pages ? t('Select Page') : S.tab === 4 ? t('Select All Safe') : t('Select All')), opt: !pages,  // its label says it is one page
       icon: () => (allSelected(selectable()) ? ICON.checked : ICON.box), run: selectAll },
     { pre: () => t('Sort:'), label: () => t(SORT_SHORT[S.sort]), icon: () => ICON.sort, run: chooseSort },
   ];
   if (S.tab === 1 && (!empty || S.btype)) items.push({ pre: () => t('Show:'), label: showLabel, icon: () => ICON.filter, run: chooseFileType });
   items.push({ label: () => t('Rescan'), opt: true, icon: () => ICON.rescan, run: () => refreshScan() });
-  // Last, so Right from Rescan reaches it: drawn at the right end of the bar.
+  if (pages) {
+    items.push({ label: () => t('Previous Page'), bare: true, icon: () => ICON.prev, run: () => stepPage(-1) },
+               { label: () => t('Next Page'), bare: true, icon: () => ICON.next, run: () => stepPage(1) });
+  }
+  // Last, so Right from the others reaches it: drawn at the right end of the bar.
   if (!empty) items.push({ corner: true, run: toggleChart });
   return items;
 }
@@ -1436,10 +1503,12 @@ function menuBar() {
   let corner = '';
   const bar = items.map((m, i) => {
     if (m.corner) { corner = chartSwitch(i); return ''; }
-    return `<div class="mbtn${m.opt ? ' opt' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}">
+    const btn = `<div class="mbtn${m.opt ? ' opt' : ''}${m.bare ? ' bare' : ''}${S.mfocus === i ? ' focus' : ''}" data-act="mbtn" data-i="${i}"`;
+    if (m.bare) return `${btn} title="${esc(m.label())}" aria-label="${esc(m.label())}"><span class="mico">${m.icon()}</span></div>`;
+    return `${btn}>
       <span class="mico">${m.icon()}</span><span class="mlab">${m.pre ? `<span class="mpre">${esc(m.pre())} </span>` : ''}${esc(m.label())}</span></div>`;
   }).join('');
-  return `<div class="abs menubar">${bar}</div>${corner}`;
+  return `<div class="abs menubar${items.some((m) => m.bare) ? ' pages' : ''}">${bar}</div>${corner}`;
 }
 
 // At the right end of the menu bar, level with it: the chart shown (Map or
@@ -1481,12 +1550,18 @@ function reveal(id, parentId) {
   openNode(parentId, id);
 }
 
-function addMark(item) {
-  for (const [k, m] of S.marked) if (m.path.startsWith(item.path + '/')) S.marked.delete(k);
+const addMark = (item) => addMarks([item]);
+function addMarks(items) {
+  // Nothing inside another selected folder stays selected on its own.
+  const paths = new Set(items.map((x) => x.path));
+  for (const k of [...S.marked.keys()]) if (insideAny(k, paths)) S.marked.delete(k);
   // Remember the folder it lives in, so the review screen can show it.
   const cur = isGamesTab() && S.gnode ? S.gnode : S.node;
-  const parentId = item.parentId != null ? item.parentId : cur ? cur.id : S.rootId;
-  S.marked.set(item.path, Object.assign({ parentId }, item));
+  for (const item of items) {
+    if (insideAny(item.path, paths)) continue;
+    const parentId = item.parentId != null ? item.parentId : cur ? cur.id : S.rootId;
+    S.marked.set(item.path, Object.assign({ parentId }, item));
+  }
 }
 
 // A game row selects (or unselects) all of its folders at once.
@@ -1562,7 +1637,7 @@ function openPart(p) {
 async function openGameNode(id, focusId, at) {
   const token = ++loadToken;
   let n;
-  try { n = await api('/api/node?id=' + id); } catch (e) {
+  try { n = await fetchNode(id, focusId, at); } catch (e) {
     if (token !== loadToken) return;
     if (scanLost(e)) return;
     if (e.status !== 404) toast(t('Could not open folder: {error}', { error: ts(e.message) }));
@@ -1570,15 +1645,14 @@ async function openGameNode(id, focusId, at) {
     return;
   }
   if (token !== loadToken || !S.gpart) return;
-  sortItems(n.children);
   S.gnode = n;
   S.hover = null;
   S.nfocus = 0;
   if (focusId != null) {
     const i = n.children.findIndex((c) => c.id === focusId);
     if (i >= 0) S.nfocus = i;
-  } else if (at) S.nfocus = rowAt(n.children, at);
-  S.nscroll = at && at.scroll != null ? at.scroll : Math.max(0, S.nfocus - (VIS >> 1));
+  } else if (at) S.nfocus = rowAt(n.children, at, n.offset);
+  S.nscroll = at && at.scroll != null ? at.scroll - n.offset : Math.max(0, S.nfocus - (VIS >> 1));
   clampList('nfocus', 'nscroll', n.children.length);
   render();
 }
@@ -1945,21 +2019,21 @@ function cancelMove() {
 // in each list. Taken before the change, while the selected items are listed.
 let keptPlace = null;
 async function keepPlace(list) {
-  const row = (fk, sk, item) => ({ name: item ? item.name : '', index: S[fk], scroll: S[sk] });
+  const row = (fk, sk, item, n) => ({ name: item ? item.name : '', index: S[fk] + (n ? n.offset : 0), scroll: S[sk] + (n ? n.offset : 0) });
   const b = S.biggest[S.bfocus];
   const k = {
-    path: S.node ? S.node.path : '', row: row('focus', 'scroll', S.node && S.node.children[S.focus]),
+    path: S.node ? S.node.path : '', row: row('focus', 'scroll', S.node && S.node.children[S.focus], S.node),
     brow: { name: b ? b.path : '', index: S.bfocus, scroll: S.bscroll },
     crow: { name: S.clean[S.cfocus] ? S.clean[S.cfocus].path : '', index: S.cfocus, scroll: S.cscroll },
-    gpath: S.gnode ? S.gnode.path : '', grow: row('nfocus', 'nscroll', S.gnode && S.gnode.children[S.nfocus]),
+    gpath: S.gnode ? S.gnode.path : '', grow: row('nfocus', 'nscroll', S.gnode && S.gnode.children[S.nfocus], S.gnode),
     up: {},  // folder path: the row there of the selected item an open folder is in
   };
   for (const p of [k.path, k.gpath]) {
     const m = p && list.find((x) => p === x.path || p.startsWith(x.path + '/'));
     if (!m || m.parentId == null || m.parentId < 0) continue;
     try {
-      const n = await api('/api/node?id=' + m.parentId);
-      k.up[n.path] = { index: Math.max(0, n.children.findIndex((c) => c.path === m.path)) };
+      const n = await fetchNode(m.parentId, m.id);
+      k.up[n.path] = { index: n.offset + Math.max(0, n.children.findIndex((c) => c.path === m.path)) };
     } catch (e) { /* its folder's first row then */ }
   }
   keptPlace = k;
@@ -2187,11 +2261,12 @@ function chooseSort() {
       if (f) S[focus] = list.indexOf(f);
       clampList(focus, scroll, list.length, vis);
     };
-    if (S.node) resort(S.node.children, 'focus', 'scroll');
-    if (S.gnode) resort(S.gnode.children, 'nfocus', 'nscroll');
+    // One page of a folder: the server sorts, once it is on screen (resortPage).
+    if (S.node && !paged(S.node)) resort(S.node.children, 'focus', 'scroll');
+    if (S.gnode && !paged(S.gnode)) resort(S.gnode.children, 'nfocus', 'nscroll');
     resort(S.biggest, 'bfocus', 'bscroll', BVIS);
     resort(S.gameList, 'gfocus', 'gscroll', GVIS);
-    for (const s of Object.values(S.gsaved)) if (s.gnode) sortItems(s.gnode.children);
+    for (const s of Object.values(S.gsaved)) if (s.gnode && !paged(s.gnode)) sortItems(s.gnode.children);
     saveSetting('sort', v).catch(() => { /* this visit only */ });
     render();
   });
@@ -2570,7 +2645,9 @@ function browseInput(a) {
   } else if (a === 'left') { goUp(); return; }
   else if (a === 'back') { if (S.node.parent >= 0) goUp(); else leaveScan(); return; }
   else if (a === 'mark') { toggleMark(f); return; }
+  const to = S.node.offset + S.focus;
   clampList('focus', 'scroll', n);
+  if (turnPage(to)) return;
   render();
 }
 
@@ -2588,7 +2665,9 @@ function gamesInput(a) {
       return;
     } else if (a === 'left' || a === 'back') { gameUp(); return; }
     else if (a === 'mark') { toggleMark(f); return; }
+    const to = n.offset + S.nfocus;
     clampList('nfocus', 'nscroll', n.children.length);
+    if (turnPage(to)) return;
     render();
     return;
   }
@@ -3826,6 +3905,7 @@ function scrollbar(first, total, vis = VIS, review = false) {
 }
 
 function renderBrowse() {
+  resortPage();
   const st = S.storage || {};
   let h = header(ts(st.name || ''), st.path || '', true) + '<div class="abs panel"></div>' + menuBar();
   if (S.tab === 0 && S.node) {
@@ -3983,10 +4063,13 @@ function crumbTitle(parts, tid, meta) {
 
 // A scanned folder's contents: Folders tab, or a game's folder in the Games tab.
 function folderPanel(n, fk, sk) {
-  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(tn(n.files, '{n} file', '{n} files'))}${sortMeta()}`);
-  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus === -1 && i === S[fk], 0, n.size), `${sk}:${n.path}`, false);
+  const last = n.offset + n.children.length;
+  const count = paged(n) ? t('{from}–{to} of {total} items', { from: fmtCount(n.offset + 1), to: fmtCount(last), total: fmtCount(n.total) })
+    : tn(n.files, '{n} file', '{n} files');
+  let h = crumbTitle(folderCrumbs(n), n.title, `${fmtSize(n.size)} &middot; ${esc(count)}${sortMeta(paged(n) ? n.sort : S.sort)}`);
+  h += wrapRows(n.children, fk, sk, VIS, (x, i) => row(x, i, S.mfocus === -1 && i === S[fk], 0, n.size), `${sk}:${n.path}:${n.offset}`, false);
   if (!n.children.length) h += `<div class="abs empty">${esc(t('Empty folder'))}</div>`;
-  h += scrollbar(S[sk], n.children.length);
+  h += scrollbar(n.offset + S[sk], n.total);
   buildChart(n);
   return h;
 }
