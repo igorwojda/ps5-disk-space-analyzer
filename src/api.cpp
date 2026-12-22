@@ -934,6 +934,26 @@ void FinishDeleteLocked() {
       (unsigned long long)g.result_errors);
 }
 
+// The scanned folder a move puts items in, or null when the scan does not show
+// what is inside it (another volume, also one mounted in the scanned tree).
+Node* MoveDestNodeLocked(const std::string& path) {
+  Node* n = FindNode(g.root, path);
+  return n && !n->isMount ? n : nullptr;
+}
+
+// Reads a folder's own size again after entries moved in or out: some file
+// systems grow and shrink a folder with its entries. Not what is inside it.
+void RefreshOwnSizeLocked(Node* dir) {
+  struct stat st;
+  if (lstat(dir->path().c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) return;
+  uint64_t size = DiskBytes(st);
+  for (const Node* c : dir->children) size += c->size;
+  int64_t d = (int64_t)size - (int64_t)dir->size;
+  if (!d) return;
+  for (Node* a = dir; a; a = a->parent) a->size = (uint64_t)std::max<int64_t>(0, (int64_t)a->size + d);
+  ResortUp(dir);
+}
+
 void FinishMoveLocked() {
   auto results = g.mover->Results();
   g.result_freed = g.mover->Moved();
@@ -943,22 +963,45 @@ void FinishMoveLocked() {
   g.result_notes = g.mover->Notes();
   g.result_saves_kept = 0;
   g.result_cancelled = g.mover->Cancelled();
-  Node* dest_scan = g.mover->TakeDestScan();
   g.mover.reset();
+  // The folder the items went to, when it is part of this scan.
+  Node* dest = MoveDestNodeLocked(g.move_dest);
+  std::vector<Node*> arrived;
+  std::unordered_set<Node*> left;  // folders items moved out of
   for (auto& res : results) {
     Node* n = res.node;
     if (res.gone) g.result_removed++;
+    if (res.arrived) {
+      g.index.Add(res.arrived);
+      arrived.push_back(res.arrived);
+    }
     if (!n) continue;  // on another volume: not in the tree
-    if (res.gone && n->parent) {
+    if (res.gone && n->parent) left.insert(n->parent);
+    if (res.renamed && dest) {  // the same files in another folder: keep their nodes and ids
+      Detach(n);
+      arrived.push_back(n);
+    } else if (res.gone && n->parent) {
       g.index.Remove(n);
       DetachAndFree(n);
     } else {
       ReplaceLocked(n, res.fresh);  // partly moved
     }
   }
-  // The folder the items went to, when it is part of this scan.
-  if (Node* d = FindNode(g.root, g.move_dest)) ReplaceLocked(d, dest_scan);
-  else delete dest_scan;
+  for (Node* dir : left) RefreshOwnSizeLocked(dir);
+  // After every item left its old place, so none is below what is dropped here.
+  for (Node* n : arrived) {
+    // An entry of that name was gone from the drive since the scan, or the
+    // item would not have moved there.
+    auto& in = dest->children;
+    auto old = std::find_if(in.begin(), in.end(), [&](const Node* c) { return c->name == n->name; });
+    if (old != in.end()) {
+      Node* stale = *old;
+      g.index.Remove(stale);
+      DetachAndFree(stale);
+    }
+    Attach(n, dest);
+  }
+  if (!arrived.empty()) RefreshOwnSizeLocked(dest);
   RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "move";
@@ -1455,7 +1498,7 @@ void ApiHandle(const Request& req, Response& res) {
       o << ",\"index\":" << g.mover->Index() << ",\"total\":" << g.mover->Total()
         << ",\"moved\":" << g.mover->Moved() << ",\"goal\":" << g.move_bytes
         << ",\"dest\":" << Str(g.move_dest) << ",\"current\":" << Str(g.mover->CurrentPath())
-        << ",\"cancelling\":" << (g.mover->Cancelled() ? "true" : "false");
+        << ",\"cancelling\":" << (g.mover->Cancelling() ? "true" : "false");
     o << ",\"result\":{\"op\":" << Str(g.result_op) << ",\"seq\":" << g.result_seq << ",\"freed\":" << g.result_freed
       << ",\"errors\":" << g.result_errors << ",\"removed\":" << g.result_removed
       << ",\"total\":" << g.result_total << ",\"savesKept\":" << g.result_saves_kept
@@ -1715,7 +1758,7 @@ void ApiHandle(const Request& req, Response& res) {
     }
     g.move_dest = dest;
     g.mover = std::make_unique<Mover>();
-    g.mover->Start(top, dest, FindNode(g.root, dest) != nullptr);
+    g.mover->Start(top, dest, MoveDestNodeLocked(dest) != nullptr);
     g.phase = Phase::Moving;
     Json(res, 200, "{\"ok\":true,\"count\":" + Num(top.size()) + "}");
   } else if (p == "/api/report/targets") {
