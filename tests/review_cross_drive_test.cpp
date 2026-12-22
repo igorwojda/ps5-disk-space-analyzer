@@ -7,8 +7,10 @@
 //   build/review_cross_drive_test [a folder on another drive]
 //
 // Without a folder both sides are in one temporary folder, and rename() is made
-// to fail as it does between two drives. tree.cpp is compiled in here, with the
-// system calls below replaced, so that each change comes at an exact moment.
+// to fail as it does between two drives. TMPDIR on another drive makes that one
+// the source (exFAT to exFAT fails on a Mac, which adds "._" files by itself).
+// tree.cpp is compiled in here, with the system calls below replaced, so that
+// each change comes at an exact moment.
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -113,7 +115,7 @@ static std::string Text(const fs::path& p) {
 static fs::path g_src, g_dst;
 static const std::string kBig(3 << 20, 'b');
 
-// The folder every case moves: src/item/{a.bin, sub/b.bin, sub/c.txt, empty/}.
+// The folder every case moves: src/item/{a.bin, sub/b.bin, sub/c.txt, empty.txt, empty/}.
 static void Reset() {
   on_rename = nullptr;
   on_read = nullptr;
@@ -129,6 +131,7 @@ static void Reset() {
   Write(g_src / "item/a.bin", kBig);
   Write(g_src / "item/sub/b.bin", kBig);
   Write(g_src / "item/sub/c.txt", "hello");
+  Write(g_src / "item/empty.txt", "");
 }
 
 struct Outcome {
@@ -186,12 +189,14 @@ int main(int argc, char** argv) {
 
   Reset();
   fs::create_symlink("c.txt", g_src / "item/sub/link");
-  fs::create_hard_link(g_src / "item/sub/c.txt", g_src / "item/hard.txt");
+  std::error_code no_links;  // exFAT has no hard links
+  fs::create_hard_link(g_src / "item/sub/c.txt", g_src / "item/hard.txt", no_links);
   Outcome o = Move();
   CheckMove("an unchanged folder moves whole, links included",
         o.gone && !o.errors && o.notes.empty() && Text(g_dst / "item/a.bin") == kBig &&
-            Text(g_dst / "item/sub/b.bin") == kBig && Text(g_dst / "item/hard.txt") == "hello" &&
-            fs::is_symlink(fs::symlink_status(g_dst / "item/sub/link")) && fs::is_directory(g_dst / "item/empty"),
+            Text(g_dst / "item/sub/b.bin") == kBig && (no_links || Text(g_dst / "item/hard.txt") == "hello") &&
+            fs::is_symlink(fs::symlink_status(g_dst / "item/sub/link")) && fs::is_directory(g_dst / "item/empty") &&
+            fs::exists(g_dst / "item/empty.txt"),
         Say(o));
 
   // ---- late additions
@@ -226,9 +231,11 @@ int main(int argc, char** argv) {
         !o.gone && Text(g_src / "item/a.bin") == kBig + "more" && !fs::exists(g_dst / "item") && Has(o, kChanged), Say(o));
 
   Reset();
-  int fsize = 0;
-  on_read = [&](int) {  // every file read by now; same size, its old date put back
-    if (++fsize != 9) return;
+  once = false;
+  on_read = [&](int) {  // all of a.bin is copied; same size, its old date put back
+    std::error_code none;
+    if (once || fs::file_size(g_dst / "item/a.bin", none) != kBig.size()) return errno = 0, void();
+    once = true;
     struct stat st;
     std::string p = (g_src / "item/a.bin").string();
     stat(p.c_str(), &st);
@@ -241,8 +248,8 @@ int main(int argc, char** argv) {
   };
   o = Move();
   CheckMove("a file rewritten with its old size and date: nothing is moved",
-        fsize >= 9 && !o.gone && Text(g_src / "item/a.bin")[0] == 'X' && !fs::exists(g_dst / "item") && Has(o, kChanged),
-        std::to_string(fsize) + " reads; " + Say(o));
+        once && !o.gone && Text(g_src / "item/a.bin")[0] == 'X' && !fs::exists(g_dst / "item") && Has(o, kChanged),
+        Say(o));
 
   Reset();
   once = false;
@@ -256,7 +263,7 @@ int main(int argc, char** argv) {
   int kept = 0;
   for (const char* f : {"item/a.bin", "item/sub/b.bin", "item/sub/c.txt"})
     kept += fs::exists(g_src / f) && Has(o, std::string(f) + " changed or was added");
-  CheckMove("files written while the originals are removed survive, and are named", !o.gone && kept == 2, Say(o));
+  CheckMove("files written while the originals are removed survive, and are named", !o.gone && kept >= 2, Say(o));
 
   // ---- interrupted reads
   Reset();

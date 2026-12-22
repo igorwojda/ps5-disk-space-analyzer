@@ -154,11 +154,15 @@ const SERVER_TEXT = [
   'Playden could not be told about game {game}: uninstall it in Playden too.',
   // {name}: a file's name. Something (an upload, an install) wrote it after the scan.
   '{name} changed since the scan, so it was not deleted. Scan again to check it.',
+  // {name}: a file's name. Part of it could not be read, by the scan or just now.
+  '{name} could not be checked completely, so it was not deleted. Scan again to check it.',
 
   // ---------------------------------------------------------------- src/tree.cpp: move notes
 
   // {name}: a file's name. Something (an upload, an install) wrote it after the scan.
   '{name} changed since the scan, so it was not moved. Scan again to check it.',
+  // {name}: a file's name. Part of it could not be read, by the scan or just now.
+  '{name} could not be checked completely, so it was not moved. Scan again to check it.',
   // A move to another drive copies first; {name} was written during the copy, so all of it stays.
   '{name} changed while it was copied, so it was not moved. Scan again to check it.',
   '{name} could not be copied completely, so it was not moved.',

@@ -155,6 +155,27 @@ static bool StartThread(pthread_t* t, void* (*fn)(void*), void* arg) {
   return ok;
 }
 
+// One entry as lstat saw it, in 8 bytes to keep big scans small: a hash of its
+// type, identity, size and modification time to the nanosecond. Never 0.
+static uint64_t StampOf(const struct stat& st) {
+#if defined(__APPLE__)
+  const struct timespec& m = st.st_mtimespec;
+#else
+  const struct timespec& m = st.st_mtim;
+#endif
+  // An empty file has no data to lose, and on exFAT no lasting number either.
+  bool empty = S_ISREG(st.st_mode) && st.st_size == 0;
+  uint64_t h = 0;
+  for (uint64_t v : {(uint64_t)(st.st_mode & S_IFMT), (uint64_t)st.st_dev, empty ? 0 : (uint64_t)st.st_ino,
+                     (uint64_t)st.st_size, (uint64_t)m.tv_sec, (uint64_t)m.tv_nsec}) {
+    h += v + 0x9e3779b97f4a7c15ull;  // splitmix64
+    h = (h ^ (h >> 30)) * 0xbf58476d1ce4e5b9ull;
+    h = (h ^ (h >> 27)) * 0x94d049bb133111ebull;
+    h ^= h >> 31;
+  }
+  return h ? h : 1;
+}
+
 // ---------------------------------------------------------------- Scanner
 
 Scanner::~Scanner() {
@@ -191,6 +212,7 @@ void* Scanner::ThreadMain(void* p) {
     root->size = DiskBytes(st);
     root->link = LinkOf(st);  // ScanSync of a file
     root->mtime = (int64_t)st.st_mtime;
+    root->stamp = StampOf(st);
     self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
     Log("walk %s: %s, %llu items, %d unreadable; %s", self->root_path_.c_str(),
         self->cancel_ ? "cancelled" : "done", (unsigned long long)self->items_.load(), self->errors_,
@@ -222,6 +244,7 @@ Node* Scanner::ScanSync(const std::string& path) {
     n->files = 1;
     n->link = LinkOf(st);
     n->mtime = (int64_t)st.st_mtime;
+    n->stamp = StampOf(st);
     return n;
   }
   Scanner s;
@@ -262,6 +285,7 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     n->name = nm;
     n->parent = dir;
     n->mtime = (int64_t)st.st_mtime;
+    n->stamp = StampOf(st);
     dir->children.push_back(n);
 
     if (S_ISDIR(st.st_mode)) {
@@ -304,27 +328,72 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
 
 namespace {
 
-// True when `path` (st: its lstat), or anything in it on the same volume, was
-// modified after `t`: the newest time the scan saw there, as Node::mtime
-// counts it.
-bool NewerInside(const std::string& path, const struct stat& st, int64_t t) {
-  if ((int64_t)st.st_mtime > t) return true;
-  if (!S_ISDIR(st.st_mode)) return false;
+enum class Check { kSame, kChanged, kUnverified };
+
+// Compares `path` (st: its lstat) and everything in it on the same volume with
+// `n`, its node: each entry with its own stamp, so one entry's date never hides
+// a change in another. kUnverified: part of it could not be read, now or by
+// the scan. Holds one pointer per entry of the folders it is in, no paths.
+Check CompareInside(const std::string& path, const struct stat& st, const Node* n) {
+  if (n->error || !n->stamp) return Check::kUnverified;
+  if (StampOf(st) != n->stamp) return Check::kChanged;
+  if (!S_ISDIR(st.st_mode)) return Check::kSame;
+  std::vector<const Node*> kids(n->children.begin(), n->children.end());
+  std::sort(kids.begin(), kids.end(), [](const Node* a, const Node* b) { return a->name < b->name; });
   DIR* d = opendir(path.c_str());
-  if (!d) return false;
-  bool newer = false;
-  while (!newer) {
+  if (!d) return Check::kUnverified;
+  Check result = Check::kSame;
+  size_t seen = 0;
+  while (result == Check::kSame) {
+    errno = 0;
     struct dirent* e = readdir(d);
-    if (!e) break;
+    if (!e) {
+      if (errno) result = Check::kUnverified;
+      else if (seen < kids.size()) result = Check::kChanged;  // an entry is gone
+      break;
+    }
     if (!std::strcmp(e->d_name, ".") || !std::strcmp(e->d_name, "..")) continue;
-    std::string p = path + "/" + e->d_name;
+    seen++;
+    auto it = std::lower_bound(kids.begin(), kids.end(), e->d_name,
+                               [](const Node* a, const char* name) { return a->name < name; });
+    if (it == kids.end() || (*it)->name != e->d_name) {
+      result = Check::kChanged;  // added since the scan
+      break;
+    }
+    std::string p = Join(path, e->d_name);
     struct stat cs;
-    if (lstat(p.c_str(), &cs) != 0) continue;
-    if ((int64_t)cs.st_mtime > t) newer = true;
-    else if (S_ISDIR(cs.st_mode) && cs.st_dev == st.st_dev) newer = NewerInside(p, cs, t);
+    if (lstat(p.c_str(), &cs) != 0) result = errno == ENOENT ? Check::kChanged : Check::kUnverified;
+    // Another volume is never deleted or moved with the folder it is in. One
+    // the scan skipped on this volume has contents nobody looked at.
+    else if ((*it)->isMount) result = cs.st_dev != st.st_dev ? Check::kSame : Check::kUnverified;
+    else result = CompareInside(p, cs, *it);
   }
   closedir(d);
-  return newer;
+  return result;
+}
+
+// Whether `path` is still what the scan saw. Without a node (another volume),
+// or for a mounted volume, there is nothing to compare with: kSame. So is a
+// path that is gone.
+Check CompareWithScan(const std::string& path, const Node* n) {
+  struct stat st;
+  if (!n || n->isMount) return Check::kSame;
+  if (lstat(path.c_str(), &st) != 0) return errno == ENOENT ? Check::kSame : Check::kUnverified;
+  return CompareInside(path, st, n);
+}
+
+// Why an item was left in place; `done`: "deleted" or "moved".
+std::string KeptNote(const std::string& name, Check check, const char* done) {
+  return name + (check == Check::kChanged ? " changed since the scan" : " could not be checked completely") +
+         ", so it was not " + done + ". Scan again to check it.";
+}
+
+// A new scan of an item left in place. One that failed the check stays
+// unverified (stamp 0) until the drive is scanned again, as its note says.
+Node* Rescan(const std::string& path, Check check) {
+  Node* fresh = Scanner::ScanSync(path);
+  if (check != Check::kSame) fresh->stamp = 0;
+  return fresh;
 }
 
 bool Gone(const std::string& path) {
@@ -360,7 +429,6 @@ Deleter::~Deleter() {
 void Deleter::Start(const std::vector<Target>& targets, const std::vector<DeletePlan>& plans) {
   for (const Target& t : targets) {
     targets_.push_back(t.node);
-    mtimes_.push_back(t.node && !t.node->isMount ? t.node->mtime : 0);
     paths_.push_back(t.path);
   }
   plans_ = plans;
@@ -453,13 +521,12 @@ void* Deleter::ThreadMain(void* p) {
       keep = !all;
     }
     // Plain files and folders changed since the scan: an upload or install may be writing them.
-    if (!keep && plan.uninstall.empty() && plan.uninstall_update.empty() && plan.addon_title.empty() &&
-        self->mtimes_[i] > 0) {
-      struct stat now_st;
-      if (lstat(path.c_str(), &now_st) == 0 && NewerInside(path, now_st, self->mtimes_[i])) {
-        Log("delete: changed since the scan, kept %s", path.c_str());
-        self->notes_.push_back(path.substr(path.find_last_of('/') + 1) +
-                               " changed since the scan, so it was not deleted. Scan again to check it.");
+    Check check = Check::kSame;
+    if (!keep && plan.uninstall.empty() && plan.uninstall_update.empty() && plan.addon_title.empty()) {
+      check = CompareWithScan(path, self->targets_[i]);
+      if (check != Check::kSame) {
+        Log("delete: %s, kept %s", check == Check::kChanged ? "changed since the scan" : "not verified", path.c_str());
+        self->notes_.push_back(KeptNote(path.substr(path.find_last_of('/') + 1), check, "deleted"));
         keep = true;
       }
     }
@@ -472,7 +539,7 @@ void* Deleter::ThreadMain(void* p) {
       self->notes_.push_back("Playden could not be told about game " + plan.playden_forget +
                              ": uninstall it in Playden too.");
     // Partly deleted: scan what is left here, not while the tree is locked.
-    Node* fresh = !gone && self->targets_[i] ? Scanner::ScanSync(path) : nullptr;
+    Node* fresh = !gone && self->targets_[i] ? Rescan(path, check) : nullptr;
     self->results_.push_back({self->targets_[i], gone, fresh});
   }
   self->done_ = true;
@@ -570,13 +637,6 @@ void Mover::SetCurrent(const std::string& path) {
 
 namespace {
 
-// True when `path`, or anything in it, was modified after `scanned` (a Node's
-// mtime; 0: not known, never changed).
-bool ChangedSince(const std::string& path, int64_t scanned) {
-  struct stat st;
-  return scanned > 0 && lstat(path.c_str(), &st) == 0 && NewerInside(path, st, scanned);
-}
-
 // The access and modification times of `st`, for futimes and utimes: the
 // console's libkernel has those, not futimens or utimensat.
 void TimesOf(const struct stat& st, struct timeval tv[2]) {
@@ -635,7 +695,9 @@ Mover::Stamp::Stamp(const struct stat& st)
 }
 
 bool Mover::Stamp::SameEntry(const Stamp& o) const {
-  return dev == o.dev && ino == o.ino && (mode & S_IFMT) == (o.mode & S_IFMT);
+  // As in StampOf: an empty file has no lasting number on exFAT.
+  bool empty = S_ISREG(mode) && size == 0 && o.size == 0;
+  return dev == o.dev && (ino == o.ino || empty) && (mode & S_IFMT) == (o.mode & S_IFMT);
 }
 
 bool Mover::Stamp::Unchanged(const Stamp& o) const {
@@ -771,25 +833,32 @@ void* Mover::ThreadMain(void* p) {
     size_t slash = t.path.find_last_of('/');
     std::string name = slash == std::string::npos ? t.path : t.path.substr(slash + 1);
     std::string dst = Join(self->dest_, name.c_str());
-    int64_t scanned = t.node && !t.node->isMount ? t.node->mtime : 0;
+    Check check = Check::kSame;
     auto changed = [&]() {
-      Log("move: changed since the scan, kept %s", t.path.c_str());
-      self->notes_.push_back(name + " changed since the scan, so it was not moved. Scan again to check it.");
+      check = CompareWithScan(t.path, t.node);
+      return check != Check::kSame;
+    };
+    auto note_changed = [&]() {
+      Log("move: %s, kept %s", check == Check::kChanged ? "changed since the scan" : "not verified", t.path.c_str());
+      self->notes_.push_back(KeptNote(name, check, "moved"));
     };
     bool renamed = false, copied = false;
+    uint64_t stamp = 0;
     struct stat st;
     if (lstat(dst.c_str(), &st) == 0) {  // never overwrite
       Log("move: %s already exists", dst.c_str());
       self->errors_++;
-    } else if (ChangedSince(t.path, scanned)) {
+    } else if (changed()) {
       // An upload or install may be writing it.
-      changed();
+      note_changed();
     } else if (self->cancel_) {  // while its dates were checked
       self->stopped_ = true;
       self->results_.push_back({t.node, false, nullptr});
       continue;
     } else if (rename(t.path.c_str(), dst.c_str()) == 0) {
       renamed = true;
+      // Checked just above; moving it may change its own number or date.
+      if (lstat(dst.c_str(), &st) == 0) stamp = StampOf(st);
       self->moved_ += t.size;
     } else if (errno == EXDEV && lstat(t.path.c_str(), &st) == 0) {
       // Another volume: copy all of it to the drive, then remove the original.
@@ -807,6 +876,7 @@ void* Mover::ThreadMain(void* p) {
         copied = self->RemoveCopy(entries);  // what stays there is scanned below
         self->moved_ = before;
         if (self->changed_) {
+          check = Check::kChanged;
           self->notes_.push_back(name + " changed while it was copied, so it was not moved. Scan again to check it.");
         } else if (!cancelled) {
           self->notes_.push_back(name + " could not be copied completely, so it was not moved.");
@@ -819,13 +889,13 @@ void* Mover::ThreadMain(void* p) {
     }
     bool gone = lstat(t.path.c_str(), &st) != 0 && errno == ENOENT;
     // Left in place or partly moved: scan what is left here, not while the tree is locked.
-    Node* fresh = !gone && t.node ? Scanner::ScanSync(t.path) : nullptr;
+    Node* fresh = !gone && t.node ? Rescan(t.path, check) : nullptr;
     Node* arrived = nullptr;
     if (self->scan_dest_ && (copied || (renamed && !t.node))) {
       arrived = Scanner::ScanSync(dst);
       arrived->name = name;  // a child of the destination, not a root
     }
-    self->results_.push_back({t.node, gone, fresh, renamed, arrived});
+    self->results_.push_back({t.node, gone, fresh, renamed, arrived, stamp});
   }
   self->done_ = true;
   return nullptr;
