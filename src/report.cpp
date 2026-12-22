@@ -217,7 +217,7 @@ void EmitCleanup(std::string& o, const ReportDrive& in) {
       o += ",\"safe\":";
       o += c.safe ? "true" : "false";
       o += ",\"reason\":";
-      JStr(o, c.reason);
+      JStr(o, c.Reason());
       std::string title = c.title.empty() ? "" : LookupGame(c.title, "").title;
       if (!title.empty()) {
         o += ",\"title\":";
