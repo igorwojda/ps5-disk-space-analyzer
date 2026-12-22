@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <queue>
@@ -654,7 +655,168 @@ bool SyncDir(const std::string& path) {
   return ok;
 }
 
+// The names in a folder. False when it could not be read to its end: readdir
+// returns null for an error too, which must not pass for a shorter list.
+bool ListNames(const std::string& path, std::vector<std::string>* names) {
+  DIR* d = opendir(path.c_str());
+  if (!d) return false;
+  int error = 0;
+  for (;;) {
+    errno = 0;
+    struct dirent* e = readdir(d);
+    if (!e) {
+      error = errno;
+      break;
+    }
+    const char* nm = e->d_name;
+    if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
+    names->push_back(nm);
+  }
+  closedir(d);
+  if (error) Log("move: cannot list %s: %s", path.c_str(), std::strerror(error));
+  errno = error;
+  return error == 0;
+}
+
+int64_t Nanoseconds(const struct timespec& t) { return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
+
 }  // namespace
+
+Mover::Stamp::Stamp(const struct stat& st)
+    : dev((uint64_t)st.st_dev), ino((uint64_t)st.st_ino), size((uint64_t)st.st_size), mode((uint32_t)st.st_mode),
+      links((uint64_t)st.st_nlink) {
+#if defined(__APPLE__)
+  mtime = Nanoseconds(st.st_mtimespec);
+  ctime = Nanoseconds(st.st_ctimespec);
+#else
+  mtime = Nanoseconds(st.st_mtim);
+  ctime = Nanoseconds(st.st_ctim);
+#endif
+}
+
+bool Mover::Stamp::SameEntry(const Stamp& o) const {
+  // As in StampOf: an empty file has no lasting number on exFAT.
+  bool empty = S_ISREG(mode) && size == 0 && o.size == 0;
+  return dev == o.dev && (ino == o.ino || empty) && (mode & S_IFMT) == (o.mode & S_IFMT);
+}
+
+bool Mover::Stamp::Unchanged(const Stamp& o) const {
+  return SameEntry(o) && size == o.size && mtime == o.mtime && ctime == o.ctime;
+}
+
+// True when what is at the entry's destination is what the copy made there. The
+// date may differ by 2 seconds: exFAT rounds it when it writes it to the drive.
+bool Mover::OwnsCopy(const Copied& c) {
+  struct stat st;
+  if (!c.made || lstat(c.dst.c_str(), &st) != 0) return false;
+  Stamp now(st);
+  if (!now.SameEntry(c.copy)) return false;
+  return S_ISDIR(st.st_mode) || (now.size == c.copy.size && std::llabs(now.mtime - c.copy.mtime) <= 2000000000);
+}
+
+// After the copy, before anything is removed: true when every entry is still
+// what was copied, with nothing added, and its copy is still there.
+bool Mover::Verify(const std::vector<Copied>& copied) {
+  for (const Copied& c : copied) {
+    if (cancel_) return false;
+    struct stat st;
+    if (lstat(c.src.c_str(), &st) != 0 || !Stamp(st).Unchanged(c.source)) {
+      Log("move: changed while it was copied: %s", c.src.c_str());
+      changed_ = true;
+      return false;
+    }
+    if (!OwnsCopy(c)) {
+      Log("move: the copy changed or is gone: %s", c.dst.c_str());
+      return false;
+    }
+    if (!S_ISDIR(st.st_mode)) continue;
+    // Some file systems (FAT) leave a folder's date alone when an entry is added.
+    std::vector<std::string> names;
+    if (!ListNames(c.src, &names)) return false;
+    if (names.size() != c.children) {
+      Log("move: entries added or removed while it was copied: %s", c.src.c_str());
+      changed_ = true;
+      return false;
+    }
+  }
+  return true;
+}
+
+// Removes the originals of a verified copy, contents before their folder, each
+// checked again first. Folders only go once empty (rmdir), so what was added
+// since stays. What stays is named in the notes.
+void Mover::RemoveOriginals(const std::vector<Copied>& copied) {
+  const size_t kNamed = 20;  // notes per moved item: a read-only drive keeps them all
+  std::set<std::string> left;
+  size_t kept = 0;
+  bool failed = false;
+  auto keep = [&](const std::string& path, const char* why) {
+    left.insert(path);
+    if (++kept > kNamed) return;
+    Log("move: kept: %s%s", path.c_str(), why);
+    notes_.push_back(path + why);
+  };
+  const char* kChanged = " changed or was added during the move, so it was kept in its old place.";
+  const char* kFailed = " was copied but could not be removed from its old place.";
+  for (size_t i = copied.size(); i-- > 0;) {
+    const Copied& c = copied[i];
+    struct stat st;
+    if (lstat(c.src.c_str(), &st) != 0) {
+      if (errno == ENOENT) continue;  // removed by something else
+      failed = true;
+      keep(c.src, kFailed);
+      continue;
+    }
+    Stamp now(st);
+    if (S_ISDIR(c.source.mode)) {
+      // Its dates changed as its contents went: only what it is counts.
+      if (!now.SameEntry(c.source) || !OwnsCopy(c)) {
+        keep(c.src, kChanged);
+        continue;
+      }
+      if (rmdir(c.src.c_str()) == 0) continue;
+      int error = errno;
+      std::vector<std::string> names;
+      if ((error != ENOTEMPTY && error != EEXIST) || !ListNames(c.src, &names) || names.empty()) {
+        failed = true;
+        keep(c.src, kFailed);
+        continue;
+      }
+      for (const std::string& nm : names) {
+        std::string p = Join(c.src, nm.c_str());
+        if (!left.count(p)) keep(p, kChanged);
+      }
+      left.insert(c.src);
+      continue;
+    }
+    // Removing one hard link sets the change time of the others.
+    if (c.source.links > 1) now.ctime = c.source.ctime;
+    if (!now.Unchanged(c.source) || !OwnsCopy(c)) {
+      keep(c.src, kChanged);
+    } else if (unlink(c.src.c_str()) != 0 && errno != ENOENT) {
+      failed = true;
+      keep(c.src, kFailed);
+    }
+  }
+  if (kept > kNamed) notes_.push_back("More items in " + copied[0].src + " were kept in their old place.");
+  if (failed) errors_++;
+}
+
+// Removes what a copy made at its destination, and nothing else: an entry
+// something else put there, or changed since, stays. True when something did.
+bool Mover::RemoveCopy(const std::vector<Copied>& copied) {
+  bool left = false;
+  for (size_t i = copied.size(); i-- > 0;) {
+    const Copied& c = copied[i];
+    struct stat st;
+    if (!c.made || (lstat(c.dst.c_str(), &st) != 0 && errno == ENOENT)) continue;
+    if (OwnsCopy(c) && (S_ISDIR(c.copy.mode) ? rmdir(c.dst.c_str()) : unlink(c.dst.c_str())) == 0) continue;
+    Log("move: left at the destination: %s", c.dst.c_str());
+    left = true;
+  }
+  if (left) notes_.push_back("Part of the unfinished copy was left at " + copied[0].dst + ".");
+  return left;
+}
 
 void* Mover::ThreadMain(void* p) {
   LogThread("move");
@@ -701,21 +863,25 @@ void* Mover::ThreadMain(void* p) {
     } else if (errno == EXDEV && lstat(t.path.c_str(), &st) == 0) {
       // Another volume: copy all of it to the drive, then remove the original.
       uint64_t before = self->moved_;
-      bool ok = self->Copy(t.path, dst, (uint64_t)st.st_dev) && SyncDir(self->dest_);
-      bool cancelled = !ok && self->cancel_;
-      // Written while it was copied: the copy may hold a half-written file.
-      bool written = ok && changed();
-      if (cancelled) self->stopped_ = true;
-      if (ok && !written) {
+      std::vector<Copied> entries;
+      self->changed_ = false;
+      if (self->Copy(t.path, dst, (uint64_t)st.st_dev, &entries) && SyncDir(self->dest_) && self->Verify(entries)) {
         copied = true;
-        if (!RemoveTree(t.path)) self->errors_++;
+        self->RemoveOriginals(entries);
       } else {
+        bool cancelled = self->cancel_;
+        if (cancelled) self->stopped_ = true;
         Log("move: copy of %s %s, removing the partial copy", t.path.c_str(),
-            cancelled ? "cancelled" : written ? "changed meanwhile" : "failed");
-        RemoveTree(dst);
+            self->changed_ ? "changed meanwhile" : cancelled ? "cancelled" : "failed");
+        copied = self->RemoveCopy(entries);  // what stays there is scanned below
         self->moved_ = before;
-        if (written) note_changed();
-        else if (!cancelled) self->errors_++;
+        if (self->changed_) {
+          check = Check::kChanged;
+          self->notes_.push_back(name + " changed while it was copied, so it was not moved. Scan again to check it.");
+        } else if (!cancelled) {
+          self->notes_.push_back(name + " could not be copied completely, so it was not moved.");
+          self->errors_++;
+        }
       }
     } else {
       Log("move: %s: %s", t.path.c_str(), std::strerror(errno));
@@ -736,28 +902,36 @@ void* Mover::ThreadMain(void* p) {
 }
 
 // Copies `src` to `dst` with its dates, each file and folder flushed to the
-// drive. False when anything failed, or Cancel() was called.
-bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
+// drive, and adds every entry to `copied`, a folder before its contents. False
+// when anything failed or changed meanwhile (changed_), or Cancel() was called.
+bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev, std::vector<Copied>* copied) {
   if (cancel_) return false;
   struct stat st;
-  if (lstat(src.c_str(), &st) != 0) return false;
+  if (lstat(src.c_str(), &st) != 0) {
+    changed_ = errno == ENOENT;  // listed a moment ago
+    return false;
+  }
   SetCurrent(src);
+  size_t at = copied->size();
+  copied->push_back({src, dst, Stamp(st)});
+  // Notes what was made at `dst`, so that a rollback removes only that.
+  auto made = [&]() {
+    struct stat ds;
+    if (lstat(dst.c_str(), &ds) != 0) return false;
+    (*copied)[at].copy = Stamp(ds);
+    (*copied)[at].made = true;
+    return true;
+  };
   struct timeval times[2];
   TimesOf(st, times);
   if (S_ISDIR(st.st_mode)) {
     if ((uint64_t)st.st_dev != dev) return false;  // a volume mounted inside
-    if (mkdir(dst.c_str(), (st.st_mode & 07777) | 0700) != 0) return false;
-    DIR* d = opendir(src.c_str());
-    if (!d) return false;
+    if (mkdir(dst.c_str(), (st.st_mode & 07777) | 0700) != 0 || !made()) return false;
     std::vector<std::string> names;
-    while (struct dirent* e = readdir(d)) {
-      const char* nm = e->d_name;
-      if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
-      names.push_back(nm);
-    }
-    closedir(d);
+    if (!ListNames(src, &names)) return false;
+    (*copied)[at].children = names.size();
     for (auto& nm : names)
-      if (!Copy(Join(src, nm.c_str()), Join(dst, nm.c_str()), dev)) return false;
+      if (!Copy(Join(src, nm.c_str()), Join(dst, nm.c_str()), dev, copied)) return false;
     // Last: adding the entries above set the folder's date to now.
     if (utimes(dst.c_str(), times) != 0)
       Log("move: dates of %s: %s", dst.c_str(), std::strerror(errno));
@@ -770,15 +944,22 @@ bool Mover::Copy(const std::string& src, const std::string& dst, uint64_t dev) {
     buf[n] = 0;
     // Dated now: lutimes is not in the console's libkernel, and an unknown
     // system call would stop the app.
-    return symlink(buf, dst.c_str()) == 0;  // its folder's sync writes it
+    return symlink(buf, dst.c_str()) == 0 && made();  // its folder's sync writes it
   }
   if (!S_ISREG(st.st_mode)) return false;
-  return CopyFile(src, dst, st);
+  return CopyFile(st, &(*copied)[at]);
 }
 
-bool Mover::CopyFile(const std::string& src, const std::string& dst, const struct stat& st) {
-  int in = open(src.c_str(), O_RDONLY);
+bool Mover::CopyFile(const struct stat& st, Copied* entry) {
+  const std::string &src = entry->src, &dst = entry->dst;
+  int in = open(src.c_str(), O_RDONLY | O_NOFOLLOW);
   if (in < 0) return false;
+  struct stat is;
+  if (fstat(in, &is) != 0 || !Stamp(is).Unchanged(entry->source)) {
+    changed_ = true;
+    close(in);
+    return false;
+  }
   int out = open(dst.c_str(), O_WRONLY | O_CREAT | O_EXCL, (st.st_mode & 07777) | 0600);
   if (out < 0) {
     close(in);
@@ -787,7 +968,7 @@ bool Mover::CopyFile(const std::string& src, const std::string& dst, const struc
   // Flushed every so often too, not only at the end: the progress then shows
   // what is on the drive, and a big file's last flush does not take minutes.
   const uint64_t kSyncEvery = 128ull << 20;
-  uint64_t unsynced = 0;
+  uint64_t unsynced = 0, total = 0;
   std::vector<char> buf(1 << 20);
   bool ok = true;
   while (ok) {
@@ -813,9 +994,22 @@ bool Mover::CopyFile(const std::string& src, const std::string& dst, const struc
       moved_ += (uint64_t)w;
     }
     unsynced += (uint64_t)n;
+    total += (uint64_t)n;
     if (ok && unsynced >= kSyncEvery) {
       if (fsync(out) != 0) ok = false;
       unsynced = 0;
+    }
+  }
+  if (ok) {
+    if (fstat(in, &is) != 0) {
+      ok = false;
+    } else if (!Stamp(is).Unchanged(entry->source)) {
+      changed_ = true;
+      ok = false;
+    } else if (total != entry->source.size) {
+      Log("move: read %llu of %llu bytes of %s", (unsigned long long)total,
+          (unsigned long long)entry->source.size, src.c_str());
+      ok = false;
     }
   }
   close(in);
@@ -827,6 +1021,15 @@ bool Mover::CopyFile(const std::string& src, const std::string& dst, const struc
       Log("move: fsync %s: %s", dst.c_str(), std::strerror(errno));
       ok = false;
     }
+  }
+  // Even of a failed copy: it is this one to remove. Taken now, as exFAT
+  // numbers a file by its first block, which an empty file does not have.
+  struct stat os;
+  if (fstat(out, &os) == 0) {
+    entry->copy = Stamp(os);
+    entry->made = true;
+  } else {
+    ok = false;
   }
   if (close(out) != 0) ok = false;
   return ok;
