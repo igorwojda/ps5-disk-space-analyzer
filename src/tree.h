@@ -30,7 +30,7 @@ struct Node {
   uint64_t files = 0;            // regular files (and links) inside, incl. self
   int64_t mtime = 0;             // newest modification time inside, incl. self (Unix seconds)
   uint64_t stamp = 0;            // the entry itself as scanned (StampOf in tree.cpp); 0: not known
-  uint32_t id = 0;               // its number in the Index; never reused, even by a later scan
+  uint32_t id = 0;               // its number in the Index; never reused by a later scan of the same run
   std::unique_ptr<HardLink> link;  // only for a file with other hard links
   bool isDir = false;
   bool isMount = false;          // another volume mounted here; not descended
@@ -43,7 +43,8 @@ struct Node {
 
 // id -> node, so the web UI can refer to nodes by number. Ids keep counting
 // up across Clear(), so an id the page still holds from an earlier scan finds
-// nothing instead of whatever now has the same number.
+// nothing instead of whatever now has the same number. They start over when the
+// app restarts: requests that change files also name the scan (/api/status "scan").
 class Index {
  public:
   void Add(Node* subtree);
