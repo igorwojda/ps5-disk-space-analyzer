@@ -42,6 +42,8 @@
 // (github.com/phantomptr/ps5upload, payload/src/cleanup_rules.c).
 #pragma once
 
+#include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -52,9 +54,15 @@
 struct CleanItem {
   Node* node = nullptr;
   bool safe = false;
-  std::string reason;  // shown under the name
+  std::string reason;  // why, with kGameNameMark for the name of `named`: show Reason()
   std::string title;   // the game's title ID it belongs to, or ""
+  std::string named;   // the game's title ID the reason names, or ""
+
+  // Shown under the name. The game's name is looked up now: it may have come
+  // in (from online) since the item was found.
+  std::string Reason() const;
 };
+const char kGameNameMark = '\x01';
 
 // Playden's library (<data>/playden/runtime-state/installs.json): the
 // installs it has ready, which count as installed.
@@ -69,7 +77,37 @@ PlaydenLibrary ReadPlaydenLibrary();
 // Exposed for tests: the library in an installs.json's text.
 PlaydenLibrary ParsePlaydenLibrary(const std::string& json);
 
-std::vector<CleanItem> FindCleanup(Node* root, const std::vector<GameTotal>& games, const PlaydenLibrary& playden);
+// What a result of FindCleanup depends on besides the tree, the games and the
+// console's library: when it no longer holds.
+struct CleanupInputs {
+  int64_t until = INT64_MAX;                 // the first time an age limit or an "untouched for" changes
+  std::map<std::string, std::string> files;  // packages read in the tree, as they were (StatText)
+};
+
+std::vector<CleanItem> FindCleanup(Node* root, const std::vector<GameTotal>& games, const PlaydenLibrary& playden,
+                                   CleanupInputs* inputs = nullptr);
+
+// The last FindCleanup result, kept while nothing it was worked out from has
+// changed: the page asks every 1.5 seconds while games are counted or names
+// come in, and a walk of the whole tree holds the lock every request needs.
+// Checking reads only the state (stat) of the installed titles' files, of
+// Playden's and Kraken Mount's lists and of the packages found in the tree.
+class CleanupCache {
+ public:
+  // tree_key: changes with the tree, the games and the saves setting. The
+  // items point into the tree: Clear() before freeing it without a new key.
+  // renewed: they were worked out again.
+  const std::vector<CleanItem>& Items(Node* root, const std::vector<GameTotal>& games, const std::string& tree_key,
+                                      bool* renewed);
+  void Clear() { *this = CleanupCache(); }
+
+ private:
+  bool valid_ = false;
+  std::string tree_key_, outside_;
+  int64_t made_ = 0;
+  CleanupInputs inputs_;
+  std::vector<CleanItem> items_;
+};
 
 // Exposed for tests: the title ID in a package's header (content ID at 0x40
 // of a "\x7FCNT" package), or "".
