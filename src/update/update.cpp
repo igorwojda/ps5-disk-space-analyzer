@@ -209,3 +209,8 @@ bool StartUpdate(std::string* err) {
   }
   return true;
 }
+
+bool UpdateInstalling() {
+  std::lock_guard<std::mutex> lock(g.mu);
+  return Busy();
+}
