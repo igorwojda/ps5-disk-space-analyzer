@@ -63,32 +63,22 @@ foreach(entry ${WEB_ASSETS})
     COMMENT "Embedding ${src}")
   list(APPEND ASSET_SOURCES ${out})
   string(APPEND ASSET_DECLS "extern const unsigned char ${sym}[];\nextern const size_t ${sym}_len;\n")
-  string(APPEND ASSET_ROWS "  {\"${url}\", \"${mime}\", ${sym}, 0},\n")
+  string(APPEND ASSET_ROWS "  {\"${url}\", \"${mime}\", ${sym}, ${sym}_len},\n")
   math(EXPR i "${i} + 1")
 endforeach()
+# The table is filled in before main() and never written again: every request thread
+# reads it without a lock.
 file(WRITE ${GEN}/web_assets_table.cpp.in
   "#include <cstring>\n#include \"web_assets.h\"\n"
   "extern \"C\" {\n${ASSET_DECLS}}\n"
-  "static Asset g_assets[] = {\n${ASSET_ROWS}};\n"
-  "static const size_t* g_lens[] = {\n")
-set(i 0)
-foreach(entry ${WEB_ASSETS})
-  file(APPEND ${GEN}/web_assets_table.cpp.in "  &asset_${i}_len,\n")
-  math(EXPR i "${i} + 1")
-endforeach()
-file(APPEND ${GEN}/web_assets_table.cpp.in
-  "};\n"
+  "static const Asset g_assets[] = {\n${ASSET_ROWS}};\n"
   "const Asset* FindAsset(const char* path) {\n"
-  "  for (size_t i = 0; i < sizeof g_assets / sizeof g_assets[0]; i++) {\n"
-  "    g_assets[i].size = *g_lens[i];\n"
-  "    if (!std::strcmp(g_assets[i].path, path)) return &g_assets[i];\n"
-  "  }\n"
+  "  for (const Asset& a : g_assets)\n"
+  "    if (!std::strcmp(a.path, path)) return &a;\n"
   "  return nullptr;\n"
   "}\n"
   "const Asset* AssetAt(size_t i) {\n"
-  "  if (i >= sizeof g_assets / sizeof g_assets[0]) return nullptr;\n"
-  "  g_assets[i].size = *g_lens[i];\n"
-  "  return &g_assets[i];\n"
+  "  return i < sizeof g_assets / sizeof g_assets[0] ? &g_assets[i] : nullptr;\n"
   "}\n")
 configure_file(${GEN}/web_assets_table.cpp.in ${GEN}/web_assets_table.cpp COPYONLY)
 
