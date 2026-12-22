@@ -99,7 +99,7 @@ std::string UninstallAddon(const std::string&, const std::string&) { return ""; 
 bool AskPlaydenToForget(const std::string&) { return true; }
 
 static int failed = 0;
-static void Check(const std::string& name, bool ok, const std::string& detail = "") {
+static void CheckMove(const std::string& name, bool ok, const std::string& detail = "") {
   std::printf("%s%s%s\n", ok ? "ok   " : "FAIL ", name.c_str(), ok ? "" : (" -- " + detail).c_str());
   failed += !ok;
 }
@@ -158,7 +158,7 @@ static bool SourceWhole() {
 }
 // Everything kept in its place, no copy left behind.
 static void CheckKept(const std::string& name, const Outcome& o, const std::string& note, uint64_t errors) {
-  Check(name, !o.gone && SourceWhole() && !fs::exists(g_dst / "item") && o.moved == 0 && o.errors == errors &&
+  CheckMove(name, !o.gone && SourceWhole() && !fs::exists(g_dst / "item") && o.moved == 0 && o.errors == errors &&
                   (note.empty() ? o.notes.empty() : Has(o, note)), Say(o));
 }
 // Runs `f` once, at the `n`th read.
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
   fs::create_symlink("c.txt", g_src / "item/sub/link");
   fs::create_hard_link(g_src / "item/sub/c.txt", g_src / "item/hard.txt");
   Outcome o = Move();
-  Check("an unchanged folder moves whole, links included",
+  CheckMove("an unchanged folder moves whole, links included",
         o.gone && !o.errors && o.notes.empty() && Text(g_dst / "item/a.bin") == kBig &&
             Text(g_dst / "item/sub/b.bin") == kBig && Text(g_dst / "item/hard.txt") == "hello" &&
             fs::is_symlink(fs::symlink_status(g_dst / "item/sub/link")) && fs::is_directory(g_dst / "item/empty"),
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
   AtRead(2, [] { Write(g_src / "item/late.txt", "late"); });
   o = Move();
   CheckKept("a file added during the copy: nothing is moved", o, kChanged, 0);
-  Check("... and the added file is still there", Text(g_src / "item/late.txt") == "late");
+  CheckMove("... and the added file is still there", Text(g_src / "item/late.txt") == "late");
 
   Reset();
   bool once = false;
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
     Write(g_src / "item/new/deep/x", "x");
   };
   o = Move();
-  Check("files added while the originals are removed survive, and are named",
+  CheckMove("files added while the originals are removed survive, and are named",
         !o.gone && Text(g_src / "item/sub/late.txt") == "late" && Text(g_src / "item/new/deep/x") == "x" &&
             !fs::exists(g_src / "item/a.bin") && Text(g_dst / "item/a.bin") == kBig &&
             Has(o, "item/sub/late.txt changed or was added") && Has(o, "item/new changed or was added"), Say(o));
@@ -222,7 +222,7 @@ int main(int argc, char** argv) {
     for (const char* f : {"item/a.bin", "item/sub/b.bin", "item/sub/c.txt"}) std::ofstream(g_src / f, std::ios::app) << "more";
   });
   o = Move();
-  Check("a file written during the copy: nothing is moved",
+  CheckMove("a file written during the copy: nothing is moved",
         !o.gone && Text(g_src / "item/a.bin") == kBig + "more" && !fs::exists(g_dst / "item") && Has(o, kChanged), Say(o));
 
   Reset();
@@ -240,7 +240,7 @@ int main(int argc, char** argv) {
     errno = 0;
   };
   o = Move();
-  Check("a file rewritten with its old size and date: nothing is moved",
+  CheckMove("a file rewritten with its old size and date: nothing is moved",
         fsize >= 9 && !o.gone && Text(g_src / "item/a.bin")[0] == 'X' && !fs::exists(g_dst / "item") && Has(o, kChanged),
         std::to_string(fsize) + " reads; " + Say(o));
 
@@ -256,7 +256,7 @@ int main(int argc, char** argv) {
   int kept = 0;
   for (const char* f : {"item/a.bin", "item/sub/b.bin", "item/sub/c.txt"})
     kept += fs::exists(g_src / f) && Has(o, std::string(f) + " changed or was added");
-  Check("files written while the originals are removed survive, and are named", !o.gone && kept == 2, Say(o));
+  CheckMove("files written while the originals are removed survive, and are named", !o.gone && kept == 2, Say(o));
 
   // ---- interrupted reads
   Reset();
@@ -284,7 +284,7 @@ int main(int argc, char** argv) {
   AtRead(3, [] { g_mover->Cancel(); });
   o = Move();
   CheckKept("cancel during the copy: nothing is moved", o, "", 0);
-  Check("... and it counts as cancelled", o.cancelled);
+  CheckMove("... and it counts as cancelled", o.cancelled);
 
   Reset();
   lists = 0;
@@ -297,7 +297,7 @@ int main(int argc, char** argv) {
   Reset();
   on_unlink = [](const std::string&) { g_mover->Cancel(); };
   o = Move();
-  Check("cancel once the originals are being removed: the move finishes",
+  CheckMove("cancel once the originals are being removed: the move finishes",
         o.gone && !o.errors && Text(g_dst / "item/a.bin") == kBig, Say(o));
 
   // ---- undoing a copy
@@ -307,7 +307,7 @@ int main(int argc, char** argv) {
     Write(fs::path(dst) / "theirs.txt", "theirs");
   };
   o = Move();
-  Check("a folder of the same name made meanwhile is not removed",
+  CheckMove("a folder of the same name made meanwhile is not removed",
         !o.gone && SourceWhole() && Text(g_dst / "item/theirs.txt") == "theirs" && o.errors == 1, Say(o));
 
   Reset();
@@ -317,7 +317,7 @@ int main(int argc, char** argv) {
     errno = reads == 3 ? EIO : 0;
   };
   o = Move();
-  Check("undoing a copy keeps a file something else put in it, and says so",
+  CheckMove("undoing a copy keeps a file something else put in it, and says so",
         !o.gone && SourceWhole() && Text(g_dst / "item/theirs.txt") == "theirs" && !fs::exists(g_dst / "item/a.bin") &&
             !fs::exists(g_dst / "item/sub") && Has(o, kLeft), Say(o));
 
@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
     return true;
   };
   o = Move();
-  Check("undoing a copy keeps a file that replaced a copied one",
+  CheckMove("undoing a copy keeps a file that replaced a copied one",
         !o.gone && SourceWhole() && Text(g_dst / "item/a.bin") == "theirs" && Has(o, kLeft), Say(o));
 
   // ---- same drive
@@ -337,7 +337,7 @@ int main(int argc, char** argv) {
     Reset();
     cross = false;
     o = Move();
-    Check("a move within a drive still renames", o.gone && !o.errors && Text(g_dst / "item/a.bin") == kBig, Say(o));
+    CheckMove("a move within a drive still renames", o.gone && !o.errors && Text(g_dst / "item/a.bin") == kBig, Say(o));
   }
 
   fs::remove_all(tmpl);
