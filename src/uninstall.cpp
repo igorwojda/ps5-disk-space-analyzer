@@ -228,6 +228,27 @@ bool AllDigits(const std::string& s, size_t from, size_t max) {
   return true;
 }
 
+#if !defined(__PROSPERO__)
+// What $DSA_UNINSTALL_RESULT makes a computer's simulated title uninstall do
+// (for testing): "refuse" removes nothing, "timeout" fails with only the update
+// removed so far, "partial" succeeds but leaves the add-ons behind.
+bool SimulatedResult(const char* result) {
+  const char* want = std::getenv("DSA_UNINSTALL_RESULT");
+  return want && !std::strcmp(want, result);
+}
+#endif
+
+std::string UninstallUnfinished(const std::string& id) {
+  return "The console has not finished uninstalling " + id + " yet. Scan again in a minute to check.";
+}
+
+std::string UninstallRefused(const std::string& id, int err) {
+  char msg[128];
+  std::snprintf(msg, sizeof msg, "The console refused to uninstall %s (0x%08X). Nothing of it was deleted.",
+                id.c_str(), (unsigned)err);
+  return msg;
+}
+
 // What Playden's request file takes for a game: a Steam app ID, gog-<id> or local-<uuid>.
 bool IsRequestWord(const std::string& w) {
   if (AllDigits(w, 0, 20)) return true;
@@ -401,17 +422,17 @@ std::string UninstallTitle(const std::string& id) {
   Log("uninstall %s: starting", id.c_str());
   int err = AsInstaller([&] { return sceAppInstUtilAppUnInstall(id.c_str()); });
   Log("uninstall %s: 0x%08X", id.c_str(), err);
-  if (err) {
-    char msg[128];
-    std::snprintf(msg, sizeof msg, "The console refused to uninstall %s (0x%08X). Nothing of it was deleted.",
-                  id.c_str(), (unsigned)err);
-    return msg;
-  }
-  if (WaitGone(id, "/app/")) return "";
-  return "The console has not finished uninstalling " + id + " yet. Scan again in a minute to check.";
+  if (err) return UninstallRefused(id, err);
+  return WaitGone(id, "/app/") ? "" : UninstallUnfinished(id);
 #else
   // A computer has no system to ask: remove what the console would.
-  for (const std::string& p : SystemFolders(Console(), id)) RemoveTree(p);
+  if (SimulatedResult("refuse")) return UninstallRefused(id, -1);
+  if (SimulatedResult("timeout")) {
+    for (const std::string& p : UpdateFolders(Console(), id)) RemoveTree(p);
+    return UninstallUnfinished(id);
+  }
+  for (const std::string& p : SystemFolders(Console(), id))
+    if (!SimulatedResult("partial") || p.find("/addcont/") == std::string::npos) RemoveTree(p);
   Log("uninstall %s (simulated)", id.c_str());
   return TitleListed(id) ? "Could not remove " + id + "." : "";
 #endif
@@ -488,6 +509,13 @@ bool AskPlaydenToForget(const std::string& game) {
   ok = close(fd) == 0 && ok;
   Log("playden request \"uninstall %s\": %s", game.c_str(), ok ? "written" : "failed");
   return ok;
+}
+
+bool GoesWithUninstall(const std::string& raw, const DeletePlan& plan) {
+  const std::string path = Canonical(raw);
+  auto holds = [&](const std::string& dir) { return HasPrefix(path, dir); };
+  return std::any_of(plan.system_removes.begin(), plan.system_removes.end(), holds) ||
+         std::any_of(plan.also.begin(), plan.also.end(), holds);
 }
 
 std::string RemovedWithTitle(const std::string& raw) {
