@@ -20,6 +20,7 @@
 #include <unordered_set>
 
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "app_identity.h"
@@ -67,8 +68,7 @@ struct State {
   bool result_cancelled = false;          // a move stopped by /api/move/cancel
   std::string error;  // last scan error
   time_t scanned = 0;  // when the scan finished
-  // Which scan the node ids belong to: a new scan numbers its nodes from 0
-  // again, so an id from an earlier one would name another file.
+  // Which scan of this run the node ids belong to (see ScanTokenLocked).
   int scan_seq = 0;
   // Games tab: every game's folders on every volume, counted on their own thread.
   std::unique_ptr<GameScanner> game_scanner;
@@ -678,13 +678,30 @@ std::vector<PathTarget> SelectedLocked(const Request& req, bool cut = false) {
   return top;
 }
 
+// Names the scan the node ids belong to, across restarts too: the scan count
+// and the ids both start over with each run, so either alone would let an old
+// selection name another file. Opaque to clients, safe in a URL as it is.
+std::string ScanTokenLocked() {
+  static const std::string launch = [] {
+    std::string id = AppLaunchId();
+    if (IsUuidV8(id)) return id;
+    // No launch ID could be made ("unknown" in every such run): the start time.
+    struct timespec ts = {};
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return "t" + std::to_string((long long)ts.tv_sec) + "." + std::to_string(ts.tv_nsec) + "." +
+           std::to_string((long long)getpid());
+  }();
+  return launch + "-" + std::to_string(g.scan_seq);
+}
+
 // True when a request names nodes by id but not as the current scan's
-// (scan=N from /api/status): another device rescanned since it selected them.
+// (scan from /api/status): the drive was scanned again, or the app
+// restarted, since they were selected.
 bool StaleIdsLocked(const Request& req) {
   auto it = req.query.find("ids");
   if (it == req.query.end() || it->second.empty()) return false;
   auto s = req.query.find("scan");
-  return s == req.query.end() || s->second != std::to_string(g.scan_seq);
+  return s == req.query.end() || s->second != ScanTokenLocked();
 }
 
 void StaleError(Response& res) {
@@ -1089,6 +1106,23 @@ bool ReportNamesIn(const State::ReportJob& j) {
   return !AppGameNames().Pending() || time(nullptr) >= j.names_until;
 }
 
+// The app's scan is about to be forgotten: a report still waiting to write it
+// takes the tree over, as if it had scanned the drive itself.
+void KeepRootForReportLocked() {
+  auto* j = g.report.get();
+  if (!j) return;
+  for (size_t i : j->from_root) {  // one at most: a drive is in the scope once
+    if (g.storage.path != j->scope[i].path) continue;
+    j->current = i;
+    j->named = g.root;
+    j->named_storage = j->scope[i];
+    j->named_scanned = g.scanned;
+    g.root = nullptr;
+    j->from_root.clear();
+    return;
+  }
+}
+
 // Next step of the report: take a finished drive, start the next one, and
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
@@ -1115,7 +1149,7 @@ void PollReportLocked() {
   if (!j->from_root.empty() && g.phase == Phase::Ready && ReportNamesIn(*j)) {
     for (size_t i : j->from_root) {
       if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned, &g.games});
-      else j->todo.push_back(i);  // scanned again or forgotten meanwhile
+      else j->todo.push_back(i);  // scanned again meanwhile
     }
     j->from_root.clear();
   }
@@ -1407,7 +1441,9 @@ void ApiHandle(const Request& req, Response& res) {
     o << "{\"phase\":\"" << PhaseName(g.phase) << "\"";
     if (g.phase == Phase::Scanning) o << ",\"storage\":" << StorageJson(g.scan_storage);
     else if (g.root) o << ",\"storage\":" << StorageJson(g.storage);
-    if (g.root) o << ",\"root\":" << g.root->id << ",\"rootSize\":" << g.root->size << ",\"scan\":" << g.scan_seq;
+    if (g.root)
+      o << ",\"root\":" << g.root->id << ",\"rootSize\":" << g.root->size
+        << ",\"scan\":" << Str(ScanTokenLocked());
     if (g.scanner)
       o << ",\"items\":" << g.scanner->Items() << ",\"bytes\":" << g.scanner->Bytes()
         << ",\"current\":" << Str(g.scanner->CurrentPath());
@@ -1468,6 +1504,7 @@ void ApiHandle(const Request& req, Response& res) {
   } else if (p == "/api/forget" && req.method == "POST") {
     // Back on Home: the scan is dropped, so reopening the app stays on Home.
     if (g.phase == Phase::Ready) {
+      KeepRootForReportLocked();
       delete g.root;
       g.root = nullptr;
       g.index.Clear();
