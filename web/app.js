@@ -727,7 +727,7 @@ const S = {
   scan: null,         // progress while scanning / deleting
   reportBack: 'home', // screen to return to once the report is made
   resultSeq: 0,
-  scanSeq: 0,         // the server's scan the node ids on screen belong to
+  scanId: '',         // the server's scan the node ids on screen belong to
   update: null,       // GET /api/update: a newer release, and progress while installing it
 };
 
@@ -1148,7 +1148,14 @@ async function enterBrowse(st, place) {
   S.node = null;  // its ids are from the last scan; a key press before the new list loads must not use them
   S.tab = 0;
   S.resultSeq = st.result ? st.result.seq : 0;
-  S.scanSeq = st.scan || 0;
+  // Nothing listed or selected from another scan may be sent as this one's:
+  // after a restart its ids name other files.
+  S.scanId = st.scan || '';
+  S.marked.clear();
+  S.hover = null;
+  S.biggest = [];
+  // The titles stay until they are counted again, for the tabs; their ids go.
+  for (const g of S.allGames) for (const p of g.parts) if (p.id != null) p.id = -1;
   S.screen = 'browse';
   S.mfocus = -1;
   S.game = S.gpart = S.gnode = null;
@@ -1316,7 +1323,12 @@ async function watchScan() {
   let st;
   try { st = await api('/api/status'); } catch (e) { st = null; }  // still starting
   scanWatching = false;
-  if (st && st.phase === 'idle' && (S.screen === 'browse' || S.screen === 'review')) scanLost({ status: 404, message: 'no scan' });
+  if (!st || restorePlace || (S.screen !== 'browse' && S.screen !== 'review')) return;
+  if (st.phase === 'idle') scanLost({ status: 404, message: 'no scan' });
+  // Another scan already took its place (another device's, maybe after a restart).
+  else if (st.phase === 'ready' && st.scan !== S.scanId) {
+    await reloadStale('The drive was scanned again since these items were selected. Select them again.');
+  }
 }
 setInterval(watchScan, STORAGE_POLL_MS);
 
@@ -1608,6 +1620,7 @@ function openReview() {
 function askDelete() {
   const list = markedList();
   if (!list.length) return;
+  const scanId = S.scanId;  // the scan the list is from, whatever is open when it is confirmed
   // Every distinct warning: an uninstall through the console must not hide
   // behind another item's note.
   // A game being uninstalled takes its update, add-ons and home screen info
@@ -1629,15 +1642,15 @@ function askDelete() {
     warning: warns.slice(0, 3).map((w) => (w === 'Game saves are selected: they will be deleted for good.' ? t(w) : ts(w))).join('\n'),
     buttons: [t('Cancel'), t('Hold to Delete')],
     cancel: 0, hold: 1, focus: 1, danger: true,
-    onChoose: (i) => { if (i === 1) runDelete(list); },
+    onChoose: (i) => { if (i === 1) runDelete(list, scanId); },
   });
 }
 
-async function runDelete(list) {
+async function runDelete(list, scanId) {
   // Scanned items go by id; game folders on other volumes by path.
   const ids = list.filter((m) => typeof m.id === 'number').map((m) => m.id);
   const paths = list.filter((m) => typeof m.id !== 'number').map((m) => m.path);
-  const body = 'scan=' + S.scanSeq + '&ids=' + ids.join(',') + '&paths=' + encodeURIComponent(paths.join('\n'));
+  const body = 'scan=' + encodeURIComponent(scanId) + '&ids=' + ids.join(',') + '&paths=' + encodeURIComponent(paths.join('\n'));
   // The progress screen first: a press while the request is out must not act
   // on the list being deleted (Cross on the review list opens Folders).
   const back = S.screen;
@@ -1814,7 +1827,7 @@ async function runMove(list, dest, destName, onStart, from, paste) {
   } else {
     const ids = list.filter((m) => typeof m.id === 'number').map((m) => m.id);
     const paths = list.filter((m) => typeof m.id !== 'number').map((m) => m.path);
-    body += '&scan=' + S.scanSeq + '&ids=' + ids.join(',') + '&paths=' + encodeURIComponent(paths.join('\n'));
+    body += '&scan=' + encodeURIComponent(S.scanId) + '&ids=' + ids.join(',') + '&paths=' + encodeURIComponent(paths.join('\n'));
   }
   // Only a move to another storage frees space on the source.
   const src = from && S.storages.find((x) => x.path === from.path);
@@ -1999,13 +2012,13 @@ async function reloadAfterChange(st) {
   else if (S.gnode) openGameNode(S.gnode.id);
 }
 
-// Another device scanned again since this one selected: the ids on screen name
-// other files now. Drop the selection and show the new scan at the same place.
+// The drive was scanned again since this page listed it (by another device, or
+// after a restart): the ids on screen name other files now. Drop the selection
+// and show the new scan at the same place. Cut items stay: they go by path.
 async function reloadStale(message) {
+  if (S.marked.size) toast(ts(message));
   S.marked.clear();
-  S.clip = null;
   dialogs.dismiss();
-  toast(ts(message));
   let st;
   try { st = await api('/api/status'); } catch (e) { st = null; }
   if (st && st.phase === 'ready' && st.storage) await enterBrowse(st, currentPlace());

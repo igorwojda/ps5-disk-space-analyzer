@@ -430,7 +430,7 @@ def main():
             if not ok:
                 failures.append('delete: %s (notes: %s)' % (what, notes))
 
-        # Ids from an earlier scan, sent with the new scan's number (a mark
+        # Ids from an earlier scan, sent with the new scan's name (a mark
         # pressed while the page loads the new list), delete nothing: ids are
         # never reused, so they cannot name a different item now.
         old = [x['id'] for x in items]
@@ -444,7 +444,7 @@ def main():
         except urllib.error.HTTPError as e:
             refused = e.code == 400
         kept = sorted(os.path.join(d, n) for d, _, ns in os.walk(console.user) for n in ns) == on_disk
-        ok = scan > before and refused and kept
+        ok = scan != before and refused and kept
         print('%s rescan: ids from the last scan delete nothing' % ('ok  ' if ok else 'FAIL'))
         if not ok:
             failures.append('rescan: old ids (scan %s -> %s) refused=%s, files kept=%s' % (before, scan, refused, kept))
