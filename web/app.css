@@ -635,13 +635,36 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 :root[data-theme="contrast"] .sbtn.focus { box-shadow: var(--btn-ring), 0 0 0 7px #000; }
 
 /* ---------------------------------------------------------------- about */
+/* The app on the left, the support page's QR code on the right. */
+.dlg.about { display: flex; width: auto; }
+.about-info { width: calc(580px + 300px * var(--fs)); min-width: 880px; display: flex; flex-direction: column; }
+.about-info .btns { margin-top: auto; padding-top: 34px; }
+.about-support { width: calc(410px * var(--fs)); min-width: 410px; margin-left: 60px; display: flex; flex-direction: column; align-items: center; }
+.about-support p { margin: 20px 0; font-size: calc(26px * var(--fs)); line-height: 1.3; text-align: center; color: var(--info); }
+/* A button like Close beside it, but its text says it is a link. */
+.support-link { flex: none; width: 100%; margin-top: auto; font-size: calc(26px * var(--fs)); color: var(--size); text-decoration: underline; text-underline-offset: 4px; }
+.support-link:not(.focus) { background: none; box-shadow: none; }
+.support-link.focus { color: var(--text); }
+/* The code: 41 modules of 10 px, white margin included, in every theme and at
+   every Interface Size. Only the icon in its centre moves, for 2 s (app.js
+   supportQr): a beam goes round and lights the slices, then the heart pops in.
+   The end of each animation is the plain drawing. */
+.sqr { flex: none; width: 410px; height: 410px; }
+.sqr .beam { opacity: 0; }
+.sqr .seg, .sqr .beam, .sqr .pop { transform-origin: 0 0; }
+.sqr.play .seg { animation: qr-seg .35s calc(var(--d) + var(--t0, 0s)) ease-out both; }
+.sqr.play .beam { animation: qr-beam 1.6s var(--t0, 0s) linear both; }
+.sqr.play .pop { animation: qr-pop .5s calc(1.5s + var(--t0, 0s)) cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes qr-seg { 0% { opacity: .16; transform: scale(.94); } 55% { opacity: 1; transform: scale(1.07); } to { opacity: 1; transform: scale(1); } }
+@keyframes qr-beam { 0% { opacity: 1; transform: rotate(0deg); } 90% { opacity: 1; } to { opacity: 0; transform: rotate(360deg); } }
+@keyframes qr-pop { from { transform: scale(0); } to { transform: scale(1); } }
 .about h2 { display: flex; align-items: center; gap: 20px; margin-bottom: 10px; }
 .about .ver { padding: 4px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-size: calc(22px * var(--fs)); font-weight: 700; }
-.about .tagline { margin: 0 0 28px; color: var(--info); }
+.about .tagline { margin: 0 0 28px; line-height: 1.2; color: var(--info); }
 .about-grid { display: grid; grid-template-columns: auto 1fr; column-gap: 36px; row-gap: 14px;
   padding: 24px 0; border-top: 2px solid rgba(255, 255, 255, .12); border-bottom: 2px solid rgba(255, 255, 255, .12); }
 .about-grid .k { font-size: calc(24px * var(--fs)); color: var(--dim); text-transform: uppercase; letter-spacing: .06em; align-self: center; }
-.about-grid .v { font-size: calc(28px * var(--fs)); color: var(--text); overflow-wrap: anywhere; }
+.about-grid .v { font-size: calc(28px * var(--fs)); line-height: 1.2; color: var(--text); overflow-wrap: anywhere; }
 .about-grid .v a { color: var(--size); text-decoration: underline; text-underline-offset: 4px; }
 .about-grid .v a:hover { color: var(--text); }
 .dlg-link a { color: var(--size); text-decoration: underline; text-underline-offset: 4px; }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The web UI in a real browser (Chrome, through Playwright) against the desktop build:
 // the page can leave for another origin (PS5-139), and the status bar shows when a
-// development build was made (PS5-162).
+// development build was made (PS5-162), and About's QR code and link both lead to the
+// support page, by controller too (PS5-63).
 //
 //   (cd tests && npm ci) && node tests/web_test.mjs build-desktop/disk-space-analyzer
 import { createRequire } from 'node:module';
@@ -84,6 +85,60 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(1000);
   check('a Cross press that lands on a link does not open it', page.url() === appUrl, `went to ${page.url()}`);
+
+  // About: the QR code as drawn, read back, during its motion and after it.
+  const SUPPORT_URL = 'https://igorwojda.com/support/da/';
+  await page.context().route(SUPPORT_URL, (r) => r.fulfill({ contentType: 'text/html', body: 'support' }));
+  await open();
+  await page.addScriptTag({ path: createRequire(join(HERE, 'package.json')).resolve('jsqr') });
+  const readQr = async () => {
+    const png = (await page.locator('.sqr svg').screenshot()).toString('base64');
+    return page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      return code && code.data;
+    }, png);
+  };
+  const playing = () => page.evaluate(() => document.querySelector('.sqr').classList.contains('play'));
+  const focused = () => page.evaluate(() => S.dialog && S.dialog.buttons[S.dialog.focus]);
+  await page.evaluate(() => openAbout());
+  check('the QR code plays when About opens', await playing(), 'no motion class');
+  let read = await readQr();
+  check('the QR code leads to the support page while it plays', read === SUPPORT_URL, read);
+  // A redraw goes on from where the motion got to.
+  await page.keyboard.press('ArrowLeft');
+  const at = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sqr')).getPropertyValue('--t0')));
+  check('moving the focus does not start the motion again', at < 0 || !await playing(), `--t0 is ${at}`);
+  await page.waitForFunction(() => !document.querySelector('.sqr').classList.contains('play'));
+  read = await readQr();
+  check('the QR code leads to the support page when it is still', read === SUPPORT_URL, read);
+  const href = await page.getAttribute('.support-link', 'href');
+  check('the link leads where the QR code does', href === SUPPORT_URL, href);
+
+  // The link by controller: Right from Close, opened with Cross; About stays open.
+  await page.evaluate(() => { dialogs.dismiss(); openAbout(); });
+  check('About opens on Close', await focused() === 'Close', await focused());
+  await page.keyboard.press('ArrowRight');
+  check('Right from Close reaches the link', await page.locator('.support-link.focus').count() === 1, await focused());
+  const popup = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
+  await page.keyboard.press('Enter');
+  const opened = await popup;
+  check('Cross on the link opens the support page', !!opened && opened.url() === SUPPORT_URL, opened && opened.url());
+  check('About stays open under it', await focused() === 'igorwojda.com/support/da', await focused());
+  if (opened) await opened.close();
+  await page.keyboard.press('Escape');
+  check('Circle closes About', await focused() === null, await focused());
+
+  // Less motion asked for: the finished picture at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => openAbout());
+  check('with reduced motion the QR code is still', !await playing(), 'it plays');
 } finally {
   await browser.close();
   app.kill();

@@ -659,9 +659,37 @@ const ABOUT = [
 
 function openAbout() {
   showDialog({
-    title: 'Disk Space Analyzer', custom: 'about', buttons: [t('Check for Updates'), t('Close')], cancel: 1, focus: 1,
-    onChoose: (i) => { if (i === 0) checkUpdateManually(); },
+    title: 'Disk Space Analyzer', custom: 'about', cancel: 1, focus: 1, stay: 2,
+    buttons: [t('Check for Updates'), t('Close'), SUPPORT.url.replace(/^https:\/\/|\/$/g, '')],
+    onChoose: (i) => {
+      if (i === 0) checkUpdateManually();
+      if (i === 2) $('#dialog .support-link').click();
+    },
   });
+}
+
+// The QR code in About plays its 2 s motion once each time About opens (app.css
+// .sqr.play). Without the class it is the finished picture, so anything missing
+// or failing here leaves that. A redraw (the focus moved) carries the motion on
+// from where it got to, with a negative delay.
+const SUPPORT_MS = 2000;
+let supportTimer = 0;
+function supportQr(d) {
+  let play = '';
+  try {
+    if (d.playedAt == null && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        CSS.supports('animation-fill-mode', 'both') && CSS.supports('transform', 'rotate(1deg)')) {
+      d.playedAt = performance.now();
+      clearTimeout(supportTimer);
+      supportTimer = setTimeout(() => {
+        const el = $('#dialog .sqr');
+        if (el) el.classList.remove('play');
+      }, SUPPORT_MS + 200);
+    }
+    const ms = Math.round(performance.now() - d.playedAt);
+    if (d.playedAt != null && ms < SUPPORT_MS) play = ` play" style="--t0:${-ms}ms`;
+  } catch (e) { /* the finished picture */ }
+  return `<div class="sqr${play}">${SUPPORT.qr}</div>`;
 }
 
 // ================================================================ state
@@ -2311,7 +2339,7 @@ const dialogs = createDialogs({
   check: CHECK,
   // Read on each draw: the language may change, or load after the start.
   text: () => ({
-    type: t('keyboard|Type'), hold: t('Hold to Confirm'), choose: t('Choose'), ok: t('OK'),
+    type: t('keyboard|Type'), hold: t('Hold to Confirm'), open: t('Open'), choose: t('Choose'), ok: t('OK'),
     select: t('Select'), close: t('Close'), back: t('Back'), move: t('navigate|Move'),
   }),
   noteHtml: (n) => noteHtml(n),
@@ -4143,12 +4171,15 @@ function aboutHtml(d) {
   // Values without a link are names or N_ text (the license): t() leaves a name as it is.
   const rows = ABOUT.map(([k, v, href]) => `<div class="k">${esc(t(k))}</div><div class="v">${
     href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(t(v))}</div>`).join('');
-  const btns = d.buttons.map((b, i) =>
-    `<div class="btn${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(b)}</span></div>`).join('');
-  return `<div class="dlg about"><h2>${esc(d.title)}${ver}</h2>
+  const btn = (i, tag, cls) =>
+    `<${tag} class="btn${cls}${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(d.buttons[i])}</span>`;
+  return `<div class="dlg about"><div class="about-info"><h2>${esc(d.title)}${ver}</h2>
     <p class="tagline">${esc(t('See what fills your PS5 storage and free up space safely.'))}</p>
     <div class="about-grid">${rows}</div>
-    <div class="btns">${btns}</div></div>`;
+    <div class="btns">${btn(0, 'div', '')}</div>${btn(1, 'div', '')}</div></div></div>
+    <div class="about-support">${supportQr(d)}
+    <p>${esc(t('This app is free. If you like it, scan to support it.'))}</p>
+    ${btn(d.stay, `a href="${esc(SUPPORT.url)}" target="_blank" rel="noopener"`, ' support-link')}</a></div></div>`;
 }
 
 // ================================================================ status bar

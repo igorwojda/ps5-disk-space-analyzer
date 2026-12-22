@@ -25,6 +25,8 @@
 //   icons              markup before each button's label (trusted, not text)
 //   hold               the index of a button that needs Cross held for holdMs
 //                      to confirm (it fills left to right); danger: in red
+//   stay               the index of a button that leaves the dialog open (a link):
+//                      onChoose gets it like any other
 //   warning, error     a note above the buttons; error: shown red
 //   input              {value, placeholder, type, max, lower}: a text field
 //                      above the buttons; onChoose reads d.input.value
@@ -50,8 +52,8 @@
 //   suppressClicks(ms) drop the browser's clicks for ms
 //   holdMs             how long a hold button is held (1200)
 //   crossGlyph, check  markup: the Cross glyph on a hold button, the current choice's check
-//   text()             the labels, translated: {type, hold, choose, ok, select, close, back,
-//                      move} for the hints, ok also the button of a dialog given none
+//   text()             the labels, translated: {type, hold, open, choose, ok, select, close,
+//                      back, move} for the hints, ok also the button of a dialog given none
 //   noteHtml(note)     one of d.notes as markup (optional)
 //   custom(d)          the whole box of a custom dialog as markup (optional)
 //   slideState(root), playSlides(root, before)  animate the focus moving (optional)
@@ -67,7 +69,7 @@ function createDialogs(o) {
   let crossHeld = false;
 
   function show(d) {
-    d = Object.assign({ lines: [], warning: '', buttons: [o.text().ok], cancel: 0, hold: -1, focus: 0, vertical: false }, d);
+    d = Object.assign({ lines: [], warning: '', buttons: [o.text().ok], cancel: 0, hold: -1, stay: -1, focus: 0, vertical: false }, d);
     d.id = ++seq;
     d.shown = (d.vertical || d.cols) && d.buttons.length > 2 && d.cancel === d.buttons.length - 1 ? d.buttons.length - 1 : d.buttons.length;
     d.focus = Math.min(d.focus, d.shown - 1);
@@ -100,7 +102,7 @@ function createDialogs(o) {
   // The hints bar while it is open: its buttons.
   function hints() {
     const d = cur, n = d.shown, x = o.text();
-    const cross = d.focus < 0 ? x.type : d.focus === d.hold ? x.hold : d.vertical || d.cols ? x.choose : n === 1 ? x.ok : x.select;
+    const cross = d.focus < 0 ? x.type : d.focus === d.hold ? x.hold : d.focus === d.stay ? x.open : d.vertical || d.cols ? x.choose : n === 1 ? x.ok : x.select;
     const circle = d.custom || d.shown < d.buttons.length ? x.close : x.back;
     return o.hint('cross', cross, 'confirm') + o.hint('circle', circle, 'back') + (n > 1 ? o.hint('dpad', x.move) : '');
   }
@@ -220,6 +222,10 @@ function createDialogs(o) {
       o.render();
     } else if (a === 'back') {
       close(d.cancel);
+    } else if (a === 'confirm' && d.focus === d.stay) {
+      // Still open for the click the browser makes of Cross's release: it would pick the button again.
+      if (crossHeld) o.suppressClicks(1000);
+      if (d.onChoose) d.onChoose(d.focus, d);
     } else if (a === 'confirm' && d.focus !== d.hold) {
       close(d.focus);
     }
