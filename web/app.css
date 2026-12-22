@@ -259,6 +259,10 @@ svg { display: block; }
 .mbtn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .menubar.fit1 .mbtn.opt { padding: 0 calc(18px * var(--fs)); }
 .menubar.fit1 .mbtn.opt .mlab, .menubar.fit2 .mpre { display: none; }
+/* A folder shown in pages: arrows only, and tighter once space is short, so Select Page keeps its label. */
+.mbtn.bare { padding: 0 calc(18px * var(--fs)); }
+.menubar.pages.fit2 .mbtn { padding: 0 calc(12px * var(--fs)); }
+.menubar.pages.fit2 .mbtn + .mbtn { margin-left: 8px; }
 .mbtn .mlab { margin-left: calc(12px * var(--fs)); }
 .mico { display: flex; color: var(--dim); }
 .mico svg { width: calc(28px * var(--fs)); height: calc(28px * var(--fs)); }
