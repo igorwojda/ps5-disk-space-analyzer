@@ -364,7 +364,85 @@ void Rings(std::ostringstream& o, Node* n, int depth, uint64_t min_size) {
   o << "]";
 }
 
-std::string NodeJson(Node* n) {
+// Names as people sort them: case ignored (ASCII), numbers by value ("file 9"
+// before "file 10"). The page sorts a folder it holds whole by the rules of
+// the language shown; this is the order across the pages of a bigger one.
+int CompareNames(const std::string& a, const std::string& b) {
+  auto digit = [](char c) { return c >= '0' && c <= '9'; };
+  size_t i = 0, j = 0;
+  while (i < a.size() && j < b.size()) {
+    if (digit(a[i]) && digit(b[j])) {
+      while (i < a.size() && a[i] == '0') i++;
+      while (j < b.size() && b[j] == '0') j++;
+      size_t ie = i, je = j;
+      while (ie < a.size() && digit(a[ie])) ie++;
+      while (je < b.size() && digit(b[je])) je++;
+      if (ie - i != je - j) return ie - i < je - j ? -1 : 1;
+      if (int c = a.compare(i, ie - i, b, j, je - j)) return c;
+      i = ie, j = je;
+      continue;
+    }
+    int ca = std::tolower((unsigned char)a[i++]), cb = std::tolower((unsigned char)b[j++]);
+    if (ca != cb) return ca - cb;
+  }
+  if (i < a.size() || j < b.size()) return i < a.size() ? 1 : -1;
+  return a.compare(b);
+}
+
+// A folder's children in a list order of the page (web/app.js SORTS, whose
+// rules sortItems() has too); any other `sort` is biggest first.
+std::vector<Node*> SortedChildren(const Node* n, const std::string& sort) {
+  std::vector<Node*> v = n->children;
+  auto by_name = [](const Node* a, const Node* b) {
+    int c = CompareNames(a->name, b->name);
+    return c ? c : a->id < b->id ? -1 : a->id > b->id;
+  };
+  auto by_size = [&](const Node* a, const Node* b) {
+    return a->size != b->size ? (a->size > b->size ? -1 : 1) : by_name(a, b);
+  };
+  const bool desc = sort == "name-desc" || sort == "date-desc";
+  if (sort == "name" || sort == "name-desc") {
+    std::sort(v.begin(), v.end(), [&](Node* a, Node* b) { return (desc ? by_name(b, a) : by_name(a, b)) < 0; });
+  } else if (sort == "date" || sort == "date-desc") {
+    std::sort(v.begin(), v.end(), [&](Node* a, Node* b) {
+      if (!a->mtime != !b->mtime) return a->mtime != 0;  // undated last
+      if (a->mtime != b->mtime) return desc ? a->mtime > b->mtime : a->mtime < b->mtime;
+      return by_size(a, b) < 0;
+    });
+  } else if (sort == "size-asc") {
+    std::sort(v.begin(), v.end(), [&](Node* a, Node* b) {
+      return a->size != b->size ? a->size < b->size : by_name(a, b) < 0;
+    });
+  } else {
+    std::sort(v.begin(), v.end(), [&](Node* a, Node* b) { return by_size(a, b) < 0; });
+  }
+  return v;
+}
+
+// The most children one /api/node reply lists: a bigger folder comes in pages.
+constexpr size_t kNodePage = 5000;
+
+// A folder with one page of its children, sorted by the query's `sort`: the
+// page with the child of id `focus`, else the one named `name`, else the one
+// at row `at` of the whole folder (the last page when it has fewer rows).
+std::string NodeJson(Node* n, const std::map<std::string, std::string>& query) {
+  auto param = [&](const char* key) {
+    auto it = query.find(key);
+    return it == query.end() ? std::string() : it->second;
+  };
+  std::vector<Node*> kids = SortedChildren(n, param("sort"));
+  const std::string focus = param("focus"), name = param("name");
+  auto found = kids.end();
+  if (!focus.empty()) {
+    uint32_t id = (uint32_t)std::strtoul(focus.c_str(), nullptr, 10);
+    found = std::find_if(kids.begin(), kids.end(), [&](Node* c) { return c->id == id; });
+  }
+  if (found == kids.end() && !name.empty())
+    found = std::find_if(kids.begin(), kids.end(), [&](Node* c) { return c->name == name; });
+  size_t row = found != kids.end() ? (size_t)(found - kids.begin()) : (size_t)std::strtoull(param("at").c_str(), nullptr, 10);
+  if (row >= kids.size()) row = kids.empty() ? 0 : kids.size() - 1;
+  const size_t offset = row / kNodePage * kNodePage;
+  const size_t end = std::min(kids.size(), offset + kNodePage);
   std::ostringstream o;
   std::string path = n->path();
   o << "{";
@@ -385,16 +463,16 @@ std::string NodeJson(Node* n) {
     o << "}";
   }
   o << "]";
-  // Every child for the list (capped for giant folders).
   o << ",\"children\":[";
-  size_t shown = std::min<size_t>(n->children.size(), 5000);
-  for (size_t i = 0; i < shown; i++) {
-    Node* c = n->children[i];
-    o << (i ? "," : "") << "{";
+  for (size_t i = offset; i < end; i++) {
+    Node* c = kids[i];
+    o << (i > offset ? "," : "") << "{";
     ItemFields(o, c, JoinPath(path, c->name));
     o << "}";
   }
-  o << "],\"more\":" << (n->children.size() - shown);
+  // Where the page is in the folder, and how many children come after it.
+  o << "],\"offset\":" << offset << ",\"total\":" << kids.size() << ",\"page\":" << kNodePage
+    << ",\"more\":" << (kids.size() - end);
   // Rings: about half a degree is the smallest visible segment.
   o << ",\"rings\":";
   Rings(o, n, 4, std::max<uint64_t>(1, n->size / 720));
@@ -1586,7 +1664,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 404, "gone");
       return;
     }
-    Json(res, 200, NodeJson(n));
+    Json(res, 200, NodeJson(n, req.query));
   } else if (p == "/api/biggest") {
     auto it = req.query.find("type"), q = req.query.find("q");
     std::string type = it == req.query.end() ? "" : it->second;
