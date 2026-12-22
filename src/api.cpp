@@ -1098,6 +1098,23 @@ bool ReportNamesIn(const State::ReportJob& j) {
   return !AppGameNames().Pending() || time(nullptr) >= j.names_until;
 }
 
+// The app's scan is about to be forgotten: a report still waiting to write it
+// takes the tree over, as if it had scanned the drive itself.
+void KeepRootForReportLocked() {
+  auto* j = g.report.get();
+  if (!j) return;
+  for (size_t i : j->from_root) {  // one at most: a drive is in the scope once
+    if (g.storage.path != j->scope[i].path) continue;
+    j->current = i;
+    j->named = g.root;
+    j->named_storage = j->scope[i];
+    j->named_scanned = g.scanned;
+    g.root = nullptr;
+    j->from_root.clear();
+    return;
+  }
+}
+
 // Next step of the report: take a finished drive, start the next one, and
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
@@ -1124,7 +1141,7 @@ void PollReportLocked() {
   if (!j->from_root.empty() && g.phase == Phase::Ready && ReportNamesIn(*j)) {
     for (size_t i : j->from_root) {
       if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned, &g.games});
-      else j->todo.push_back(i);  // scanned again or forgotten meanwhile
+      else j->todo.push_back(i);  // scanned again meanwhile
     }
     j->from_root.clear();
   }
@@ -1478,6 +1495,7 @@ void ApiHandle(const Request& req, Response& res) {
     // Back on Home: the scan is dropped, so reopening the app stays on Home.
     if (g.phase == Phase::Ready) {
       g.cleanup.Clear();
+      KeepRootForReportLocked();
       delete g.root;
       g.root = nullptr;
       g.index.Clear();
