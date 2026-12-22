@@ -60,6 +60,9 @@ PlaydenFolder PlaydenFolderOf(const std::string& path, const PlaydenTitles& titl
 struct DeletePlan {
   std::string refuse;             // not deleted: why
   std::string uninstall;          // title to uninstall through the system first
+  // Title another item of the same delete uninstalls, which takes this path
+  // too: the path is only deleted once that uninstall succeeded.
+  std::string depends_on;
   std::string uninstall_update;   // title whose update to uninstall through the system first
   // Add-ons to uninstall through the system first: the game's title and
   // each add-on's label (its folder name, the end of its content ID).
@@ -69,8 +72,9 @@ struct DeletePlan {
   std::string playden_forget;     // asks Playden to forget this game once the files are gone
   // What the uninstall removes by itself (its update, add-ons, metadata; an
   // update's uninstall: its folders),
-  // and the space they take as far as it is known.
+  // and the space each takes (0 when not known) and all of them take.
   std::vector<std::string> system_removes;
+  std::vector<uint64_t> system_sizes;
   uint64_t system_bytes = 0;
 };
 DeletePlan PlanDelete(const std::string& path, const PlaydenTitles& titles);
@@ -97,6 +101,10 @@ std::string UninstallAddon(const std::string& id, const std::string& label);
 // Adds "uninstall <game>" to Playden's request file, which Playden reads the
 // next time it starts. True when written, or when Playden is not installed.
 bool AskPlaydenToForget(const std::string& game);
+
+// True when `path` goes with the title `plan` uninstalls: it is, or is inside,
+// a folder that uninstall removes or one deleted with it.
+bool GoesWithUninstall(const std::string& path, const DeletePlan& plan);
 
 // The title whose uninstall removes `path` (its app, update, add-on or home
 // screen folder, or something in one), or "".
