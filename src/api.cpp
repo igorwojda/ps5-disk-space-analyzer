@@ -948,8 +948,8 @@ void FinishScanLocked() {
 
 // Put `fresh`, a new scan of `n`'s path made after files in it changed, in
 // place of n's contents and details, and fix the sizes above it. Takes fresh.
-// The folders above keep their times: a newer one would hide other changes in
-// them from the changed-since-the-scan check of a delete or move. The scan is
+// n and the folders above keep their stamps, so a delete or move of one still
+// sees changes made since the drive was scanned. The new scan is
 // made by the deleter or mover on its own thread: a big folder takes long, and
 // every request waits while the tree is locked.
 void ReplaceLocked(Node* n, Node* fresh) {
@@ -975,6 +975,7 @@ void ReplaceLocked(Node* n, Node* fresh) {
     n->mtime = fresh->mtime;
   }
   n->error = fresh->error;
+  if (!fresh->stamp) n->stamp = 0;  // failed the check: refused until the next scan
   delete fresh;
   for (Node* a = n->parent; a; a = a->parent) {
     a->size = (uint64_t)std::max<int64_t>(0, (int64_t)a->size + dsize);
@@ -1073,6 +1074,7 @@ void FinishMoveLocked() {
     if (res.gone && n->parent) left.insert(n->parent);
     if (res.renamed && dest) {  // the same files in another folder: keep their nodes and ids
       Detach(n);
+      n->stamp = res.stamp;
       arrived.push_back(n);
     } else if (res.gone && n->parent) {
       g.index.Remove(n);

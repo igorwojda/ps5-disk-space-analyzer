@@ -29,6 +29,7 @@ struct Node {
   uint64_t size = 0;             // bytes on disk, including all descendants
   uint64_t files = 0;            // regular files (and links) inside, incl. self
   int64_t mtime = 0;             // newest modification time inside, incl. self (Unix seconds)
+  uint64_t stamp = 0;            // the entry itself as scanned (StampOf in tree.cpp); 0: not known
   uint32_t id = 0;               // its number in the Index; never reused by a later scan of the same run
   std::unique_ptr<HardLink> link;  // only for a file with other hard links
   bool isDir = false;
@@ -127,13 +128,15 @@ struct PathTarget {
   uint64_t size = 0;  // bytes on disk, for progress
 };
 
-// Deletes a list of paths on its own thread. Never touches the tree. A path
+// Deletes a list of paths on its own thread. Only reads the tree, which must
+// not change until it is done. A path
 // whose plan names a title (or a title's update or add-ons) has it uninstalled
 // through the system first, and is left alone when that fails. Unless saves
 // may be deleted (SavesDeletable() as it starts), every save folder is kept,
-// even inside a selected folder. A file or folder written since the scan (a
-// modification time in it newer than the scan saw) is left alone, with a
-// note: something, an upload or an install, may be using it.
+// even inside a selected folder. A file or folder where anything differs from
+// the scan (an entry's identity, size or modification time, an entry added or
+// gone), or that could not be read completely, is left alone, with a note:
+// something, an upload or an install, may be using it.
 class Deleter {
  public:
   using Target = PathTarget;
@@ -169,7 +172,6 @@ class Deleter {
   bool started_ = false;
   std::mutex mutex_;
   std::vector<Node*> targets_;
-  std::vector<int64_t> mtimes_;  // each target's newest modification time as scanned (Node::mtime), 0 unknown
   std::vector<std::string> paths_;
   std::vector<DeletePlan> plans_;
   std::vector<Result> results_;
@@ -183,11 +185,12 @@ class Deleter {
   bool keep_saves_ = true;
 };
 
-// Moves a list of paths into a folder on its own thread. Never touches the tree.
+// Moves a list of paths into a folder on its own thread. Only reads the tree,
+// which must not change until it is done.
 // Within a volume an item is renamed; to another volume it is copied with its
 // dates, flushed to the drive (fsync), and the original is removed only once
 // the whole copy succeeded. An item whose name already exists in the folder is
-// left alone, and so is one written since the scan (as Deleter does), or
+// left alone, and so is one changed since the scan (as Deleter does), or
 // written while it was being copied. Cancel() stops the copy in progress: its
 // partial copy is removed, and it and the items after it stay where they are.
 // A renamed item keeps its scan: only an item without one, or a copy, is
@@ -201,6 +204,7 @@ class Mover {
     Node* fresh = nullptr;  // a new scan of it when node is set and it may have changed; caller owns
     bool renamed = false;   // moved within its volume: node is still right, below the destination
     Node* arrived = nullptr;  // a scan of it at the destination (scan_dest, not renamed or no node); caller owns
+    uint64_t stamp = 0;       // renamed: its Node::stamp at the destination
   };
   ~Mover();
   // scan_dest: the destination is in the scanned tree, so scan what arrives
