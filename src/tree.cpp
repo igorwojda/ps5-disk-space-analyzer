@@ -11,7 +11,9 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <queue>
+#include <set>
 
 #include "platform.h"
 #include "system.h"
@@ -62,6 +64,34 @@ void DetachAndFree(Node* n) {
   delete n;
 }
 
+void RecountHardLinks(Node* root) {
+  std::map<std::pair<uint64_t, uint64_t>, Node*> counted;  // (dev, ino) -> the name to count it at
+  std::vector<std::pair<Node*, uint64_t>> changes;         // name, its new size
+  std::vector<Node*> stack{root};
+  while (!stack.empty()) {
+    Node* n = stack.back();
+    stack.pop_back();
+    for (Node* c : n->children) stack.push_back(c);
+    if (!n->link) continue;
+    auto [it, first] = counted.try_emplace({n->link->dev, n->link->ino}, n);
+    if (first || n->size == 0) continue;
+    if (it->second->size == 0) it->second = n;
+    else changes.emplace_back(n, 0);
+  }
+  for (auto& [key, n] : counted)
+    if (n->size == 0 && n->link->bytes > 0) changes.emplace_back(n, n->link->bytes);
+
+  std::set<Node*> folders;  // each sorted once, however many links changed in it
+  for (auto& [n, size] : changes) {
+    for (Node* a = n->parent; a; a = a->parent) {
+      a->size = a->size - std::min(a->size, n->size) + size;
+      folders.insert(a);
+    }
+    n->size = size;
+  }
+  for (Node* f : folders) std::stable_sort(f->children.begin(), f->children.end(), BySizeDesc);
+}
+
 // ---------------------------------------------------------------- Index
 
 void Index::Add(Node* subtree) {
@@ -91,6 +121,12 @@ static std::string Join(const std::string& dir, const char* name) {
   std::string p = dir;
   if (p.empty() || p.back() != '/') p += '/';
   return p + name;
+}
+
+// The file behind a name with other hard links, null for any other entry.
+static std::unique_ptr<HardLink> LinkOf(const struct stat& st) {
+  if (!S_ISREG(st.st_mode) || st.st_nlink <= 1) return nullptr;
+  return std::make_unique<HardLink>(HardLink{(uint64_t)st.st_dev, (uint64_t)st.st_ino, DiskBytes(st)});
 }
 
 static bool StartThread(pthread_t* t, void* (*fn)(void*), void* arg) {
@@ -137,6 +173,7 @@ void* Scanner::ThreadMain(void* p) {
   struct stat st;
   if (lstat(self->root_path_.c_str(), &st) == 0) {
     root->size = DiskBytes(st);
+    root->link = LinkOf(st);  // ScanSync of a file
     root->mtime = (int64_t)st.st_mtime;
     self->Walk(root, self->root_path_, (uint64_t)st.st_dev);
     Log("walk %s: %s, %llu items, %d unreadable; %s", self->root_path_.c_str(),
@@ -214,8 +251,9 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     } else {
       n->files = 1;
       // Count hard-linked data once.
-      if (S_ISREG(st.st_mode) && st.st_nlink > 1) {
-        auto key = std::make_pair((uint64_t)st.st_dev, (uint64_t)st.st_ino);
+      n->link = LinkOf(st);
+      if (n->link) {
+        auto key = std::make_pair(n->link->dev, n->link->ino);
         auto it = std::lower_bound(hardlinks_.begin(), hardlinks_.end(), key);
         if (it != hardlinks_.end() && *it == key) {
           n->size = 0;
@@ -263,6 +301,30 @@ bool NewerInside(const std::string& path, const struct stat& st, int64_t t) {
   return newer;
 }
 
+bool Gone(const std::string& path) {
+  struct stat st;
+  return lstat(path.c_str(), &st) != 0 && errno == ENOENT;
+}
+
+// The folders of a plan's uninstall that are on the disk before it runs, so
+// that afterwards only what the system really removed counts as freed.
+class SystemRemoval {
+ public:
+  explicit SystemRemoval(const DeletePlan& plan) {
+    for (size_t i = 0; i < plan.system_sizes.size(); i++)
+      if (!Gone(plan.system_removes[i])) there_.push_back({plan.system_removes[i], plan.system_sizes[i]});
+  }
+  uint64_t Freed() const {
+    uint64_t bytes = 0;
+    for (const auto& f : there_)
+      if (Gone(f.first)) bytes += f.second;
+    return bytes;
+  }
+
+ private:
+  std::vector<std::pair<std::string, uint64_t>> there_;
+};
+
 }  // namespace
 
 Deleter::~Deleter() {
@@ -301,6 +363,7 @@ void Deleter::RemovePath(const std::string& path) {
 void* Deleter::ThreadMain(void* p) {
   LogThread("delete");
   auto* self = static_cast<Deleter*>(p);
+  std::set<std::string> kept_titles;  // the console refused to uninstall them, or did not finish
   for (size_t i = 0; i < self->paths_.size(); i++) {
     self->index_ = (int)i;
     const std::string& path = self->paths_[i];
@@ -309,29 +372,35 @@ void* Deleter::ThreadMain(void* p) {
     if (!plan.uninstall.empty()) {
       self->touched_.insert(self->touched_.end(), plan.system_removes.begin(), plan.system_removes.end());
       self->touched_.insert(self->touched_.end(), plan.also.begin(), plan.also.end());
-      // Already gone (another item of this delete uninstalled it): nothing to ask.
-      if (TitleListed(plan.uninstall)) {
+      if (kept_titles.count(plan.uninstall)) {
+        keep = true;  // asked for another item of this delete: not again
+      } else if (TitleListed(plan.uninstall)) {
+        // Not listed: another item of this delete uninstalled it, nothing to ask.
         self->SetCurrent("Uninstalling " + plan.uninstall + " through the console");
+        SystemRemoval removal(plan);
         std::string why = UninstallTitle(plan.uninstall);
-        if (why.empty()) {
-          self->freed_ += plan.system_bytes;
-        } else {
+        self->freed_ += removal.Freed();
+        if (!why.empty()) {
           // The title stays, so its files do too: deleting them would leave a
           // home screen tile that no longer starts.
+          kept_titles.insert(plan.uninstall);
           self->notes_.push_back(why);
           self->errors_++;
           keep = true;
         }
       }
+    } else if (!plan.depends_on.empty() && kept_titles.count(plan.depends_on)) {
+      Log("delete: %s is still installed, kept %s", plan.depends_on.c_str(), path.c_str());
+      keep = true;
     } else if (!plan.uninstall_update.empty()) {
       self->touched_.insert(self->touched_.end(), plan.system_removes.begin(), plan.system_removes.end());
       // Already gone (another item of this delete uninstalled it): nothing to ask.
       if (UpdateListed(plan.uninstall_update)) {
         self->SetCurrent("Uninstalling the update of " + plan.uninstall_update + " through the console");
+        SystemRemoval removal(plan);
         std::string why = UninstallUpdate(plan.uninstall_update);
-        if (why.empty()) {
-          self->freed_ += plan.system_bytes;
-        } else {
+        self->freed_ += removal.Freed();
+        if (!why.empty()) {
           // The console still lists the update: deleting its files by hand
           // would leave it a broken one.
           self->notes_.push_back(why);
@@ -341,6 +410,7 @@ void* Deleter::ThreadMain(void* p) {
       }
     } else if (!plan.addon_title.empty()) {
       self->touched_.insert(self->touched_.end(), plan.system_removes.begin(), plan.system_removes.end());
+      SystemRemoval removal(plan);
       bool all = true;
       for (const std::string& label : plan.addon_labels) {
         if (!AddonListed(plan.addon_title, label)) continue;  // another item of this delete took it
@@ -353,7 +423,7 @@ void* Deleter::ThreadMain(void* p) {
           all = false;
         }
       }
-      if (all) self->freed_ += plan.system_bytes;
+      self->freed_ += removal.Freed();
       keep = !all;
     }
     // Plain files and folders changed since the scan: an upload or install may be writing them.
@@ -371,8 +441,7 @@ void* Deleter::ThreadMain(void* p) {
       for (const std::string& a : plan.also) self->RemovePath(a);
       self->RemovePath(path);
     }
-    struct stat st;
-    bool gone = lstat(path.c_str(), &st) != 0 && errno == ENOENT;
+    bool gone = Gone(path);
     if (gone && !plan.playden_forget.empty() && !AskPlaydenToForget(plan.playden_forget))
       self->notes_.push_back("Playden could not be told about game " + plan.playden_forget +
                              ": uninstall it in Playden too.");

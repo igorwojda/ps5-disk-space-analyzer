@@ -8,11 +8,19 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "uninstall.h"
+
+// Which file on disk a hard-linked name belongs to. Only one of its names in a
+// tree has the file's bytes as its size, the others have 0.
+struct HardLink {
+  uint64_t dev, ino;
+  uint64_t bytes;  // on disk
+};
 
 struct Node {
   std::string name;              // root: full path; others: entry name
@@ -22,6 +30,7 @@ struct Node {
   uint64_t files = 0;            // regular files (and links) inside, incl. self
   int64_t mtime = 0;             // newest modification time inside, incl. self (Unix seconds)
   uint32_t id = 0;               // its number in the Index; never reused, even by a later scan
+  std::unique_ptr<HardLink> link;  // only for a file with other hard links
   bool isDir = false;
   bool isMount = false;          // another volume mounted here; not descended
   bool error = false;            // could not be read completely
@@ -55,6 +64,12 @@ void DetachAndFree(Node* n);
 
 // Re-sort `n` inside its parent and up the chain after sizes changed.
 void ResortUp(Node* n);
+
+// Count each hard-linked file once again after names were removed from the tree
+// or parts of it were scanned anew: a file whose counted name is gone is counted
+// at one that is left, and one counted at several names keeps only one of them.
+// Fixes the sizes and order of the folders above.
+void RecountHardLinks(Node* root);
 
 // A scan that runs on its own thread. Poll Done(), then take the root.
 class Scanner {

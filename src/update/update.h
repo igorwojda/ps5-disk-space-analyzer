@@ -55,3 +55,8 @@ UpdateStatus GetUpdateStatus(UpdateCheck check = UpdateCheck::kAuto);
 // Starts installing the newer version. False (with `err`) when there is none
 // or an install is already running.
 bool StartUpdate(std::string* err);
+
+// True from StartUpdate until the install fails; stays true once the new copy
+// was started, as it stops this one. Nothing that must not be interrupted may
+// start meanwhile.
+bool UpdateInstalling();

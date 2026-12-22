@@ -739,15 +739,16 @@ std::string GamesJson() {
   return o.str();
 }
 
-// What the uninstall of a plan's title frees, as far as the scan and the game
-// count know.
-uint64_t SystemBytes(const DeletePlan& plan) {
-  uint64_t bytes = 0;
+// Fills in what the uninstall of a plan's title frees, as far as the scan and
+// the game count know.
+void SetSystemSizes(DeletePlan& plan) {
   for (const std::string& p : plan.system_removes) {
-    if (Node* n = FindNode(g.root, p)) bytes += n->size;
-    else if (const GamePart* part = FindGamePart(p)) bytes += part->size;
+    uint64_t bytes = 0;
+    if (Node* n = FindNode(g.root, p)) bytes = n->size;
+    else if (const GamePart* part = FindGamePart(p)) bytes = part->size;
+    plan.system_sizes.push_back(bytes);
+    plan.system_bytes += bytes;
   }
-  return bytes;
 }
 
 // Whether a folder holds game saves somewhere inside: from the scanned tree
@@ -861,6 +862,7 @@ void ReplaceLocked(Node* n, Node* fresh) {
   }
   n->size = fresh->size;
   n->files = fresh->files;
+  n->link = std::move(fresh->link);
   n->error = n->error || fresh->error;
   delete fresh;
   for (Node* a = n->parent; a; a = a->parent) {
@@ -904,6 +906,7 @@ void FinishDeleteLocked() {
       DetachAndFree(n);
     }
   }
+  RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "delete";
   g.result_seq++;
@@ -939,6 +942,7 @@ void FinishMoveLocked() {
   // The folder the items went to, when it is part of this scan.
   if (Node* d = FindNode(g.root, g.move_dest)) ReplaceLocked(d, dest_scan);
   else delete dest_scan;
+  RecountHardLinks(g.root);
   g.biggest = BiggestFiles(g.root, 500);
   g.result_op = "move";
   g.result_seq++;
@@ -1068,6 +1072,15 @@ std::string AssetText(const std::string& p) {
 }
 
 bool ReportBusy() { return g.report && g.report->html.empty(); }
+
+// Answers a delete or move asked for while an update installs: the new version
+// stops this copy and would leave it half done. g.mu is held here and around
+// StartUpdate, so an update and a delete or move can never both start.
+bool RefusedForUpdateLocked(Response& res) {
+  if (!UpdateInstalling()) return false;
+  Error(res, 409, "Wait for the update to finish, then try again");
+  return true;
+}
 
 // How long a report waits for game names looked up online.
 const time_t kReportNamesWait = 30;
@@ -1489,6 +1502,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 409, "busy");
       return;
     }
+    if (RefusedForUpdateLocked(res)) return;
     if (StaleIdsLocked(req)) {
       StaleError(res);
       return;
@@ -1507,7 +1521,7 @@ void ApiHandle(const Request& req, Response& res) {
         Error(res, 400, plan.refuse);
         return;
       }
-      plan.system_bytes = SystemBytes(plan);
+      SetSystemSizes(plan);
       planned.push_back({t, plan});
     }
     auto rank = [](const DeletePlan& p) {
@@ -1530,6 +1544,16 @@ void ApiHandle(const Request& req, Response& res) {
         if (other.second.uninstall == id && RemovedWithTitle(other.first.path) == id) own += other.first.size;
       g.delete_bytes += std::max(own, tp.second.system_bytes);
     }
+    // What a title's uninstall takes along waits for it: when the console
+    // refuses, or does not finish, it stays with the title.
+    for (auto& tp : planned) {
+      if (!tp.second.uninstall.empty()) continue;
+      for (const auto& title : planned)
+        if (!title.second.uninstall.empty() && GoesWithUninstall(tp.first.path, title.second)) {
+          tp.second.depends_on = title.second.uninstall;
+          break;
+        }
+    }
     // An update whose game goes too needs no uninstall of its own: the game's
     // takes it, and what is left is deleted. Each other update counts once.
     std::vector<std::string> updates;
@@ -1540,6 +1564,7 @@ void ApiHandle(const Request& req, Response& res) {
       if (std::find(uninstalled.begin(), uninstalled.end(), id) != uninstalled.end()) {
         plan.uninstall_update.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
@@ -1559,6 +1584,7 @@ void ApiHandle(const Request& req, Response& res) {
         plan.addon_title.clear();
         plan.addon_labels.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
@@ -1592,6 +1618,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 409, "busy");
       return;
     }
+    if (RefusedForUpdateLocked(res)) return;
     if (StaleIdsLocked(req)) {
       StaleError(res);
       return;
@@ -1755,7 +1782,8 @@ void ApiHandle(const Request& req, Response& res) {
     Log("report saved: %s (%zu bytes)", path.c_str(), html.size());
     Json(res, 200, "{\"ok\":true,\"path\":" + Str(path) + ",\"size\":" + Num(html.size()) + "}");
   } else if (p == "/api/update/install" && req.method == "POST") {
-    // Restarting mid-delete or mid-move would leave it half done.
+    // Restarting mid-delete or mid-move would leave it half done. One started
+    // after this is refused by RefusedForUpdateLocked.
     if (g.phase == Phase::Deleting || g.phase == Phase::Moving) {
       Error(res, 409, "Wait for the delete or move to finish, then update");
       return;
