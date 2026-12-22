@@ -1089,6 +1089,15 @@ std::string AssetText(const std::string& p) {
 
 bool ReportBusy() { return g.report && g.report->html.empty(); }
 
+// Answers a delete or move asked for while an update installs: the new version
+// stops this copy and would leave it half done. g.mu is held here and around
+// StartUpdate, so an update and a delete or move can never both start.
+bool RefusedForUpdateLocked(Response& res) {
+  if (!UpdateInstalling()) return false;
+  Error(res, 409, "Wait for the update to finish, then try again");
+  return true;
+}
+
 // How long a report waits for game names looked up online.
 const time_t kReportNamesWait = 30;
 
@@ -1511,6 +1520,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 409, "busy");
       return;
     }
+    if (RefusedForUpdateLocked(res)) return;
     if (StaleIdsLocked(req)) {
       StaleError(res);
       return;
@@ -1614,6 +1624,7 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 409, "busy");
       return;
     }
+    if (RefusedForUpdateLocked(res)) return;
     if (StaleIdsLocked(req)) {
       StaleError(res);
       return;
@@ -1777,7 +1788,8 @@ void ApiHandle(const Request& req, Response& res) {
     Log("report saved: %s (%zu bytes)", path.c_str(), html.size());
     Json(res, 200, "{\"ok\":true,\"path\":" + Str(path) + ",\"size\":" + Num(html.size()) + "}");
   } else if (p == "/api/update/install" && req.method == "POST") {
-    // Restarting mid-delete or mid-move would leave it half done.
+    // Restarting mid-delete or mid-move would leave it half done. One started
+    // after this is refused by RefusedForUpdateLocked.
     if (g.phase == Phase::Deleting || g.phase == Phase::Moving) {
       Error(res, 409, "Wait for the delete or move to finish, then update");
       return;
