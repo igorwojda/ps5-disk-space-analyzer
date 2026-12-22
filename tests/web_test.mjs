@@ -92,7 +92,12 @@ try {
   await open();
   await page.addScriptTag({ path: createRequire(join(HERE, 'package.json')).resolve('jsqr') });
   const readQr = async () => {
-    const png = (await page.locator('.sqr svg').screenshot()).toString('base64');
+    // By place, not by element: a redraw of the dialog replaces the element.
+    const clip = await page.evaluate(() => {
+      const r = document.querySelector('.sqr svg').getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+    const png = (await page.screenshot({ clip })).toString('base64');
     return page.evaluate(async (src) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + src;
