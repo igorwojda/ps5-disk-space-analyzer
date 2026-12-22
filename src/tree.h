@@ -59,6 +59,14 @@ class Index {
   std::vector<Node*> v_;
 };
 
+// Take a node out of the tree, subtracting its size from its ancestors and
+// keeping sibling lists sorted. The caller owns it then.
+void Detach(Node* n);
+
+// Put a node that is in no tree into the folder `dir`, adding its size to the
+// folder and its ancestors and keeping sibling lists sorted.
+void Attach(Node* n, Node* dir);
+
 // Remove a node from the tree, subtracting its size from its ancestors and
 // keeping sibling lists sorted. Frees the node.
 void DetachAndFree(Node* n);
@@ -86,11 +94,9 @@ class Scanner {
   uint64_t Bytes() const { return bytes_.load(); }
   std::string CurrentPath();
 
-  // Synchronous scan of a folder or a single file, used to refresh it after a
-  // delete or move left it in place. A link is counted as itself, unless
-  // follow_root: then the folder it points to is scanned. When the path cannot
-  // be read at all, the node has its error set and mtime 0 (type not known).
-  static Node* ScanSync(const std::string& path, bool follow_root = false);
+  // Synchronous scan of a file or folder, used to refresh a subtree after a
+  // partial delete, and for items that arrived from outside the scanned tree.
+  static Node* ScanSync(const std::string& path);
 
  private:
   static void* ThreadMain(void* self);
@@ -105,7 +111,6 @@ class Scanner {
   std::string root_path_;
   std::string current_;
   std::vector<std::string> skip_;
-  bool follow_root_ = true;
   Node* root_ = nullptr;
   std::atomic<bool> done_{false};
   std::atomic<bool> cancel_{false};
@@ -185,18 +190,22 @@ class Deleter {
 // left alone, and so is one written since the scan (as Deleter does), or
 // written while it was being copied. Cancel() stops the copy in progress: its
 // partial copy is removed, and it and the items after it stay where they are.
+// A renamed item keeps its scan: only an item without one, or a copy, is
+// scanned where it arrived, and the rest of the folder never is.
 class Mover {
  public:
   using Target = PathTarget;
   struct Result {
     Node* node;
     bool gone;              // source path no longer exists
-    Node* fresh = nullptr;  // a new scan of it when node is set and it is not gone; caller owns
+    Node* fresh = nullptr;  // a new scan of it when node is set and it may have changed; caller owns
+    bool renamed = false;   // moved within its volume: node is still right, below the destination
+    Node* arrived = nullptr;  // a scan of it at the destination (scan_dest, not renamed or no node); caller owns
   };
   ~Mover();
-  // scan_dest: scan the destination once done too (it is in the scanned tree).
+  // scan_dest: the destination is in the scanned tree, so scan what arrives
+  // there without a node to move.
   void Start(const std::vector<Target>& targets, const std::string& dest, bool scan_dest);
-  Node* TakeDestScan();  // valid once Done(): caller owns; null without scan_dest
   bool Done() const { return done_.load(); }
   int Index() const { return index_.load(); }
   size_t Total() const { return targets_.size(); }
@@ -205,7 +214,10 @@ class Mover {
   std::string CurrentPath();
   const std::vector<Result>& Results() const { return results_; }
   void Cancel() { cancel_ = true; }
-  bool Cancelled() const { return cancel_.load(); }
+  bool Cancelling() const { return cancel_.load(); }
+  // Valid once Done(): true when Cancel() left an item where it was. False when
+  // it came too late to stop anything.
+  bool Cancelled() const { return stopped_; }
   // Valid once Done(): what was left in place and why, in words.
   const std::vector<std::string>& Notes() const { return notes_; }
 
@@ -222,7 +234,7 @@ class Mover {
   std::vector<Target> targets_;
   std::string dest_;
   bool scan_dest_ = false;
-  Node* dest_scan_ = nullptr;
+  bool stopped_ = false;  // Cancel() kept an item from moving
   std::vector<Result> results_;
   std::vector<std::string> notes_;
   std::string current_;
