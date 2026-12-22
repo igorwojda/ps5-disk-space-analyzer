@@ -756,15 +756,16 @@ std::string GamesJson() {
   return o.str();
 }
 
-// What the uninstall of a plan's title frees, as far as the scan and the game
-// count know.
-uint64_t SystemBytes(const DeletePlan& plan) {
-  uint64_t bytes = 0;
+// Fills in what the uninstall of a plan's title frees, as far as the scan and
+// the game count know.
+void SetSystemSizes(DeletePlan& plan) {
   for (const std::string& p : plan.system_removes) {
-    if (Node* n = FindNode(g.root, p)) bytes += n->size;
-    else if (const GamePart* part = FindGamePart(p)) bytes += part->size;
+    uint64_t bytes = 0;
+    if (Node* n = FindNode(g.root, p)) bytes = n->size;
+    else if (const GamePart* part = FindGamePart(p)) bytes = part->size;
+    plan.system_sizes.push_back(bytes);
+    plan.system_bytes += bytes;
   }
-  return bytes;
 }
 
 // Whether a folder holds game saves somewhere inside: from the scanned tree
@@ -1105,6 +1106,23 @@ bool ReportNamesIn(const State::ReportJob& j) {
   return !AppGameNames().Pending() || time(nullptr) >= j.names_until;
 }
 
+// The app's scan is about to be forgotten: a report still waiting to write it
+// takes the tree over, as if it had scanned the drive itself.
+void KeepRootForReportLocked() {
+  auto* j = g.report.get();
+  if (!j) return;
+  for (size_t i : j->from_root) {  // one at most: a drive is in the scope once
+    if (g.storage.path != j->scope[i].path) continue;
+    j->current = i;
+    j->named = g.root;
+    j->named_storage = j->scope[i];
+    j->named_scanned = g.scanned;
+    g.root = nullptr;
+    j->from_root.clear();
+    return;
+  }
+}
+
 // Next step of the report: take a finished drive, start the next one, and
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
@@ -1131,7 +1149,7 @@ void PollReportLocked() {
   if (!j->from_root.empty() && g.phase == Phase::Ready && ReportNamesIn(*j)) {
     for (size_t i : j->from_root) {
       if (g.root && g.storage.path == j->scope[i].path) j->drives[i] = ReportDriveJson({g.root, j->scope[i], g.scanned, &g.games});
-      else j->todo.push_back(i);  // scanned again or forgotten meanwhile
+      else j->todo.push_back(i);  // scanned again meanwhile
     }
     j->from_root.clear();
   }
@@ -1486,6 +1504,7 @@ void ApiHandle(const Request& req, Response& res) {
   } else if (p == "/api/forget" && req.method == "POST") {
     // Back on Home: the scan is dropped, so reopening the app stays on Home.
     if (g.phase == Phase::Ready) {
+      KeepRootForReportLocked();
       delete g.root;
       g.root = nullptr;
       g.index.Clear();
@@ -1539,7 +1558,7 @@ void ApiHandle(const Request& req, Response& res) {
         Error(res, 400, plan.refuse);
         return;
       }
-      plan.system_bytes = SystemBytes(plan);
+      SetSystemSizes(plan);
       planned.push_back({t, plan});
     }
     auto rank = [](const DeletePlan& p) {
@@ -1562,6 +1581,16 @@ void ApiHandle(const Request& req, Response& res) {
         if (other.second.uninstall == id && RemovedWithTitle(other.first.path) == id) own += other.first.size;
       g.delete_bytes += std::max(own, tp.second.system_bytes);
     }
+    // What a title's uninstall takes along waits for it: when the console
+    // refuses, or does not finish, it stays with the title.
+    for (auto& tp : planned) {
+      if (!tp.second.uninstall.empty()) continue;
+      for (const auto& title : planned)
+        if (!title.second.uninstall.empty() && GoesWithUninstall(tp.first.path, title.second)) {
+          tp.second.depends_on = title.second.uninstall;
+          break;
+        }
+    }
     // An update whose game goes too needs no uninstall of its own: the game's
     // takes it, and what is left is deleted. Each other update counts once.
     std::vector<std::string> updates;
@@ -1572,6 +1601,7 @@ void ApiHandle(const Request& req, Response& res) {
       if (std::find(uninstalled.begin(), uninstalled.end(), id) != uninstalled.end()) {
         plan.uninstall_update.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
@@ -1591,6 +1621,7 @@ void ApiHandle(const Request& req, Response& res) {
         plan.addon_title.clear();
         plan.addon_labels.clear();
         plan.system_removes.clear();
+        plan.system_sizes.clear();
         plan.system_bytes = 0;
         continue;
       }
