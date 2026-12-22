@@ -8,12 +8,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstring>
 #include <ctime>
 #include <map>
 #include <utility>
 
 #include "platform.h"
+#include "system.h"
 #include "uninstall.h"
 
 namespace {
@@ -188,16 +190,6 @@ bool KeepDownloads(const std::string& id) {
   return id == "PPSA01650" || id == "PPSA01651" || id == "PPSA01652" || id == "PPSA99581";
 }
 
-std::string Ago(int64_t t, int64_t now) {
-  int64_t d = (now - t) / 86400;
-  if (d < 1) {
-    int64_t h = (now - t) / 3600;
-    return h < 2 ? "an hour" : std::to_string(h) + " hours";
-  }
-  if (d < 2) return "a day";
-  return std::to_string(d) + " days";
-}
-
 // What a package's header says (the layout as ps5upload's cleanup_rules.c reads it).
 struct PkgInfo {
   std::string content;  // EP0700-PPSA24913_00-ACECOMBAT8000000
@@ -321,10 +313,90 @@ std::set<std::string> KrakenRoots() {
   return out;
 }
 
+// Playden's list of installs, or "" when there is no console layout.
+std::string PlaydenListFile() {
+  const std::string& bottles = Console().playden_bottles;  // <data>/playden/games
+  return bottles.empty() ? "" : bottles.substr(0, bottles.find_last_of('/')) + "/runtime-state/installs.json";
+}
+
+// A file or folder as it is now, to tell later whether it changed; for a link,
+// what it leads to as well. Lowers `until` when it was written just now: a
+// drive that keeps whole seconds would not show another write in the same one.
+std::string StatText(const std::string& path, int64_t now, int64_t* until) {
+  std::string o;
+  struct stat st;
+  for (bool follow : {false, true}) {
+    if ((follow ? stat(path.c_str(), &st) : lstat(path.c_str(), &st)) != 0) return o + "!" + std::to_string(errno);
+#if defined(__APPLE__)
+    const struct timespec &m = st.st_mtimespec, &c = st.st_ctimespec;
+#else
+    const struct timespec &m = st.st_mtim, &c = st.st_ctim;
+#endif
+    for (uint64_t v : {(uint64_t)st.st_dev, (uint64_t)st.st_ino, (uint64_t)st.st_mode, (uint64_t)st.st_size,
+                       (uint64_t)m.tv_sec, (uint64_t)m.tv_nsec, (uint64_t)c.tv_sec, (uint64_t)c.tv_nsec})
+      o += std::to_string(v) + ",";
+    for (int64_t t : {(int64_t)m.tv_sec, (int64_t)c.tv_sec})
+      if (t <= now && now - t <= 2) *until = std::min(*until, now + 3);
+    if (!S_ISLNK(st.st_mode)) break;
+  }
+  return o;
+}
+
+std::vector<std::string> Entries(const std::string& dir) {
+  std::vector<std::string> out;
+  if (DIR* d = opendir(dir.c_str())) {
+    while (struct dirent* e = readdir(d))
+      if (e->d_name[0] != '.') out.push_back(e->d_name);
+    closedir(d);
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+// Everything outside the tree the rules look at: installed titles, updates
+// and add-ons, the files games run from, Kraken Mount's and Playden's lists,
+// and the games' own names (Finder::Duplicates).
+std::string OutsideState(const std::vector<GameTotal>& games, int64_t now, int64_t* until) {
+  std::string o;
+  auto add = [&](const std::string& p) { o += p + "=" + StatText(p, now, until) + "\n"; };
+  std::vector<std::string> bases = Console().title_bases;
+#if defined(__PROSPERO__)
+  if (bases.empty()) bases.push_back("/user");
+#endif
+  for (const std::string& b : bases) {
+    for (const char* kind : {"/app", "/patch", "/addcont"}) add(b + kind);
+    for (const std::string& id : Entries(b + "/app"))
+      for (const char* f : {"", "/app.pkg", "/mount.lnk", "/mount_img.lnk"}) add(b + "/app/" + id + f);
+    for (const std::string& id : Entries(b + "/patch"))
+      for (const char* f : {"", "/patch.pkg"}) add(b + "/patch/" + id + f);
+    for (const std::string& id : Entries(b + "/addcont")) {
+      add(b + "/addcont/" + id);
+      for (const std::string& label : Entries(b + "/addcont/" + id))
+        for (const char* f : {"", "/ac.pkg"}) add(b + "/addcont/" + id + "/" + label + f);
+    }
+  }
+  std::string root = ConsoleRoot();
+  for (const char* d : {"/mnt/ext0", "/mnt/ext1"}) {
+    std::string app = root + d + "/ps5/user/app";
+    add(app);
+    for (const std::string& id : Entries(app)) add(app + "/" + id);
+  }
+  add(DataPath(root, "/data/krakenmount"));
+  add(DataPath(root, "/data/krakenmount/config.toml"));
+  std::string playden = PlaydenListFile();
+  if (!playden.empty()) add(playden);
+  for (const GameTotal& gt : games) {
+    if (gt.id.compare(0, 4, "PPSA") != 0 && gt.id.compare(0, 4, "CUSA") != 0) continue;
+    GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
+    if (!gi.online && !gi.title.empty()) o += gt.id + "=" + gi.kind + ":" + gi.title + "\n";
+  }
+  return o;
+}
+
 class Finder {
  public:
-  Finder(const std::vector<GameTotal>& games, const PlaydenLibrary& playden)
-      : games_(games), playden_(playden), installed_(playden.titles), now_(time(nullptr)),
+  Finder(const std::vector<GameTotal>& games, const PlaydenLibrary& playden, CleanupInputs* inputs)
+      : games_(games), playden_(playden), installed_(playden.titles), inputs_(*inputs), now_(time(nullptr)),
         kraken_(KrakenRoots()) {
     for (const std::string& b : Console().title_bases) bases_.push_back(b);
 #if defined(__PROSPERO__)
@@ -400,9 +472,9 @@ class Finder {
         // Dawn), and some games take saves only from their installed PS4
         // version (Marvel's Avengers, Final Fantasy VII Remake).
         Add(n, false,
-            "PS4 version: a PS5 game named the same, " + GameName(it->second) +
+            std::string("PS4 version: a PS5 game named the same, ") + kGameNameMark +
                 ", is installed too. Check it is the same game and your saves have moved. Saves stay.",
-            gt.id);
+            gt.id, it->second);
       }
     }
   }
@@ -438,9 +510,10 @@ class Finder {
   // What an entry directly in homebrew is: 'b' a game, 'p' an update, 'd' an
   // add-on, 'l' a license, 0 a package of unknown kind; by a package's header,
   // else by its name.
-  static char HomebrewKind(const Node* n, const std::string& path) {
+  char HomebrewKind(const Node* n, const std::string& path) {
     std::string low = Lower(n->name);
     if (!n->isDir && EndsWith(low, ".pkg")) {
+      Reads(path);
       struct stat st;
       PkgInfo pi = stat(path.c_str(), &st) == 0 ? ReadPkgInfo(path, (uint64_t)st.st_size) : PkgInfo{};
       if (!pi.title.empty()) return pi.kind;
@@ -450,10 +523,42 @@ class Finder {
     return 'b';
   }
 
-  void Add(Node* n, bool safe, const std::string& reason, const std::string& title = "") {
+  // named: the title ID whose name stands at kGameNameMark in the reason.
+  void Add(Node* n, bool safe, const std::string& reason, const std::string& title = "",
+           const std::string& named = "") {
     for (const CleanItem& c : out_)
       if (c.node == n) return;
-    out_.push_back({n, safe, reason, title});
+    out_.push_back({n, safe, reason, title, named});
+  }
+
+  // A package in the tree about to be read: the result holds while it stays as it is.
+  void Reads(const std::string& path) { inputs_.files.emplace(path, StatText(path, now_, &inputs_.until)); }
+
+  // The result can be different from `t` on.
+  void Until(int64_t t) { inputs_.until = std::min(inputs_.until, t); }
+
+  // Every comparison with the clock goes through these three, so the result
+  // is worked out again when one of them would say something else.
+  bool Past(int64_t t, int64_t age) {
+    if (now_ - t > age) return true;
+    Until(t + age + 1);
+    return false;
+  }
+  bool Lately(int64_t t) {
+    if (now_ - t >= kQuiet) return false;
+    Until(t + kQuiet);
+    return true;
+  }
+  std::string Ago(int64_t t) {
+    int64_t d = (now_ - t) / 86400;
+    if (d < 1) {
+      int64_t h = (now_ - t) / 3600;
+      Until(t + (h + 1) * 3600);
+      return h < 2 ? "an hour" : std::to_string(h) + " hours";
+    }
+    Until(t + (d + 1) * 86400);
+    if (d < 2) return "a day";
+    return std::to_string(d) + " days";
   }
 
   // <base>/<kind>/<ID> for one of the title bases, else "".
@@ -515,7 +620,7 @@ class Finder {
   bool WrittenLately(const std::string& rel) {
     for (const std::string& b : bases_) {
       struct stat st;
-      if (lstat((b + rel).c_str(), &st) == 0 && now_ - (int64_t)st.st_mtime < kQuiet) return true;
+      if (lstat((b + rel).c_str(), &st) == 0 && Lately((int64_t)st.st_mtime)) return true;
     }
     return false;
   }
@@ -547,8 +652,8 @@ class Finder {
     if (UnderTitles(path)) return true;  // installed titles: their own tabs handle them
     if (EndsWith(path, "/ps5upload/pkg_temp") || EndsWith(path, "/ps5upload/tests")) {
       for (Node* c : n->children)
-        if (c->mtime > 0 && now_ - c->mtime > kTempAge)
-          Add(c, true, "ps5upload temporary file, untouched for " + Ago(c->mtime, now_));
+        if (c->mtime > 0 && Past(c->mtime, kTempAge))
+          Add(c, true, "ps5upload temporary file, untouched for " + Ago(c->mtime));
       return true;
     }
     if (Playden(n, path)) return true;
@@ -584,15 +689,15 @@ class Finder {
     std::string parent = path.substr(0, path.find_last_of('/'));
     if (std::find(l.playden_games.begin(), l.playden_games.end(), parent) != l.playden_games.end()) {
       if (n->name.empty() || n->name[0] == '.') return true;  // Playden's own lists
-      bool old = n->mtime > 0 && now_ - n->mtime > kPartAge;
+      auto old = [&] { return n->mtime > 0 && Past(n->mtime, kPartAge); };
       if (HasChild(n, ".playden-download")) {
-        if (old) Add(n, false, "Unfinished Playden download, untouched for " + Ago(n->mtime, now_));
+        if (old()) Add(n, false, "Unfinished Playden download, untouched for " + Ago(n->mtime));
         return true;
       }
       std::string install = PlaydenInstallId(n->name);
       bool listed = playden_.paths.count(path) || playden_.known.count(install) ||
                     HasChild(n, ".playden-install.json");
-      if (playden_.read && !listed && !install.empty() && n->size >= kMiB && old)
+      if (playden_.read && !listed && !install.empty() && n->size >= kMiB && old())
         Add(n, false, "Playden game files that Playden does not list as installed");
       return true;
     }
@@ -604,8 +709,8 @@ class Finder {
         for (const char* pre : {"title-", "bottle-"})
           if (n->name.compare(0, std::strlen(pre), pre) == 0 && playden_.busy.count(n->name.substr(std::strlen(pre))))
             return true;
-        if (n->mtime > 0 && now_ - n->mtime > kPartAge && n->size)
-          Add(n, false, "Left from an earlier Playden install, untouched for " + Ago(n->mtime, now_));
+        if (n->size && n->mtime > 0 && Past(n->mtime, kPartAge))
+          Add(n, false, "Left from an earlier Playden install, untouched for " + Ago(n->mtime));
         return true;
       }
     }
@@ -622,29 +727,29 @@ class Finder {
       Add(n, false, "System software update file: the console can install it from here");
       return;
     }
-    bool old = n->size >= kPartMin && n->mtime > 0 && now_ - n->mtime > kPartAge;
+    auto old = [&] { return n->size >= kPartMin && n->mtime > 0 && Past(n->mtime, kPartAge); };
     // ps5upload resumes an upload from x.ava-part for 7 days, then clears it itself (its API.md, FAQ.md).
     if (EndsWith(name, ".ava-part")) {
-      if (n->size >= kPartMin && n->mtime > 0 && now_ - n->mtime > kAvaAge)
-        Add(n, true, "Unfinished ps5upload upload, untouched for " + Ago(n->mtime, now_));
+      if (n->size >= kPartMin && n->mtime > 0 && Past(n->mtime, kAvaAge))
+        Add(n, true, "Unfinished ps5upload upload, untouched for " + Ago(n->mtime));
       return;
     }
     // Exact tails: split packages (x.pkg.part0, x.pkg.part1) are whole files.
     for (const char* tail : {".pkg.part", ".part", ".ferry-part", ".crdownload"}) {
       if (!EndsWith(name, tail)) continue;
-      if (old) Add(n, true, "Unfinished transfer, untouched for " + Ago(n->mtime, now_));
+      if (old()) Add(n, true, "Unfinished transfer, untouched for " + Ago(n->mtime));
       return;
     }
     // ps5upload resumes a link download from x.partial while x.partial.json is
     // next to it, and keeps an unchecked x.pkg.partial, which can be whole.
     if (EndsWith(name, ".partial")) {
-      if (old && !(n->parent && HasChild(n->parent, (n->name + ".json").c_str())))
-        Add(n, false, "Unfinished download, untouched for " + Ago(n->mtime, now_) + ": check you will not finish it");
+      if (!(n->parent && HasChild(n->parent, (n->name + ".json").c_str())) && old())
+        Add(n, false, "Unfinished download, untouched for " + Ago(n->mtime) + ": check you will not finish it");
       return;
     }
     // Any program can name its working files so: not safe without knowing which.
     if (EndsWith(name, ".tmp")) {
-      if (old) Add(n, false, "Temporary file, untouched for " + Ago(n->mtime, now_));
+      if (old()) Add(n, false, "Temporary file, untouched for " + Ago(n->mtime));
       return;
     }
     if (EndsWith(name, ".prosperodmp")) {
@@ -665,7 +770,7 @@ class Finder {
     if (!stem.empty() && std::all_of(stem.begin(), stem.end(), [](char c) { return c >= '0' && c <= '9'; })) return;
     // A log still open: deleting it frees the space only when the program
     // writing it closes it (unlink(2)).
-    if (n->mtime > 0 && now_ - n->mtime < kQuiet)
+    if (n->mtime > 0 && Lately(n->mtime))
       Add(n, false, "Log file, written in the last hour: its space may come back only when the app writing it stops");
     else
       Add(n, true, "Log file");
@@ -675,6 +780,7 @@ class Finder {
   // (same version or newer) or the add-on. On a USB or extended drive a package
   // collection is usually kept on purpose: listed to check, never as safe.
   void Package(Node* n, const std::string& path, const std::string& lower) {
+    Reads(path);
     struct stat st;
     bool have_st = stat(path.c_str(), &st) == 0;
     uint64_t len = have_st ? (uint64_t)st.st_size : n->size;
@@ -689,7 +795,7 @@ class Finder {
     // compare it with, so not guessed from the name.
     if (pi.kind == 'l' || (!pi.title.empty() && !pi.kind)) return;
     char kind = pi.kind ? pi.kind : NamedLikeUpdate(lower) ? 'p' : 'b';
-    std::string game = GameName(id);
+    const std::string game(1, kGameNameMark);  // its name is filled in when shown
     std::string ver = pi.version.empty() ? "" : " v" + pi.version;
     bool internal = false;
     for (const std::string& b : bases_)
@@ -705,10 +811,10 @@ class Finder {
       if (dir == DataPath(ConsoleRoot(), d)) loader = true;
     auto add = [&](bool safe, const std::string& why, const std::string& installed) {
       if (safe && WrittenLately(installed))
-        Add(n, false, game + " was being installed in the last hour, maybe from this: scan again later", id);
-      else if (safe && !internal) Add(n, false, why + " Kept on this drive on purpose?", id);
-      else if (safe && loader) Add(n, false, why + " A game loader may run it from this folder: check it is not used.", id);
-      else Add(n, safe && !pi.title.empty(), why, id);
+        Add(n, false, game + " was being installed in the last hour, maybe from this: scan again later", id, id);
+      else if (safe && !internal) Add(n, false, why + " Kept on this drive on purpose?", id, id);
+      else if (safe && loader) Add(n, false, why + " A game loader may run it from this folder: check it is not used.", id, id);
+      else Add(n, safe && !pi.title.empty(), why, id, id);
     };
     if (kind == 'd') {
       std::string label = pi.content.size() > 20 ? pi.content.substr(20) : "";
@@ -725,11 +831,11 @@ class Finder {
       if (c == 0) add(true, "Update" + ver + " of " + game + " is installed. This is its installer.", patch);
       else if (c == 1) add(true, "A newer update of " + game + " (v" + have + ") is installed than this" + ver + ".", patch);
       else if (c == -2 && UpdateListed(id))
-        Add(n, false, "An update of " + game + " is installed: check it is this version", id);
+        Add(n, false, "An update of " + game + " is installed: check it is this version", id, id);
       return;
     }
     if (RunsFromBackup(id)) {
-      Add(n, false, game + " runs from a backup, not from an install of this package: check it is not needed", id);
+      Add(n, false, game + " runs from a backup, not from an install of this package: check it is not needed", id, id);
       return;
     }
     // Both by their length: an installed app.pkg reports fewer blocks than it holds.
@@ -738,7 +844,7 @@ class Finder {
       add(true, game + ver + " is installed. This is its installer.", "/app/" + id + "/app.pkg");
       return;
     }
-    Add(n, false, game + " is installed, but runs from elsewhere: check it does not need this file", id);
+    Add(n, false, game + " is installed, but runs from elsewhere: check it does not need this file", id, id);
   }
 
   // A game started from a folder or image elsewhere: its app folder holds a link file.
@@ -788,6 +894,7 @@ class Finder {
   const std::vector<GameTotal>& games_;
   const PlaydenLibrary& playden_;
   const std::set<std::string>& installed_;
+  CleanupInputs& inputs_;
   int64_t now_;
   std::vector<std::string> bases_;
   std::set<std::string> kraken_;
@@ -866,9 +973,8 @@ PlaydenLibrary ParsePlaydenLibrary(const std::string& text) {
 }
 
 PlaydenLibrary ReadPlaydenLibrary() {
-  const std::string& bottles = Console().playden_bottles;  // <data>/playden/games
-  if (bottles.empty()) return {};
-  std::string file = bottles.substr(0, bottles.find_last_of('/')) + "/runtime-state/installs.json";
+  std::string file = PlaydenListFile();
+  if (file.empty()) return {};
   std::string text;
   int fd = open(file.c_str(), O_RDONLY | O_NOFOLLOW);
   if (fd < 0) return {};
@@ -886,11 +992,46 @@ PlaydenLibrary ReadPlaydenLibrary() {
   return lib;
 }
 
-std::vector<CleanItem> FindCleanup(Node* root, const std::vector<GameTotal>& games, const PlaydenLibrary& playden) {
+std::string CleanItem::Reason() const {
+  size_t at = named.empty() ? std::string::npos : reason.find(kGameNameMark);
+  return at == std::string::npos ? reason : reason.substr(0, at) + GameName(named) + reason.substr(at + 1);
+}
+
+std::vector<CleanItem> FindCleanup(Node* root, const std::vector<GameTotal>& games, const PlaydenLibrary& playden,
+                                   CleanupInputs* inputs) {
   if (!root) return {};
-  Finder f(games, playden);
+  CleanupInputs unused;
+  Finder f(games, playden, inputs ? inputs : &unused);
   f.Walk(root, root->name);
   f.Duplicates(root);
   f.HomebrewTwice();
   return f.Take();
+}
+
+const std::vector<CleanItem>& CleanupCache::Items(Node* root, const std::vector<GameTotal>& games,
+                                                  const std::string& tree_key, bool* renewed) {
+  *renewed = false;
+  int64_t now = time(nullptr), settled = INT64_MAX;
+  // Taken before the walk: a change during it shows the next time.
+  std::string outside = OutsideState(games, now, &settled);
+  // made_: the clock may have been set back.
+  bool same = valid_ && tree_key == tree_key_ && now >= made_ && now < inputs_.until && outside == outside_;
+  if (same)
+    for (const auto& f : inputs_.files) {
+      int64_t unused = INT64_MAX;
+      if (StatText(f.first, now, &unused) == f.second) continue;
+      same = false;
+      break;
+    }
+  if (same) return items_;
+  inputs_ = CleanupInputs();
+  inputs_.until = settled;
+  items_ = FindCleanup(root, games, ReadPlaydenLibrary(), &inputs_);
+  tree_key_ = tree_key;
+  outside_ = std::move(outside);
+  made_ = now;
+  valid_ = true;
+  *renewed = true;
+  Log("clean up: worked out, %zu items", items_.size());
+  return items_;
 }

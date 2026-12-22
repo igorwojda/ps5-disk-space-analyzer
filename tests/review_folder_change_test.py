@@ -117,6 +117,9 @@ def main():
                 console.file(base + 'sub/normal.bin', 5000)
                 console.file(base + 'sub/empty.bin', 0)
             os.chmod(console.path('user/data/%s/%s-scanunreadable/sub' % (op, op)), 0)
+        console.file('user/data/later/moved.bin', 5000)
+        console.file('user/data/later/moved/future.bin', 5000, mtime=FUTURE)
+        console.file('user/data/later/moved/sub/normal.bin', 5000)
         app = App(os.path.abspath(sys.argv[1]), console)
         app.scan()
 
@@ -139,6 +142,20 @@ def main():
                     ok = (tree(parent + '/' + item) == before[name] and len(mine) == 1 and expected in mine[0]
                           and not os.path.exists(console.path('user/data/dest/' + item)))
                 check('%s: %s' % (op, name), ok, str(notes))
+
+        # A moved item keeps a valid record: deleting it needs no new scan, but
+        # a change after the move is still seen.
+        dest = console.path('user/data/dest')
+        notes = app.delete([node_ids('data/dest')['move-untouched']]).get('notes', [])
+        check('delete: after its move', not os.path.exists(dest + '/move-untouched') and not notes, str(notes))
+        for name in ('moved.bin', 'moved'):
+            move([node_ids('data/later')[name]], dest)
+        append(dest + '/moved')
+        ids = node_ids('data/dest')
+        notes = app.delete([ids['moved.bin'], ids['moved']]).get('notes', [])
+        check('delete: a file after its move', not os.path.exists(dest + '/moved.bin'), str(notes))
+        check('delete: edited after its move', os.path.exists(dest + '/moved/sub/normal.bin') and len(notes) == 1
+              and CHANGED in notes[0], str(notes))
 
         # Refused once: asking again without a new scan is refused too.
         edited = console.path('user/data/delete/delete-edited')

@@ -49,7 +49,7 @@ void ResortUp(Node* n) {
   }
 }
 
-void DetachAndFree(Node* n) {
+void Detach(Node* n) {
   Node* p = n->parent;
   if (p) {
     for (Node* a = p; a; a = a->parent) {
@@ -61,6 +61,21 @@ void DetachAndFree(Node* n) {
     ResortUp(p);
   }
   n->parent = nullptr;
+}
+
+void Attach(Node* n, Node* dir) {
+  n->parent = dir;
+  dir->children.push_back(n);
+  for (Node* a = dir; a; a = a->parent) {
+    a->size += n->size;
+    a->files += n->files;
+    a->mtime = std::max(a->mtime, n->mtime);
+  }
+  ResortUp(n);
+}
+
+void DetachAndFree(Node* n) {
+  Detach(n);
   delete n;
 }
 
@@ -220,6 +235,17 @@ void Scanner::LogWalkError(const char* what, const std::string& path) {
 }
 
 Node* Scanner::ScanSync(const std::string& path) {
+  struct stat st;
+  if (lstat(path.c_str(), &st) == 0 && !S_ISDIR(st.st_mode)) {
+    auto* n = new Node();
+    n->name = path;
+    n->size = DiskBytes(st);
+    n->files = 1;
+    n->link = LinkOf(st);
+    n->mtime = (int64_t)st.st_mtime;
+    n->stamp = StampOf(st);
+    return n;
+  }
   Scanner s;
   s.root_path_ = path;
   ThreadMain(&s);
@@ -587,13 +613,6 @@ bool RemoveTree(const std::string& path) {
 
 Mover::~Mover() {
   if (started_) pthread_join(thread_, nullptr);
-  delete dest_scan_;
-}
-
-Node* Mover::TakeDestScan() {
-  Node* n = dest_scan_;
-  dest_scan_ = nullptr;
-  return n;
 }
 
 void Mover::Start(const std::vector<Target>& targets, const std::string& dest, bool scan_dest) {
@@ -644,6 +663,7 @@ void* Mover::ThreadMain(void* p) {
     self->index_ = (int)i;
     const Target& t = self->targets_[i];
     if (self->cancel_) {  // left where it is, as scanned
+      self->stopped_ = true;
       self->results_.push_back({t.node, false, nullptr});
       continue;
     }
@@ -660,6 +680,8 @@ void* Mover::ThreadMain(void* p) {
       Log("move: %s, kept %s", check == Check::kChanged ? "changed since the scan" : "not verified", t.path.c_str());
       self->notes_.push_back(KeptNote(name, check, "moved"));
     };
+    bool renamed = false, copied = false;
+    uint64_t stamp = 0;
     struct stat st;
     if (lstat(dst.c_str(), &st) == 0) {  // never overwrite
       Log("move: %s already exists", dst.c_str());
@@ -667,7 +689,14 @@ void* Mover::ThreadMain(void* p) {
     } else if (changed()) {
       // An upload or install may be writing it.
       note_changed();
+    } else if (self->cancel_) {  // while its dates were checked
+      self->stopped_ = true;
+      self->results_.push_back({t.node, false, nullptr});
+      continue;
     } else if (rename(t.path.c_str(), dst.c_str()) == 0) {
+      renamed = true;
+      // Checked just above; moving it may change its own number or date.
+      if (lstat(dst.c_str(), &st) == 0) stamp = StampOf(st);
       self->moved_ += t.size;
     } else if (errno == EXDEV && lstat(t.path.c_str(), &st) == 0) {
       // Another volume: copy all of it to the drive, then remove the original.
@@ -676,7 +705,9 @@ void* Mover::ThreadMain(void* p) {
       bool cancelled = !ok && self->cancel_;
       // Written while it was copied: the copy may hold a half-written file.
       bool written = ok && changed();
+      if (cancelled) self->stopped_ = true;
       if (ok && !written) {
+        copied = true;
         if (!RemoveTree(t.path)) self->errors_++;
       } else {
         Log("move: copy of %s %s, removing the partial copy", t.path.c_str(),
@@ -691,13 +722,14 @@ void* Mover::ThreadMain(void* p) {
       self->errors_++;
     }
     bool gone = lstat(t.path.c_str(), &st) != 0 && errno == ENOENT;
-    // Partly moved: scan what is left here, not while the tree is locked.
+    // Left in place or partly moved: scan what is left here, not while the tree is locked.
     Node* fresh = !gone && t.node ? Rescan(t.path, check) : nullptr;
-    self->results_.push_back({t.node, gone, fresh});
-  }
-  if (self->scan_dest_) {
-    self->SetCurrent(self->dest_);
-    self->dest_scan_ = Scanner::ScanSync(self->dest_);
+    Node* arrived = nullptr;
+    if (self->scan_dest_ && (copied || (renamed && !t.node))) {
+      arrived = Scanner::ScanSync(dst);
+      arrived->name = name;  // a child of the destination, not a root
+    }
+    self->results_.push_back({t.node, gone, fresh, renamed, arrived, stamp});
   }
   self->done_ = true;
   return nullptr;
