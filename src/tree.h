@@ -176,10 +176,13 @@ class Deleter {
 // Moves a list of paths into a folder on its own thread. Never touches the tree.
 // Within a volume an item is renamed; to another volume it is copied with its
 // dates, flushed to the drive (fsync), and the original is removed only once
-// the whole copy succeeded. An item whose name already exists in the folder is
-// left alone, and so is one written since the scan (as Deleter does), or
-// written while it was being copied. Cancel() stops the copy in progress: its
-// partial copy is removed, and it and the items after it stay where they are.
+// the whole copy succeeded and nothing in it changed meanwhile: exactly the
+// entries copied, each checked again, so what is added later stays. An item
+// whose name already exists in the folder is left alone, and so is one written
+// since the scan (as Deleter does), or written while it was being copied.
+// Cancel() stops the copy in progress: its partial copy is removed (never what
+// something else put there), and it and the items after it stay where they are.
+// An item whose originals are already being removed is finished.
 class Mover {
  public:
   using Target = PathTarget;
@@ -206,8 +209,31 @@ class Mover {
 
  private:
   static void* ThreadMain(void* self);
-  bool Copy(const std::string& src, const std::string& dst, uint64_t dev);
-  bool CopyFile(const std::string& src, const std::string& dst, const struct stat& st);
+  // What tells whether an entry is still the same one, unchanged.
+  struct Stamp {
+    Stamp() = default;
+    explicit Stamp(const struct stat& st);
+    bool SameEntry(const Stamp& o) const;
+    bool Unchanged(const Stamp& o) const;
+    uint64_t dev = 0, ino = 0, size = 0;
+    uint32_t mode = 0;
+    uint64_t links = 0;
+    int64_t mtime = 0, ctime = 0;  // nanoseconds
+  };
+  // An entry copied to another volume.
+  struct Copied {
+    std::string src, dst;
+    Stamp source;         // the original, as it was copied
+    Stamp copy = {};      // what was made at dst, when `made`
+    bool made = false;
+    size_t children = 0;  // entries in a folder
+  };
+  bool Copy(const std::string& src, const std::string& dst, uint64_t dev, std::vector<Copied>* copied);
+  bool CopyFile(const struct stat& st, Copied* entry);
+  bool Verify(const std::vector<Copied>& copied);
+  void RemoveOriginals(const std::vector<Copied>& copied);
+  void RemoveCopy(const std::vector<Copied>& copied);
+  static bool OwnsCopy(const Copied& c);
   void SetCurrent(const std::string& path);
   long long logged_ = 0;  // LogDue
 
@@ -218,6 +244,7 @@ class Mover {
   std::string dest_;
   bool scan_dest_ = false;
   Node* dest_scan_ = nullptr;
+  bool changed_ = false;  // the item being copied was written meanwhile
   std::vector<Result> results_;
   std::vector<std::string> notes_;
   std::string current_;

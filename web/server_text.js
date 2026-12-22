@@ -157,8 +157,17 @@ const SERVER_TEXT = [
 
   // ---------------------------------------------------------------- src/tree.cpp: move notes
 
-  // {name}: a file's name. Something (an upload, an install) wrote it after the scan, or while it was copied.
+  // {name}: a file's name. Something (an upload, an install) wrote it after the scan.
   '{name} changed since the scan, so it was not moved. Scan again to check it.',
+  // A move to another drive copies first; {name} was written during the copy, so all of it stays.
+  '{name} changed while it was copied, so it was not moved. Scan again to check it.',
+  '{name} could not be copied completely, so it was not moved.',
+  // A move to another drive that removed the other originals; {path} is what it left there.
+  '{path} changed or was added during the move, so it was kept in its old place.',
+  '{path} was copied but could not be removed from its old place.',
+  'More items in {path} were kept in their old place.',
+  // The move failed, and something else changed or added files in its copy; {path} is that copy.
+  'Part of the unfinished copy was left at {path}.',
 
   // ---------------------------------------------------------------- src/update/*.cpp: app update
 
