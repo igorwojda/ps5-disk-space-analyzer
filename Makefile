@@ -17,7 +17,8 @@
 #   make run        run it locally: http://localhost:8833/
 #   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py),
 #                   the version (tests/version_test.py), the install and launch IDs
-#                   (tests/app_identity_test.cpp) and the web UI in Chrome
+#                   (tests/app_identity_test.cpp), the styles against the oldest supported
+#                   PS5 browser (tests/css_compat_test.mjs) and the web UI in Chrome
 #                   (tests/web_test.mjs; needs Node.js and Google Chrome)
 #   make clean
 #
@@ -106,6 +107,7 @@ test-identity:
 	build-desktop/app_identity_test
 
 test-web:
+	node tests/css_compat_test.mjs
 	cd tests && npm ci --no-audit --no-fund --silent
 	node tests/web_test.mjs build-desktop/disk-space-analyzer
 
