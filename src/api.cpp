@@ -863,6 +863,7 @@ void ReplaceLocked(Node* n, Node* fresh) {
   n->files = fresh->files;
   n->link = std::move(fresh->link);
   n->error = n->error || fresh->error;
+  if (!fresh->stamp) n->stamp = 0;  // failed the check: refused until the next scan
   delete fresh;
   for (Node* a = n->parent; a; a = a->parent) {
     a->size = (uint64_t)std::max<int64_t>(0, (int64_t)a->size + dsize);
