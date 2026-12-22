@@ -59,6 +59,8 @@ const SERVER_TEXT = [
   'Could not write the file. Is the drive full or read-only?',
   // Asked to update the app while a delete or move runs.
   'Wait for the delete or move to finish, then update',
+  // Asked to delete or move while an update of the app installs.
+  'Wait for the update to finish, then try again',
 
   // ---------------------------------------------------------------- src/platform.cpp, src/report.cpp: drives
 
