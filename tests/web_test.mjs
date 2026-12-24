@@ -87,7 +87,7 @@ try {
   check('a Cross press that lands on a link does not open it', page.url() === appUrl, `went to ${page.url()}`);
 
   // About: the QR code as drawn, read back, during its motion and after it.
-  const SUPPORT_URL = 'https://igorwojda.com/support/da/';
+  const SUPPORT_URL = 'https://igorwojda.com/donate/da/';
   await page.context().route(SUPPORT_URL, (r) => r.fulfill({ contentType: 'text/html', body: 'support' }));
   await open();
   await page.addScriptTag({ path: createRequire(join(HERE, 'package.json')).resolve('jsqr') });
@@ -135,7 +135,7 @@ try {
   await page.keyboard.press('Enter');
   const opened = await popup;
   check('Cross on the link opens the support page', !!opened && opened.url() === SUPPORT_URL, opened && opened.url());
-  check('About stays open under it', await focused() === 'igorwojda.com/support/da', await focused());
+  check('About stays open under it', await focused() === 'igorwojda.com/donate/da', await focused());
   if (opened) await opened.close();
   await page.keyboard.press('Escape');
   check('Circle closes About', await focused() === null, await focused());
