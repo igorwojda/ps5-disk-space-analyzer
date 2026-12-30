@@ -17,7 +17,8 @@ struct Storage {
 };
 
 // Storages that exist right now, plus any extra paths given on the command line.
-std::vector<Storage> ListStorages(const std::vector<std::string>& extra);
+// With a path, check just that candidate for removal without reading labels.
+std::vector<Storage> ListStorages(const std::vector<std::string>& extra, const std::string& only = "");
 
 // Refresh free/total of one path. Returns false when it is not mounted.
 bool QuerySpace(const std::string& path, uint64_t* total, uint64_t* free);

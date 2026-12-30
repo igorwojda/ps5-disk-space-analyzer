@@ -1580,7 +1580,8 @@ void ApiHandle(const Request& req, Response& res) {
   // waiting on the lock (g_extra is set once, before the server starts).
   if (p == "/api/storages") {
     std::string o = "[";
-    auto list = ListStorages(g_extra);
+    auto path = req.query.find("path");
+    auto list = ListStorages(g_extra, path == req.query.end() ? "" : path->second);
     for (size_t i = 0; i < list.size(); i++) o += (i ? "," : "") + StorageJson(list[i]);
     Json(res, 200, o + "]");
     return;
