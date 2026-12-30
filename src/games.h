@@ -121,6 +121,7 @@ class GameScanner {
   std::map<std::string, std::set<std::pair<uint64_t, uint64_t>>> links_;
   std::vector<GameTotal> result_;
   long long logged_ = 0;  // LogDue
+  unsigned read_errors_ = 0;
   uint64_t seen_ = 0;     // entries looked at, to pace the clock reads
   std::atomic<bool> done_{false};
   std::atomic<bool> cancel_{false};

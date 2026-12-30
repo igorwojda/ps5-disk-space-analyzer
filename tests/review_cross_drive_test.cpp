@@ -87,7 +87,8 @@ void Log(const char* fmt, ...) {
   std::fputc('\n', stderr);
 }
 void LogThread(const char*) {}
-bool LogDue(long long*, int) { return false; }
+static int progress_checks = 0;
+bool LogDue(long long*, int) { ++progress_checks; return false; }
 std::string Health() { return ""; }
 uint64_t DiskBytes(const struct stat& st) { return (uint64_t)st.st_blocks * 512; }
 bool IsSavePath(const std::string&) { return false; }
@@ -186,6 +187,19 @@ int main(int argc, char** argv) {
   const std::string kChanged = "item changed while it was copied";
   const std::string kIncomplete = "item could not be copied completely";
   const std::string kLeft = "Part of the unfinished copy was left at";
+
+  Reset();
+  for (int i = 0; i < 32; ++i) {
+    auto folder = g_src / "small" / std::to_string(i);
+    fs::create_directories(folder);
+    Write(folder / "entry", "x");
+  }
+  delete Scanner::ScanSync((g_src / "small").string());
+  CheckMove("scan checks progress across small folders", progress_checks == 1);
+  on_readdir = [](const char* n) { return !std::strcmp(n, "a.bin"); };
+  Node* partial = Scanner::ScanSync((g_src / "item").string());
+  CheckMove("a directory read failure marks the scan incomplete", partial && partial->error);
+  delete partial;
 
   Reset();
   fs::create_symlink("c.txt", g_src / "item/sub/link");
