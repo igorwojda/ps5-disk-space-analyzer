@@ -82,6 +82,7 @@ async function api(path, method = 'GET', body) {
 // ================================================================ icons
 
 const ICON = {
+  heart: '<svg class="gear heart" viewBox="0 0 34 34"><path fill="#ff3549" d="M17 31C14 28 2 20 2 12C2 3 12 0 17 7C22 0 32 3 32 12C32 20 20 28 17 31Z"/></svg>',
   folder: '<svg viewBox="0 0 40 40"><rect y="5" width="18" height="9" rx="2.5" fill="#3f7fc4"/><rect y="9" width="40" height="27" rx="3.5" fill="#58a6ff"/></svg>',
   lock: '<svg viewBox="0 0 30 30"><path d="M9 13V9a6 6 0 0 1 12 0v4" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><rect x="4" y="13" width="22" height="15" rx="3" fill="rgba(255,255,255,.35)"/></svg>',
   box: '<svg viewBox="0 0 30 30"><rect x="1.5" y="1.5" width="27" height="27" rx="6.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/></svg>',
@@ -661,16 +662,21 @@ const ABOUT = [
 
 function openAbout() {
   showDialog({
-    title: 'Disk Space Analyzer', custom: 'about', cancel: 1, focus: 1, stay: 2,
-    buttons: [t('Check for Updates'), t('Close'), SUPPORT.url.replace(/^https:\/\/|\/$/g, '')],
-    onChoose: (i) => {
-      if (i === 0) checkUpdateManually();
-      if (i === 2) $('#dialog .support-link').click();
-    },
+    title: 'Disk Space Analyzer', custom: 'about', cancel: 1, focus: 1,
+    buttons: [t('Check for Updates'), t('Close')],
+    onChoose: (i) => { if (i === 0) checkUpdateManually(); },
   });
 }
 
-// The QR code in About plays its 2 s motion once each time About opens (app.css
+function openSupport() {
+  showDialog({
+    custom: 'support', cancel: null, stay: 0,
+    buttons: [SUPPORT.url.replace(/^https:\/\/|\/$/g, '')],
+    onChoose: () => $('#dialog .support-link').click(),
+  });
+}
+
+// The QR code plays its 2 s motion once each time Support opens (app.css
 // .sqr.play). Without the class it is the finished picture, so anything missing
 // or failing here leaves that. A redraw (the focus moved) carries the motion on
 // from where it got to, with a negative delay.
@@ -2431,7 +2437,7 @@ const dialogs = createDialogs({
     select: t('Select'), close: t('Close'), back: t('Back'), move: t('navigate|Move'),
   }),
   noteHtml: (n) => noteHtml(n),
-  custom: (d) => aboutHtml(d),
+  custom: (d) => d.custom === 'support' ? supportHtml(d) : aboutHtml(d),
   slideState: (root) => slideState(root),
   playSlides: (root, before) => playSlides(root, before),
 });
@@ -2520,7 +2526,7 @@ function input(a, src) {
 // Labels in English (HOME_TOOLS is keyed by them), translated where shown.
 const HOME_BTNS = {
   '-3': [[N_('verb|Update'), 'update', () => askUpdate(), 'good'], [N_('verb|Update'), 'warn', () => explainUpdatesOff(), 'warn'],
-    [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()],
+    [N_('Support'), 'heart', openSupport], [N_('Settings'), 'gear', () => openSettings()], [N_('About'), 'info', () => openAbout()],
     [N_('Log Out'), 'logout', () => askLogout(), 'out']],
   '-2': [[N_('Export Report'), 'report', () => openExport(S.storages[0] ? S.storages[0].path : '')]],
 };
@@ -3504,6 +3510,14 @@ function render() {
   $('#hints').innerHTML = S.dialog && hints ? dialogs.hints() : hints;
   document.documentElement.dataset.dialog = S.dialog ? '1' : '';
   document.documentElement.dataset.screen = S.screen;  // the status bar shows on home only
+  if (S.screen === 'home') {
+    // Rebuilding the buttons on each focus change must not restart the beat.
+    $('.home-btn .heart').style.animationDelay = `-${now % 4000}ms`;
+    // Leave room for long translated actions at large interface sizes.
+    const title = $('.home-title');
+    const space = $('.home-actions').offsetLeft - title.offsetLeft - 32;
+    if (title.offsetWidth > space) title.style.fontSize = Math.floor(56 * settings.textSize * space / title.offsetWidth) + 'px';
+  }
   if (S.screen === 'home' || S.screen === 'settings') revealHomeFocus(cardsTop);
   if (S.screen === 'browse') fitMenuBar();
   if (S.screen === 'browse' && chart.el && chart.el.parentNode) {
@@ -4271,15 +4285,22 @@ function aboutHtml(d) {
   // Values without a link are names or N_ text (the license): t() leaves a name as it is.
   const rows = ABOUT.map(([k, v, href]) => `<div class="k">${esc(t(k))}</div><div class="v">${
     href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(t(v))}</div>`).join('');
-  const btn = (i, tag, cls) =>
-    `<${tag} class="btn${cls}${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(d.buttons[i])}</span>`;
-  return `<div class="dlg about"><div class="about-info"><h2>${esc(d.title)}${ver}</h2>
+  const btn = (i) =>
+    `<div class="btn${d.focus === i ? ' focus' : ''}" data-act="dlg" data-i="${i}"><span>${esc(d.buttons[i])}</span></div>`;
+  return `<div class="dlg about"><h2>${esc(d.title)}${ver}</h2>
     <p class="tagline">${esc(t('See what fills your PS5 storage and free up space safely.'))}</p>
     <div class="about-grid">${rows}</div>
-    <div class="btns">${btn(0, 'div', '')}</div>${btn(1, 'div', '')}</div></div></div>
-    <div class="about-support">${supportQr(d)}
+    <div class="btns">${btn(0)}${btn(1)}</div></div>`;
+}
+
+function supportHtml(d) {
+  // Align the panel with the button even when Update or Log Out is present.
+  const button = $('.home-btn .heart').parentNode;
+  const right = 140 + button.parentNode.offsetWidth - button.offsetLeft - button.offsetWidth;
+  return `<div class="dlg support" style="right:${right}px">${supportQr(d)}
     <p>${esc(t('This app is free. If you like it, scan to support it.'))}</p>
-    ${btn(d.stay, `a href="${esc(SUPPORT.url)}" target="_blank" rel="noopener"`, ' support-link')}</a></div></div>`;
+    <a class="btn support-link focus" data-act="dlg" data-i="0" href="${esc(SUPPORT.url)}"
+       target="_blank" rel="noopener"><span>${esc(d.buttons[0])}</span></a></div>`;
 }
 
 // ================================================================ status bar

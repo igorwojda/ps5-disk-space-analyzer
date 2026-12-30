@@ -420,7 +420,7 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 .home-actions { right: 140px; top: 66px; display: flex; }
 .home-btn + .home-btn { margin-left: 20px; }
 .home-btn {
-  height: calc(64px * var(--fs)); padding: 0 32px 0 12px; border-radius: 999px;
+  height: calc(64px * var(--fs)); padding: 0 22px; border-radius: 999px;
   display: flex; align-items: center; background: var(--btn-bg); box-shadow: var(--btn-line);
   font-size: calc(28px * var(--fs)); font-weight: 700; color: var(--text);
 }
@@ -428,6 +428,16 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 .home-btn.focus { background: var(--focus-bg); box-shadow: var(--btn-ring); }
 .home-btn.focus .gear { color: var(--text); }
 .home-btn .gear { width: calc(34px * var(--fs)); height: calc(34px * var(--fs)); color: var(--dim); }
+.home-btn .heart { overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-btn .heart { animation: heartbeat 4s ease-in-out infinite; }
+}
+/* A small beat, a stronger one, then rest for the remainder of the cycle. */
+@keyframes heartbeat {
+  0%, 16%, 41%, 100% { transform: scale(1); }
+  8.5% { transform: scale(1.16); }
+  28.25% { transform: scale(1.29); }
+}
 [data-compact="1"] .home-btn .gear { display: none; }
 /* Update buttons, filled: green when a newer version is ready, yellow when
    updates are off. Focused, the ring. */
@@ -665,15 +675,14 @@ html[data-screen="browse"] .ctitle.abs .ct-n { -webkit-line-clamp: 2; }
 :root[data-theme="contrast"] .sbtn.focus { box-shadow: var(--btn-ring), 0 0 0 7px #000; }
 
 /* ---------------------------------------------------------------- about */
-/* The app on the left, the support page's QR code on the right. */
-.dlg.about { display: flex; width: auto; }
-.about-info { width: calc(580px + 300px * var(--fs)); min-width: 880px; display: flex; flex-direction: column; }
-.about-info .btns { margin-top: auto; padding-top: 34px; }
-.about-support { width: calc(410px * var(--fs)); min-width: 410px; margin-left: 60px; display: flex; flex-direction: column; align-items: center; }
-.about-support p { margin: 20px 0; font-size: calc(26px * var(--fs)); line-height: 1.3; text-align: center; color: var(--info); }
-/* A button like Close beside it, but its text says it is a link. */
+.dlg.about { width: calc(680px + 300px * var(--fs)); min-width: 980px; }
+.dlg.support {
+  position: absolute; top: calc(90px + 64px * var(--fs)); width: auto;
+  display: flex; flex-direction: column; align-items: center;
+}
+.support p { width: calc(410px * var(--fs)); min-width: 410px; margin: 20px 0; font-size: calc(26px * var(--fs)); line-height: 1.3; text-align: center; color: var(--info); }
+.support .sqr svg { border-radius: 16px; }
 .support-link { flex: none; width: 100%; margin-top: auto; font-size: calc(26px * var(--fs)); color: var(--size); text-decoration: underline; text-underline-offset: 4px; }
-.support-link:not(.focus) { background: none; box-shadow: none; }
 .support-link.focus { color: var(--text); }
 /* The code: 41 modules of 10 px, white margin included, in every theme and at
    every Interface Size. Only the icon in its centre moves, for 2 s (app.js

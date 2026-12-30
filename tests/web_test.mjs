@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The web UI in a real browser (Chrome, through Playwright) against the desktop build:
 // the page can leave for another origin (PS5-139), and the status bar shows when a
-// development build was made (PS5-162), and About's QR code and link both lead to the
+// development build was made (PS5-162), and Support's QR code and link both lead to the
 // support page, by controller too (PS5-63).
 //
 //   (cd tests && npm ci) && node tests/web_test.mjs build-desktop/disk-space-analyzer
@@ -111,7 +111,8 @@ try {
   await page.waitForTimeout(1000);
   check('a Cross press that lands on a link does not open it', page.url() === appUrl, `went to ${page.url()}`);
 
-  // About: the QR code as drawn, read back, during its motion and after it.
+  // Support: the QR code as drawn, read back, during its motion and after it.
+  await page.evaluate(() => forgetScan());
   const SUPPORT_URL = 'https://igorwojda.com/donate/da/';
   await page.context().route(SUPPORT_URL, (r) => r.fulfill({ contentType: 'text/html', body: 'support' }));
   await open();
@@ -138,36 +139,57 @@ try {
   const playing = () => page.evaluate(() => document.querySelector('.sqr').classList.contains('play'));
   const focused = () => page.evaluate(() => S.dialog && S.dialog.buttons[S.dialog.focus]);
   await page.evaluate(() => openAbout());
-  check('the QR code plays when About opens', await playing(), 'no motion class');
+  check('About opens on Close without a QR code', await focused() === 'Close' && !await page.locator('.sqr, .support-link').count(), await focused());
+  await page.keyboard.press('Escape');
+  const heart = page.locator('.home-btn .heart');
+  const beat = await heart.evaluate((el) => {
+    const animation = el.getAnimations()[0];
+    if (!animation) return null;
+    return [animation.effect.getTiming().duration, ...animation.effect.getKeyframes().map(k => k.transform)];
+  });
+  check('the second heartbeat is stronger and the cycle takes four seconds',
+    beat && beat[0] === 4000 && beat[2] === 'scale(1.16)' && beat[4] === 'scale(1.29)', JSON.stringify(beat));
+  // Measure the resting icon, independent of the current phase of its transform.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const centered = await page.locator('.home-btn').evaluateAll(buttons => buttons.every(button => {
+    const box = button.getBoundingClientRect();
+    const [icon, label] = Array.from(button.children, el => el.getBoundingClientRect());
+    return Math.abs(icon.left + label.right - box.left - box.right) < 1 &&
+      Math.abs(icon.top + icon.bottom - label.top - label.bottom) < 1;
+  }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  check('home button icons and labels are centered together', centered, 'uneven spacing');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  check('the QR code plays when Support opens', await playing(), 'no motion class');
   let read = await readQr();
   check('the QR code leads to the support page while it plays', read === SUPPORT_URL, read);
   // A redraw goes on from where the motion got to.
-  await page.keyboard.press('ArrowLeft');
+  await page.evaluate(() => render());
   const at = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sqr')).getPropertyValue('--t0')));
-  check('moving the focus does not start the motion again', at < 0 || !await playing(), `--t0 is ${at}`);
+  check('a redraw does not start the motion again', at < 0 || !await playing(), `--t0 is ${at}`);
   await page.waitForFunction(() => !document.querySelector('.sqr').classList.contains('play'));
   read = await readQr();
   check('the QR code leads to the support page when it is still', read === SUPPORT_URL, read);
   const href = await page.getAttribute('.support-link', 'href');
   check('the link leads where the QR code does', href === SUPPORT_URL, href);
 
-  // The link by controller: Right from Close, opened with Cross; About stays open.
-  await page.evaluate(() => { dialogs.dismiss(); openAbout(); });
-  check('About opens on Close', await focused() === 'Close', await focused());
-  await page.keyboard.press('ArrowRight');
-  check('Right from Close reaches the link', await page.locator('.support-link.focus').count() === 1, await focused());
+  check('Support opens with its link focused', await page.locator('.support-link.focus').count() === 1, await focused());
   const popup = page.waitForEvent('popup', { timeout: 5000 }).catch(() => null);
   await page.keyboard.press('Enter');
   const opened = await popup;
   check('Cross on the link opens the support page', !!opened && opened.url() === SUPPORT_URL, opened && opened.url());
-  check('About stays open under it', await focused() === 'igorwojda.com/donate/da', await focused());
+  check('Support stays open under it', await focused() === 'igorwojda.com/donate/da', await focused());
   if (opened) await opened.close();
   await page.keyboard.press('Escape');
-  check('Circle closes About', await focused() === null, await focused());
+  check('Circle closes Support', await focused() === null, await focused());
 
   // Less motion asked for: the finished picture at once.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => openAbout());
+  check('with reduced motion the heart is still', await heart.evaluate(el => !el.getAnimations().length), 'it pulses');
+  // Cross suppresses its synthetic click until the release window has passed.
+  await page.waitForFunction(() => performance.now() >= clickSuppressUntil);
+  await heart.click();
   check('with reduced motion the QR code is still', !await playing(), 'it plays');
 } finally {
   await browser.close();
