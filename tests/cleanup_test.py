@@ -187,6 +187,27 @@ def build(c):
     c.file('user/app/CUSA90011/mount.lnk', data=c.path('user/data/homebrew/CUSA90011').encode() + b'\n')
     want('data/homebrew/CUSA90011', ABSENT)
     want('data/homebrew/CUSA90011-copy', CHECK, 'runs from another copy')
+    # A dump folder and a disk image of the same game are two copies.
+    c.folder('user/data/homebrew/CUSA90013')
+    c.file('user/data/homebrew/CUSA90013.exfat', 1024)
+    want('data/homebrew/CUSA90013', CHECK, 'more than once')
+    want('data/homebrew/CUSA90013.exfat', CHECK, 'more than once')
+    # The parts of one split package are not: without one the rest is useless.
+    c.pkg('user/data/homebrew/CUSA90014-game.pkg.part0', cid('CUSA90014', 'GAMEGGGGGGGGGGGG'), 0x1A)
+    c.file('user/data/homebrew/CUSA90014-game.pkg.part1', 64 * 1024)
+    want('data/homebrew/CUSA90014-game.pkg.part0', ABSENT)
+    want('data/homebrew/CUSA90014-game.pkg.part1', ABSENT)
+    c.pkg('user/data/homebrew/CUSA90015-game_0.pkg', cid('CUSA90015', 'GAMEHHHHHHHHHHHH'), 0x1A)
+    c.file('user/data/homebrew/CUSA90015-game_1.pkg', 64 * 1024)
+    want('data/homebrew/CUSA90015-game_0.pkg', ABSENT)
+    want('data/homebrew/CUSA90015-game_1.pkg', ABSENT)
+    # Nor is a file kept beside a game, also when the game runs from its folder.
+    c.folder('user/data/homebrew/CUSA90016')
+    c.file('user/data/homebrew/CUSA90016.txt', data=b'notes')
+    want('data/homebrew/CUSA90016', ABSENT)
+    want('data/homebrew/CUSA90016.txt', ABSENT)
+    c.file('user/data/homebrew/CUSA90011.txt', data=b'notes')
+    want('data/homebrew/CUSA90011.txt', ABSENT)
     # A game's own files are never listed by their names, in the folder it
     # runs from or in any dump (sce_sys, eboot.bin).
     c.file('user/data/homebrew/CUSA90011/data/effects.part', 2 * MIB)

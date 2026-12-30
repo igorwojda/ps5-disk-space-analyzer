@@ -42,6 +42,9 @@ if [ ! -d "$ROOT" ]; then
   f data/PPSA05678/savedata/save0.dat 64
   f data/homebrew/emu/roms/big.iso 45056
   f data/homebrew/emu/roms/small.iso 4096
+  # A split package: its parts are not copies of the game (Clean Up).
+  f data/homebrew/PPSA04321-game.pkg.part0 4096
+  f data/homebrew/PPSA04321-game.pkg.part1 2048
   f data/playden/games/GAME0001/game.pkg 25600
   # Downloads, captures and the rest
   f download/0/PPSA07777.pkg 3430
