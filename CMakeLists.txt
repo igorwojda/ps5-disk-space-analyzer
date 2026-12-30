@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(disk-space-analyzer VERSION 1.6.2 LANGUAGES C CXX)
+project(disk-space-analyzer VERSION 1.7.0 LANGUAGES C CXX)
 # The version above is the last release; only the Release workflow changes it. A
 # release build (-DAPP_RELEASE=ON, make RELEASE=1) reports it as is; every other
 # build reports the next patch, -local (-dev on CI, where CI is set) and its
