@@ -562,7 +562,7 @@ std::string BiggestJson(const std::vector<Node*>& biggest) {
 // games are counted first: a PS4 copy of a PS5 game is found from them.
 std::string CleanupJson() {
   std::ostringstream o;
-  o << "{\"state\":\"" << (g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
+  o << "{\"state\":\"" << (g.scanner || g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
   // A copy: the saves setting changes without the lock, and the notes looked up
   // below would then work the list out again.
   std::vector<CleanItem> items;
@@ -810,7 +810,7 @@ bool MoveDestinationOk(const std::string& dest) {
 
 std::string GamesJson() {
   std::ostringstream o;
-  o << "{\"state\":\"" << (g.game_scanner ? "counting" : g.games_ready ? "ready" : "idle") << "\",\"games\":[";
+  o << "{\"state\":\"" << (g.scanner || g.game_scanner ? "counting" : g.games_ready ? "ready" : "idle") << "\",\"games\":[";
   for (size_t i = 0; i < g.games.size(); i++) {
     const GameTotal& gt = g.games[i];
     GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
@@ -930,6 +930,8 @@ void FinishScanLocked() {
   if (cancelled) {
     delete r;
     g.phase = g.root ? Phase::Ready : Phase::Idle;
+    // A cancelled refresh restores the previous tree and any interrupted count.
+    if (g.root && !g.games_ready) StartGamesLocked();
     Log("scan cancelled");
     return;
   }
@@ -944,6 +946,7 @@ void FinishScanLocked() {
   g.scanned = time(nullptr);
   QuerySpace(g.storage.path, &g.storage.total, &g.storage.free);
   Log("scan done: %llu items, %llu bytes", (unsigned long long)items, (unsigned long long)r->size);
+  StartGamesLocked();
 }
 
 // Put `fresh`, a new scan of `n`'s path made after files in it changed, in
@@ -1266,7 +1269,9 @@ void KeepRootForReportLocked() {
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
   auto* j = g.report.get();
-  if (!j || !j->html.empty()) return;
+  // Reports need the game totals before serializing each drive. Let the
+  // count finish before starting a second walk on the same filesystem.
+  if (!j || !j->html.empty() || g.game_scanner) return;
   if (j->scanner && j->scanner->Done()) {
     Node* r = j->scanner->TakeRoot();
     j->scanner.reset();
@@ -1621,15 +1626,19 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "not a storage");
       return;
     }
+    // Join any previous count before touching its cache or walking the drive.
+    if (g.game_scanner) {
+      g.game_scanner.reset();
+      g.games_ready = false;
+    }
     g.scan_storage = s;
     ClearGameCache();
     // Before the walk starts, so a crash during it still has this line.
-    Log("scan start: %s (%s, %s), games counted alongside on every drive", s.path.c_str(), s.kind.c_str(),
+    Log("scan start: %s (%s, %s)", s.path.c_str(), s.kind.c_str(),
         s.name.c_str());
     g.scanner = std::make_unique<Scanner>();
     g.scanner->Start(s.path, SkipList());
     g.phase = Phase::Scanning;
-    StartGamesLocked();
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/cancel" && req.method == "POST") {
     if (g.scanner) g.scanner->Cancel();
