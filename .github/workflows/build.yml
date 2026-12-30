@@ -103,7 +103,8 @@ jobs:
         run: make desktop-deps
 
       # Builds the desktop server and runs the tests: the Clean Up rules on a fake
-      # console, the version, and the web UI in the runner's Google Chrome.
+      # console, the version, the web UI in the runner's Google Chrome, and every
+      # regression suite (tests/review_*_test.*). Any failed suite fails the job.
       - name: Build and test
         run: make test
 
