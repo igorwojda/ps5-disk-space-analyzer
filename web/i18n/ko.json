@@ -704,5 +704,27 @@
   "D-pad": "방향 버튼",
   "Left stick": "왼쪽 스틱",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} 스캔"
+  "Scan {drive}": "{drive} 스캔",
+  "This is the first page": "첫 페이지입니다",
+  "This is the last page": "마지막 페이지입니다",
+  "Selection cleared on this page": "이 페이지의 선택을 해제했습니다",
+  "{n} items selected on this page only: the folder has {total}": {
+    "other": "이 페이지에서만 선택한 항목: 폴더의 총 {total}개 중 {n}개"
+  },
+  "Unselect Page": "페이지 선택 해제",
+  "Select Page": "페이지 선택",
+  "Previous Page": "이전 페이지",
+  "Next Page": "다음 페이지",
+  "Support": "후원하기",
+  "{from}–{to} of {total} items": "총 {total}개 중 {from}~{to}개",
+  "This app is free. If you like it, scan to support it.": "이 앱은 무료입니다. 마음에 드시면 코드를 스캔해 후원해 주세요.",
+  "Wait for the update to finish, then try again": "업데이트가 끝난 후 다시 시도하세요",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} 항목을 완전히 확인할 수 없어 삭제하지 않았습니다. 다시 스캔하세요.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} 항목을 완전히 확인할 수 없어 이동하지 않았습니다. 다시 스캔하세요.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "복사 중에 {name} 항목이 변경되어 이동하지 않았습니다. 다시 스캔하세요.",
+  "{name} could not be copied completely, so it was not moved.": "{name} 항목을 완전히 복사할 수 없어 이동하지 않았습니다.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} 항목이 이동 중에 변경되거나 추가되어 원래 위치에 남겨 두었습니다.",
+  "{path} was copied but could not be removed from its old place.": "{path} 항목을 복사했지만 원래 위치에서 삭제할 수 없습니다.",
+  "More items in {path} were kept in their old place.": "{path}의 다른 항목도 원래 위치에 남겨 두었습니다.",
+  "Part of the unfinished copy was left at {path}.": "완료되지 않은 복사본의 일부가 {path}에 남아 있습니다."
 }

@@ -1029,5 +1029,32 @@
   "D-pad": "أزرار الاتجاه",
   "Left stick": "العصا اليسرى",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "فحص {drive}"
+  "Scan {drive}": "فحص {drive}",
+  "This is the first page": "هذه هي الصفحة الأولى",
+  "This is the last page": "هذه هي الصفحة الأخيرة",
+  "Selection cleared on this page": "أُلغي التحديد في هذه الصفحة",
+  "{n} items selected on this page only: the folder has {total}": {
+    "zero": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد",
+    "one": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد",
+    "two": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد",
+    "few": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد",
+    "many": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد",
+    "other": "المحدد في هذه الصفحة فقط: {n} من أصل {total} في المجلد"
+  },
+  "Unselect Page": "إلغاء تحديد الصفحة",
+  "Select Page": "تحديد الصفحة",
+  "Previous Page": "الصفحة السابقة",
+  "Next Page": "الصفحة التالية",
+  "Support": "ادعم التطبيق",
+  "{from}–{to} of {total} items": "من {from} إلى {to} من أصل {total}",
+  "This app is free. If you like it, scan to support it.": "هذا التطبيق مجاني. إذا أعجبك، امسح الرمز لدعمه.",
+  "Wait for the update to finish, then try again": "انتظر حتى يكتمل التحديث ثم أعد المحاولة",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "تعذر التحقق من {name} بالكامل، لذا لم يُحذف. أعد الفحص.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "تعذر التحقق من {name} بالكامل، لذا لم يُنقل. أعد الفحص.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "تغيّر {name} أثناء النسخ، لذا لم يُنقل. أعد الفحص.",
+  "{name} could not be copied completely, so it was not moved.": "تعذر نسخ {name} بالكامل، لذا لم يُنقل.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "تغيّر {path} أو أُضيف أثناء النقل، فبقي في موقعه الأصلي.",
+  "{path} was copied but could not be removed from its old place.": "نُسخ {path} لكن تعذرت إزالته من موقعه الأصلي.",
+  "More items in {path} were kept in their old place.": "بقيت عناصر أخرى في {path} في مواقعها الأصلية.",
+  "Part of the unfinished copy was left at {path}.": "بقي جزء من النسخة غير المكتملة في {path}."
 }

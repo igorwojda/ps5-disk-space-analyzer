@@ -769,5 +769,28 @@
   "D-pad": "دکمه‌های جهت",
   "Left stick": "استیک چپ",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "اسکن {drive}"
+  "Scan {drive}": "اسکن {drive}",
+  "This is the first page": "این صفحهٔ اول است",
+  "This is the last page": "این صفحهٔ آخر است",
+  "Selection cleared on this page": "انتخاب‌های این صفحه لغو شد",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "فقط در این صفحه انتخاب شده: {n} از {total} مورد در پوشه",
+    "other": "فقط در این صفحه انتخاب شده: {n} از {total} مورد در پوشه"
+  },
+  "Unselect Page": "لغو انتخاب صفحه",
+  "Select Page": "انتخاب صفحه",
+  "Previous Page": "صفحهٔ قبل",
+  "Next Page": "صفحهٔ بعد",
+  "Support": "حمایت",
+  "{from}–{to} of {total} items": "{from} تا {to} از {total} مورد",
+  "This app is free. If you like it, scan to support it.": "این برنامه رایگان است. اگر آن را دوست دارید، برای حمایت کد را اسکن کنید.",
+  "Wait for the update to finish, then try again": "صبر کنید به‌روزرسانی تمام شود، سپس دوباره تلاش کنید",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "بررسی کامل {name} ممکن نبود، بنابراین حذف نشد. دوباره اسکن کنید.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "بررسی کامل {name} ممکن نبود، بنابراین منتقل نشد. دوباره اسکن کنید.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} هنگام کپی تغییر کرد و منتقل نشد. دوباره اسکن کنید.",
+  "{name} could not be copied completely, so it was not moved.": "کپی کامل {name} ممکن نبود، بنابراین منتقل نشد.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} هنگام انتقال تغییر کرد یا اضافه شد و در محل قبلی باقی ماند.",
+  "{path} was copied but could not be removed from its old place.": "{path} کپی شد اما حذف آن از محل قبلی ممکن نبود.",
+  "More items in {path} were kept in their old place.": "موارد دیگری در {path} در محل قبلی خود باقی ماندند.",
+  "Part of the unfinished copy was left at {path}.": "بخشی از نسخهٔ ناقص در {path} باقی ماند."
 }

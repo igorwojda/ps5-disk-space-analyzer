@@ -704,5 +704,27 @@
   "D-pad": "Tombol arah",
   "Left stick": "Stik kiri",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Pindai {drive}"
+  "Scan {drive}": "Pindai {drive}",
+  "This is the first page": "Ini halaman pertama",
+  "This is the last page": "Ini halaman terakhir",
+  "Selection cleared on this page": "Pilihan di halaman ini dibatalkan",
+  "{n} items selected on this page only: the folder has {total}": {
+    "other": "Dipilih hanya di halaman ini: {n} dari {total} dalam folder"
+  },
+  "Unselect Page": "Batalkan pilihan halaman",
+  "Select Page": "Pilih halaman",
+  "Previous Page": "Halaman sebelumnya",
+  "Next Page": "Halaman berikutnya",
+  "Support": "Dukung",
+  "{from}–{to} of {total} items": "{from}–{to} dari {total} item",
+  "This app is free. If you like it, scan to support it.": "Aplikasi ini gratis. Jika Anda menyukainya, pindai kode untuk mendukungnya.",
+  "Wait for the update to finish, then try again": "Tunggu hingga pembaruan selesai, lalu coba lagi",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} tidak dapat diperiksa sepenuhnya sehingga tidak dihapus. Pindai lagi.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} tidak dapat diperiksa sepenuhnya sehingga tidak dipindahkan. Pindai lagi.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} berubah saat disalin sehingga tidak dipindahkan. Pindai lagi.",
+  "{name} could not be copied completely, so it was not moved.": "{name} tidak dapat disalin sepenuhnya sehingga tidak dipindahkan.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} berubah atau ditambahkan saat pemindahan sehingga tetap di lokasi semula.",
+  "{path} was copied but could not be removed from its old place.": "{path} disalin tetapi tidak dapat dihapus dari lokasi semula.",
+  "More items in {path} were kept in their old place.": "Item lain di {path} tetap di lokasi semula.",
+  "Part of the unfinished copy was left at {path}.": "Sebagian salinan yang belum selesai tertinggal di {path}."
 }

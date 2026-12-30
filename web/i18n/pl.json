@@ -899,5 +899,30 @@
   "D-pad": "Przyciski kierunkowe",
   "Left stick": "Lewa gałka",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Skanuj: {drive}"
+  "Scan {drive}": "Skanuj: {drive}",
+  "This is the first page": "To pierwsza strona",
+  "This is the last page": "To ostatnia strona",
+  "Selection cleared on this page": "Wyczyszczono zaznaczenie na tej stronie",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Zaznaczono tylko na tej stronie: {n} z {total} w folderze",
+    "few": "Zaznaczono tylko na tej stronie: {n} z {total} w folderze",
+    "many": "Zaznaczono tylko na tej stronie: {n} z {total} w folderze",
+    "other": "Zaznaczono tylko na tej stronie: {n} z {total} w folderze"
+  },
+  "Unselect Page": "Odznacz stronę",
+  "Select Page": "Zaznacz stronę",
+  "Previous Page": "Poprzednia strona",
+  "Next Page": "Następna strona",
+  "Support": "Wesprzyj",
+  "{from}–{to} of {total} items": "{from}–{to} z {total}",
+  "This app is free. If you like it, scan to support it.": "Aplikacja jest bezpłatna. Jeśli Ci się podoba, zeskanuj kod, aby ją wesprzeć.",
+  "Wait for the update to finish, then try again": "Poczekaj na zakończenie aktualizacji i spróbuj ponownie",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "Nie udało się w pełni sprawdzić {name}, więc nie usunięto tego elementu. Zeskanuj ponownie.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "Nie udało się w pełni sprawdzić {name}, więc nie przeniesiono tego elementu. Zeskanuj ponownie.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "Element {name} zmienił się podczas kopiowania, więc nie został przeniesiony. Zeskanuj ponownie.",
+  "{name} could not be copied completely, so it was not moved.": "Nie udało się skopiować całego elementu {name}, więc nie został przeniesiony.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "Element {path} zmieniono lub dodano podczas przenoszenia, więc pozostał na miejscu.",
+  "{path} was copied but could not be removed from its old place.": "Skopiowano {path}, ale nie udało się usunąć oryginału.",
+  "More items in {path} were kept in their old place.": "Więcej elementów w {path} pozostało na miejscu.",
+  "Part of the unfinished copy was left at {path}.": "Część niedokończonej kopii pozostała w {path}."
 }

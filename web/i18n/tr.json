@@ -769,5 +769,28 @@
   "D-pad": "Yön tuşları",
   "Left stick": "Sol çubuk",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} tara"
+  "Scan {drive}": "{drive} tara",
+  "This is the first page": "Bu ilk sayfa",
+  "This is the last page": "Bu son sayfa",
+  "Selection cleared on this page": "Bu sayfadaki seçim temizlendi",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Yalnızca bu sayfada seçilen: {n}. Klasördeki toplam: {total}",
+    "other": "Yalnızca bu sayfada seçilen: {n}. Klasördeki toplam: {total}"
+  },
+  "Unselect Page": "Sayfa seçimini kaldır",
+  "Select Page": "Sayfayı seç",
+  "Previous Page": "Önceki sayfa",
+  "Next Page": "Sonraki sayfa",
+  "Support": "Destek ol",
+  "{from}–{to} of {total} items": "{total} öğeden {from}–{to} arası",
+  "This app is free. If you like it, scan to support it.": "Bu uygulama ücretsizdir. Beğendiysen destek olmak için kodu tara.",
+  "Wait for the update to finish, then try again": "Güncellemenin bitmesini bekle ve tekrar dene",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} tam olarak kontrol edilemediği için silinmedi. Tekrar tara.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} tam olarak kontrol edilemediği için taşınmadı. Tekrar tara.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} kopyalama sırasında değiştiği için taşınmadı. Tekrar tara.",
+  "{name} could not be copied completely, so it was not moved.": "{name} tam olarak kopyalanamadığı için taşınmadı.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} taşıma sırasında değiştiği veya eklendiği için eski yerinde kaldı.",
+  "{path} was copied but could not be removed from its old place.": "{path} kopyalandı ancak eski yerinden kaldırılamadı.",
+  "More items in {path} were kept in their old place.": "{path} içindeki başka öğeler de eski yerlerinde kaldı.",
+  "Part of the unfinished copy was left at {path}.": "Tamamlanmamış kopyanın bir kısmı şurada kaldı: {path}."
 }

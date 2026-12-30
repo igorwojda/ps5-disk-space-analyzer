@@ -769,5 +769,28 @@
   "D-pad": "डी-पैड",
   "Left stick": "बायाँ स्टिक",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} स्कैन करें"
+  "Scan {drive}": "{drive} स्कैन करें",
+  "This is the first page": "यह पहला पेज है",
+  "This is the last page": "यह आखिरी पेज है",
+  "Selection cleared on this page": "इस पेज का चयन हटा दिया गया",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "सिर्फ़ इस पेज पर चयन: फ़ोल्डर के कुल {total} में से {n}",
+    "other": "सिर्फ़ इस पेज पर चयन: फ़ोल्डर के कुल {total} में से {n}"
+  },
+  "Unselect Page": "पेज का चयन हटाएँ",
+  "Select Page": "पेज चुनें",
+  "Previous Page": "पिछला पेज",
+  "Next Page": "अगला पेज",
+  "Support": "सहयोग करें",
+  "{from}–{to} of {total} items": "कुल {total} में से {from}–{to}",
+  "This app is free. If you like it, scan to support it.": "यह ऐप मुफ़्त है। पसंद आए तो सहयोग करने के लिए कोड स्कैन करें।",
+  "Wait for the update to finish, then try again": "अपडेट पूरा होने दें, फिर दोबारा कोशिश करें",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} की पूरी जाँच नहीं हो सकी, इसलिए इसे हटाया नहीं गया। दोबारा स्कैन करें।",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} की पूरी जाँच नहीं हो सकी, इसलिए इसे ले जाया नहीं गया। दोबारा स्कैन करें।",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "कॉपी करते समय {name} बदल गया, इसलिए इसे ले जाया नहीं गया। दोबारा स्कैन करें।",
+  "{name} could not be copied completely, so it was not moved.": "{name} की पूरी कॉपी नहीं बन सकी, इसलिए इसे ले जाया नहीं गया।",
+  "{path} changed or was added during the move, so it was kept in its old place.": "ले जाते समय {path} बदला या जोड़ा गया, इसलिए इसे पुरानी जगह पर रखा गया।",
+  "{path} was copied but could not be removed from its old place.": "{path} की कॉपी बन गई, लेकिन इसे पुरानी जगह से हटाया नहीं जा सका।",
+  "More items in {path} were kept in their old place.": "{path} के कुछ और आइटम पुरानी जगह पर रखे गए।",
+  "Part of the unfinished copy was left at {path}.": "अधूरी कॉपी का कुछ हिस्सा {path} में रह गया।"
 }

@@ -769,5 +769,28 @@
   "D-pad": "Iránygombok",
   "Left stick": "Bal kar",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} beolvasása"
+  "Scan {drive}": "{drive} beolvasása",
+  "This is the first page": "Ez az első oldal",
+  "This is the last page": "Ez az utolsó oldal",
+  "Selection cleared on this page": "A kijelölés törölve ezen az oldalon",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Csak ezen az oldalon kijelölve: {n}. A mappában összesen: {total}",
+    "other": "Csak ezen az oldalon kijelölve: {n}. A mappában összesen: {total}"
+  },
+  "Unselect Page": "Kijelölés törlése az oldalon",
+  "Select Page": "Oldal kijelölése",
+  "Previous Page": "Előző oldal",
+  "Next Page": "Következő oldal",
+  "Support": "Támogatás",
+  "{from}–{to} of {total} items": "{from}–{to} / {total} elem",
+  "This app is free. If you like it, scan to support it.": "Az alkalmazás ingyenes. Ha tetszik, olvasd be a kódot a támogatáshoz.",
+  "Wait for the update to finish, then try again": "Várd meg a frissítés végét, majd próbáld újra",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} ellenőrzése nem fejeződött be, ezért nem lett törölve. Indíts új vizsgálatot.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} ellenőrzése nem fejeződött be, ezért nem lett áthelyezve. Indíts új vizsgálatot.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} másolás közben megváltozott, ezért nem lett áthelyezve. Indíts új vizsgálatot.",
+  "{name} could not be copied completely, so it was not moved.": "{name} másolása nem fejeződött be, ezért nem lett áthelyezve.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} áthelyezés közben módosult vagy jött létre, ezért az eredeti helyén maradt.",
+  "{path} was copied but could not be removed from its old place.": "{path} másolása sikerült, de az eredeti helyéről nem sikerült eltávolítani.",
+  "More items in {path} were kept in their old place.": "További elemek maradtak az eredeti helyükön itt: {path}.",
+  "Part of the unfinished copy was left at {path}.": "A befejezetlen másolat egy része itt maradt: {path}."
 }

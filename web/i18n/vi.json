@@ -769,5 +769,28 @@
   "D-pad": "Nút điều hướng",
   "Left stick": "Cần analog trái",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Quét {drive}"
+  "Scan {drive}": "Quét {drive}",
+  "This is the first page": "Đây là trang đầu",
+  "This is the last page": "Đây là trang cuối",
+  "Selection cleared on this page": "Đã bỏ chọn trên trang này",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Chỉ chọn trên trang này: {n} trong tổng số {total} mục của thư mục",
+    "other": "Chỉ chọn trên trang này: {n} trong tổng số {total} mục của thư mục"
+  },
+  "Unselect Page": "Bỏ chọn trang",
+  "Select Page": "Chọn trang",
+  "Previous Page": "Trang trước",
+  "Next Page": "Trang sau",
+  "Support": "Ủng hộ",
+  "{from}–{to} of {total} items": "{from}–{to} trên {total} mục",
+  "This app is free. If you like it, scan to support it.": "Ứng dụng này miễn phí. Nếu bạn thích, hãy quét mã để ủng hộ.",
+  "Wait for the update to finish, then try again": "Hãy đợi cập nhật xong rồi thử lại",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "Không thể kiểm tra đầy đủ {name} nên mục này chưa bị xóa. Hãy quét lại.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "Không thể kiểm tra đầy đủ {name} nên mục này chưa được di chuyển. Hãy quét lại.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} đã thay đổi khi sao chép nên chưa được di chuyển. Hãy quét lại.",
+  "{name} could not be copied completely, so it was not moved.": "Không thể sao chép toàn bộ {name} nên mục này chưa được di chuyển.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} đã thay đổi hoặc được thêm trong lúc di chuyển nên vẫn ở vị trí cũ.",
+  "{path} was copied but could not be removed from its old place.": "Đã sao chép {path} nhưng không thể xóa khỏi vị trí cũ.",
+  "More items in {path} were kept in their old place.": "Các mục khác trong {path} vẫn ở vị trí cũ.",
+  "Part of the unfinished copy was left at {path}.": "Một phần bản sao chưa hoàn tất vẫn còn ở {path}."
 }

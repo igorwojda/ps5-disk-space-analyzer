@@ -704,5 +704,27 @@
   "D-pad": "方向按鈕",
   "Left stick": "左類比搖桿",
   "{button}: {action}": "{button}：{action}",
-  "Scan {drive}": "掃描{drive}"
+  "Scan {drive}": "掃描{drive}",
+  "This is the first page": "已是第一頁",
+  "This is the last page": "已是最後一頁",
+  "Selection cleared on this page": "已取消本頁的選取範圍",
+  "{n} items selected on this page only: the folder has {total}": {
+    "other": "僅在本頁選取了 {n} 個項目，資料夾共有 {total} 個項目"
+  },
+  "Unselect Page": "取消選取本頁",
+  "Select Page": "選取本頁",
+  "Previous Page": "上一頁",
+  "Next Page": "下一頁",
+  "Support": "支持我們",
+  "{from}–{to} of {total} items": "第 {from}–{to} 項，共 {total} 項",
+  "This app is free. If you like it, scan to support it.": "本應用程式免費。如果你喜歡，歡迎掃描條碼支持我們。",
+  "Wait for the update to finish, then try again": "請等更新完成後再試一次",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "無法完整檢查 {name}，因此未刪除。請重新掃描。",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "無法完整檢查 {name}，因此未移動。請重新掃描。",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} 在複製過程中有變更，因此未移動。請重新掃描。",
+  "{name} could not be copied completely, so it was not moved.": "無法完整複製 {name}，因此未移動。",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} 在移動過程中被修改或新增，已保留在原位置。",
+  "{path} was copied but could not be removed from its old place.": "已複製 {path}，但無法從原位置刪除。",
+  "More items in {path} were kept in their old place.": "{path} 中的其他項目也保留在原位置。",
+  "Part of the unfinished copy was left at {path}.": "未完成的副本有一部分留在 {path}。"
 }

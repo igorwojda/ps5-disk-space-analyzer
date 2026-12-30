@@ -769,5 +769,28 @@
   "D-pad": "Steuerkreuz",
   "Left stick": "Linker Stick",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} scannen"
+  "Scan {drive}": "{drive} scannen",
+  "This is the first page": "Dies ist die erste Seite",
+  "This is the last page": "Dies ist die letzte Seite",
+  "Selection cleared on this page": "Auswahl auf dieser Seite aufgehoben",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Nur auf dieser Seite ausgewählt: {n} von {total} im Ordner",
+    "other": "Nur auf dieser Seite ausgewählt: {n} von {total} im Ordner"
+  },
+  "Unselect Page": "Seitenauswahl aufheben",
+  "Select Page": "Seite auswählen",
+  "Previous Page": "Vorherige Seite",
+  "Next Page": "Nächste Seite",
+  "Support": "Unterstützen",
+  "{from}–{to} of {total} items": "{from}–{to} von {total} Elementen",
+  "This app is free. If you like it, scan to support it.": "Diese App ist kostenlos. Wenn sie dir gefällt, scanne den Code, um sie zu unterstützen.",
+  "Wait for the update to finish, then try again": "Warte, bis das Update abgeschlossen ist, und versuche es erneut",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} konnte nicht vollständig geprüft werden und wurde daher nicht gelöscht. Scanne erneut.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} konnte nicht vollständig geprüft werden und wurde daher nicht verschoben. Scanne erneut.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} wurde beim Kopieren geändert und daher nicht verschoben. Scanne erneut.",
+  "{name} could not be copied completely, so it was not moved.": "{name} konnte nicht vollständig kopiert werden und wurde daher nicht verschoben.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} wurde beim Verschieben geändert oder hinzugefügt und blieb daher am ursprünglichen Ort.",
+  "{path} was copied but could not be removed from its old place.": "{path} wurde kopiert, konnte aber am ursprünglichen Ort nicht entfernt werden.",
+  "More items in {path} were kept in their old place.": "Weitere Elemente in {path} blieben am ursprünglichen Ort.",
+  "Part of the unfinished copy was left at {path}.": "Ein Teil der unvollständigen Kopie blieb unter {path}."
 }

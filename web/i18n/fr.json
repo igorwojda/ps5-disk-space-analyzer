@@ -834,5 +834,29 @@
   "D-pad": "Touches directionnelles",
   "Left stick": "Joystick gauche",
   "{button}: {action}": "{button} : {action}",
-  "Scan {drive}": "Analyser {drive}"
+  "Scan {drive}": "Analyser {drive}",
+  "This is the first page": "C’est la première page",
+  "This is the last page": "C’est la dernière page",
+  "Selection cleared on this page": "Sélection annulée sur cette page",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Sélection sur cette page uniquement : {n} sur {total} dans le dossier",
+    "many": "Sélection sur cette page uniquement : {n} sur {total} dans le dossier",
+    "other": "Sélection sur cette page uniquement : {n} sur {total} dans le dossier"
+  },
+  "Unselect Page": "Désélectionner la page",
+  "Select Page": "Sélectionner la page",
+  "Previous Page": "Page précédente",
+  "Next Page": "Page suivante",
+  "Support": "Soutenir",
+  "{from}–{to} of {total} items": "{from}–{to} sur {total} éléments",
+  "This app is free. If you like it, scan to support it.": "Cette application est gratuite. Si elle vous plaît, scannez le code pour la soutenir.",
+  "Wait for the update to finish, then try again": "Attendez la fin de la mise à jour et réessayez",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "La vérification de {name} est incomplète. L’élément n’a pas été supprimé. Relancez l’analyse.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "La vérification de {name} est incomplète. L’élément n’a pas été déplacé. Relancez l’analyse.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} a changé pendant la copie et n’a pas été déplacé. Relancez l’analyse.",
+  "{name} could not be copied completely, so it was not moved.": "La copie de {name} est incomplète. L’élément n’a pas été déplacé.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} a été modifié ou ajouté pendant le déplacement et reste à son emplacement initial.",
+  "{path} was copied but could not be removed from its old place.": "{path} a été copié, mais sa suppression à l’emplacement initial a échoué.",
+  "More items in {path} were kept in their old place.": "D’autres éléments de {path} restent à leur emplacement initial.",
+  "Part of the unfinished copy was left at {path}.": "Une partie de la copie inachevée reste dans {path}."
 }
