@@ -3653,7 +3653,7 @@ function renderProgress(op) {
     if (p.state === 'games') {
       h = `<div class="abs spinner"></div>
         <div class="abs big-label">${esc(t('Counting game data…'))}</div>
-        <div class="abs mid-label">${esc(t('Almost done: then the report is ready'))}</div>`;
+        <div class="abs mid-label">${p.index === p.total ? esc(t('Almost done: then the report is ready')) : ''}</div>`;
     } else {
       h = `<div class="abs spinner"></div>
         <div class="abs spin-label">${fmtSize(p.bytes || 0)}</div>
