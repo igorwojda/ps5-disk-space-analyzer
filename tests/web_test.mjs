@@ -7,7 +7,7 @@
 //   (cd tests && npm ci) && node tests/web_test.mjs build-desktop/disk-space-analyzer
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -62,6 +62,31 @@ try {
   const bar = await page.textContent('#statusbar span');
   check('the status bar shows the version and when a development build was made',
     new RegExp(`^v\\d+\\.\\d+\\.\\d+-${process.env.CI ? 'dev' : 'local'}\\+[0-9a-f]{7} · Built \\S`).test(bar), bar);
+
+  // The dialog and its bottom hint both offer the same hold action.
+  const target = join(root, 'delete-me.bin');
+  writeFileSync(target, Buffer.alloc(1024 * 1024));
+  await page.locator('#main [data-act="storage"]').first().click();
+  await page.locator('#main .row.focus[data-testid$="/delete-me.bin"]').waitFor({ timeout: 5000 });
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
+  await page.locator('#main .delbtn').click();
+  const confirm = page.locator('#hints [data-a="confirm"]');
+  await confirm.click();
+  check('a tap on Hold to Confirm leaves the file alone', existsSync(target) && await page.locator('#dialog .fill').count() === 1, 'dialog closed or file gone');
+  await page.mouse.down();
+  await page.waitForFunction(() => parseFloat(document.querySelector('#dialog .fill')?.style.width) > 0, null, { timeout: 3000 });
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  check('cancelling a partial hold keeps the file', existsSync(target), 'file gone');
+  await page.locator('#main .delbtn').click();
+  await confirm.hover();
+  await page.mouse.down();
+  const deleted = await page.waitForResponse(r => r.url().endsWith('/api/delete'), { timeout: 3500 }).catch(() => null);
+  await page.mouse.up();
+  await page.waitForFunction(() => document.documentElement.dataset.screen !== 'deleting');
+  check('holding the confirmation hint deletes the selected file', deleted?.ok() && !existsSync(target), 'file still present or request failed');
+  await page.evaluate(() => fetch('/api/forget', { method: 'POST' }).then(r => r.text()));
 
   await leaves('location.href opens another origin', (url) => { location.href = url; });
   await leaves('a script click on a link opens another origin', (url) => {

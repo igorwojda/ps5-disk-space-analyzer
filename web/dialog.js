@@ -169,7 +169,9 @@ function createDialogs(o) {
     if (!d || d.hold < 0) return;
     const el = target.closest && target.closest('[data-act="dlg"]');
     const onHold = el && Number(el.dataset.i) === d.hold;
-    if (onHold || (!o.pointer() && d.focus === d.hold)) {
+    // The bottom Cross hint mirrors the focused button, including its hold.
+    const confirmHint = target.closest && target.closest('[data-act="hint"][data-a="confirm"]');
+    if (onHold || (d.focus === d.hold && (confirmHint || !o.pointer()))) {
       d.focus = d.hold;
       startHold('ptr');
     }
