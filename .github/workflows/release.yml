@@ -46,7 +46,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: disk-space-analyzer.elf
 
@@ -56,7 +56,7 @@ jobs:
         run: mv disk-space-analyzer.elf "disk-space-analyzer-v$VERSION.elf"
 
       - name: Stage release draft
-        uses: igorwojda/gha-release/publish@v1
+        uses: igorwojda/gha-release/publish@24307e76245e84811e9c7213bf5444f6d8d33382 # v1
         with:
           tag: v${{ needs.bump.outputs.version }}
           target: ${{ needs.bump.outputs.sha }}
