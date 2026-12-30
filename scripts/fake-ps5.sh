@@ -30,6 +30,8 @@ if [ ! -d "$ROOT" ]; then
   f app/PPSA05678/streaming_texture_archive_for_cinematics_4k_hdr_remastered_final_build_v2_part_one.pak 92160
   f app/PPSA09999/content/world.bin 30720
   f app/PPSA09999/content/audio.bin 8192
+  # A second name (hard link) of the same file: its space counts once.
+  ln "$ROOT/app/PPSA09999/content/world.bin" "$ROOT/app/PPSA09999/content/world_backup.bin"
   f app/CUSA11111/eboot.bin 512
   f app/CUSA11111/assets.dat 14336
   # Patches and add-ons

@@ -408,10 +408,10 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
       if (part.category == "Game dump") part.category = DumpCategory(id, path, dir);
       part.path = path;
       part.volume = root.volume;
-      part.size = DiskBytes(st);
+      part.size = NewBytes(st, id);
       part.mtime = (int64_t)st.st_mtime;
       part.dir = dir;
-      if (dir) Measure(path, dev, &part);
+      if (dir) Measure(path, dev, id, &part);
       else part.files = 1;
       if (dump) LearnFromDump(id, path, *dump);
       found_.emplace_back(id, std::move(part));
@@ -421,7 +421,16 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
   }
 }
 
-void GameScanner::Measure(const std::string& path, uint64_t dev, GamePart* part) {
+// The bytes an entry of game `id` adds to it: 0 for another name (hard link) of
+// a file already counted, as the Folders tab counts it (Scanner::Walk).
+uint64_t GameScanner::NewBytes(const struct stat& st, const std::string& id) {
+  if (S_ISREG(st.st_mode) && st.st_nlink > 1 &&
+      !links_[id].insert({(uint64_t)st.st_dev, (uint64_t)st.st_ino}).second)
+    return 0;
+  return DiskBytes(st);
+}
+
+void GameScanner::Measure(const std::string& path, uint64_t dev, const std::string& id, GamePart* part) {
   DIR* d = opendir(path.c_str());
   if (!d) {
     part->error = true;
@@ -438,10 +447,10 @@ void GameScanner::Measure(const std::string& path, uint64_t dev, GamePart* part)
       continue;
     }
     if ((++seen_ & 63) == 0 && LogDue(&logged_, 2000)) Log("games: at %s", child.c_str());
-    part->size += DiskBytes(st);
+    part->size += NewBytes(st, id);
     part->mtime = std::max(part->mtime, (int64_t)st.st_mtime);
     if (S_ISDIR(st.st_mode)) {
-      if ((uint64_t)st.st_dev == dev) Measure(child, dev, part);
+      if ((uint64_t)st.st_dev == dev) Measure(child, dev, id, part);
     } else {
       part->files++;
     }

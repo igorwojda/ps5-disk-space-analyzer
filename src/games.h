@@ -4,11 +4,14 @@
 #pragma once
 
 #include <pthread.h>
+#include <sys/stat.h>
 
 #include <atomic>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 // True for a name like "PPSA01325": four capital letters and five digits.
@@ -105,7 +108,8 @@ class GameScanner {
  private:
   static void* ThreadMain(void* self);
   void Find(const std::string& dir, const GameRoot& root, int depth, uint64_t dev);
-  void Measure(const std::string& path, uint64_t dev, GamePart* part);
+  void Measure(const std::string& path, uint64_t dev, const std::string& id, GamePart* part);
+  uint64_t NewBytes(const struct stat& st, const std::string& id);
 
   pthread_t thread_{};
   bool started_ = false;
@@ -113,6 +117,8 @@ class GameScanner {
   std::vector<std::string> skip_;
   std::map<std::string, GameFolder> named_;
   std::vector<std::pair<std::string, GamePart>> found_;  // (title ID, part)
+  // title ID -> (dev, ino) of its files with other hard links counted so far
+  std::map<std::string, std::set<std::pair<uint64_t, uint64_t>>> links_;
   std::vector<GameTotal> result_;
   long long logged_ = 0;  // LogDue
   uint64_t seen_ = 0;     // entries looked at, to pace the clock reads

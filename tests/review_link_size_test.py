@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Sizes of hard-linked files after a delete or move (RecountHardLinks in
-src/tree.cpp), end to end.
+"""Sizes of hard-linked files: in the Games tab (GameScanner in src/games.cpp)
+and after a delete or move (RecountHardLinks in src/tree.cpp), end to end.
 
 A file with two names is counted at one of them. Deletes each name first, then
 the other, and checks that the file's bytes stay in the totals until its last
@@ -110,6 +110,39 @@ def delete_both(app, c, top, counted):
     folders_add_up(app, end, what + ' first, then the last')
 
 
+def games_count_once(app, c):
+    """A file with two names in one game, in one folder or two, is counted once
+    for it; another game with a name of it counts it too."""
+    c.file('user/app/CUSA90001/data.bin', SIZE)
+    os.link(c.path('user/app/CUSA90001/data.bin'), c.path('user/app/CUSA90001/same.bin'))
+    c.file('user/app/CUSA90002/data.bin', SIZE)
+    c.folder('user/data/homebrew')
+    os.link(c.path('user/app/CUSA90002/data.bin'), c.path('user/data/homebrew/CUSA90002-dump.bin'))
+    c.file('user/app/CUSA90003/data.bin', SIZE)
+    c.folder('user/app/CUSA90004')
+    os.link(c.path('user/app/CUSA90003/data.bin'), c.path('user/app/CUSA90004/data.bin'))
+    app.scan()
+    games = {}
+
+    def counted():
+        r = app.get('/api/games')
+        if r and r['state'] == 'ready':
+            games.update((g['id'], g) for g in r['games'])
+        return bool(games)
+    app.wait(counted, 'the games')
+
+    def files(title):  # without the folder itself, which has a size on some file systems
+        st = os.lstat(c.path('user/app/' + title))
+        return games[title]['size'] - (st.st_blocks * 512 or st.st_size)
+    check('games: two names in one folder count once', files('CUSA90001') == SIZE, games['CUSA90001'])
+    check('games: two names in two folders of a game count once', files('CUSA90002') == SIZE, games['CUSA90002'])
+    check('games: a game\'s total is the sum of its folders',
+          all(g['size'] == sum(p['size'] for p in g['parts']) for g in games.values()), games)
+    check('games: both names are listed as files', games['CUSA90001']['files'] == 2, games['CUSA90001'])
+    check('games: each of two games counts the file they share',
+          files('CUSA90003') == SIZE and files('CUSA90004') == SIZE, (games['CUSA90003'], games['CUSA90004']))
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -119,6 +152,7 @@ def main():
     app = None
     try:
         app = App(os.path.abspath(sys.argv[1]), c)
+        games_count_once(app, c)
         delete_both(app, c, 'counted', True)
         delete_both(app, c, 'uncounted', False)
 
