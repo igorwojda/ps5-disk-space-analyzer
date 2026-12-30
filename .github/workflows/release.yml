@@ -1,106 +1,36 @@
 name: Release
 
-# Run from the Actions tab, or: gh workflow run release.yml -f bump=minor [-f draft=true] [-f notes="$(cat notes.md)"]
+# Sentinel prepares the version through main's checks and promotes the verified draft.
 on:
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: "Version increase (semantic versioning)"
-        type: choice
-        options: [patch, minor, major]
-        required: true
-      draft:
-        description: "Create a draft release (unpublished, no tag) instead of publishing it"
-        type: boolean
-        default: false
-      notes:
-        description: "Release notes (Markdown). Empty: generated from commits"
-        type: string
-        required: false
+  repository_dispatch:
+    types: [stage-stable]
+
+permissions:
+  contents: read
 
 concurrency:
   group: release
+  cancel-in-progress: false
 
 jobs:
   bump:
-    name: Bump version
+    name: Verify release request
+    if: github.event_name == 'repository_dispatch' && github.event.sender.id == 375636482 && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 5
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      sha: ${{ steps.commit.outputs.sha }}
+      version: ${{ steps.request.outputs.version }}
+      sha: ${{ github.sha }}
     steps:
-      - name: Require main
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::Run the release from main, not ${{ github.ref_name }}"
-          exit 1
-
-      # Deploy key, not GITHUB_TOKEN: the "Protect main" ruleset only lets
-      # deploy keys push to main without a pull request.
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-
-      # CMakeLists.txt holds the version. When that version has a release (a
-      # draft counts), the run bumps it. When it has none, an earlier run
-      # committed the bump and then failed, or its draft was deleted: the run
-      # releases that version again instead of skipping it.
-      - name: Compute version
-        id: version
+      - name: Require the reviewed main commit
+        id: request
         env:
-          BUMP: ${{ inputs.bump }}
-          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.client_payload.sha }}
+          VERSION: ${{ github.event.client_payload.version }}
         run: |
-          has_release() {
-            local out
-            out=$(gh release view "v$1" --repo "$GITHUB_REPOSITORY" --json tagName 2>&1) && return 0
-            grep -q "release not found" <<< "$out" && return 1
-            echo "::error::Could not look up release v$1: $out"
-            exit 1
-          }
-          current=$(sed -nE 's/^project\(disk-space-analyzer VERSION ([0-9]+\.[0-9]+\.[0-9]+)[ )].*/\1/p' CMakeLists.txt)
-          if [ -z "$current" ]; then
-            echo "::error::Version line not found in CMakeLists.txt"
-            exit 1
-          fi
-          if has_release "$current"; then
-            IFS=. read -r major minor patch <<< "$current"
-            case "$BUMP" in
-              major) version="$((major + 1)).0.0" ;;
-              minor) version="$major.$((minor + 1)).0" ;;
-              patch) version="$major.$minor.$((patch + 1))" ;;
-            esac
-            echo "CMakeLists.txt: $current (released), new version: $version ($BUMP)"
-          else
-            version=$current
-            echo "::notice::CMakeLists.txt is at $current, which has no release yet: releasing it as is, without a $BUMP bump"
-          fi
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null || has_release "$version"; then
-            echo "::error::v$version already exists. CMakeLists.txt ($current) is behind the latest release"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Commit version
-        id: commit
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          sed -i -E "s/^(project\(disk-space-analyzer VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1$VERSION/" CMakeLists.txt
-          grep -q "^project(disk-space-analyzer VERSION $VERSION " CMakeLists.txt \
-            || { echo "::error::Version line not found in CMakeLists.txt"; exit 1; }
-          if git diff --quiet; then
-            echo "CMakeLists.txt already at $VERSION"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -am "Bump version to $VERSION"
-            git push origin HEAD:main
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          [[ "$SHA" == "$GITHUB_SHA" && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   build:
     needs: bump
@@ -110,7 +40,7 @@ jobs:
       release: true
 
   release:
-    name: Create release
+    name: Stage release draft
     needs: [bump, build]
     runs-on: ubuntu-24.04
     permissions:
@@ -125,11 +55,11 @@ jobs:
           VERSION: ${{ needs.bump.outputs.version }}
         run: mv disk-space-analyzer.elf "disk-space-analyzer-v$VERSION.elf"
 
-      - name: Create release
+      - name: Stage release draft
         uses: igorwojda/gha-release/publish@v1
         with:
           tag: v${{ needs.bump.outputs.version }}
           target: ${{ needs.bump.outputs.sha }}
-          draft: ${{ inputs.draft }}
-          notes: ${{ inputs.notes }}
+          draft: 'true'
+          notes: ${{ github.event.client_payload.notes }}
           files: disk-space-analyzer-v${{ needs.bump.outputs.version }}.elf
