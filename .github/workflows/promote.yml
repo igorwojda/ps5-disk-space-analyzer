@@ -1,0 +1,42 @@
+name: Promote stable release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Retry a published stable version (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  statuses: write
+
+concurrency:
+  group: stable-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote published tag
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resolve the published tag
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then test "$sha" = "$GITHUB_SHA"; fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: igorwojda/gha-release/promote@40f173408bcc29d9782d8423ac3b58c00a6b2d33 # v1.0.7
+        with:
+          tag: ${{ github.event.release.tag_name || inputs.tag }}
+          target: ${{ steps.target.outputs.sha }}

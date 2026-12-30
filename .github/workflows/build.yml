@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [dev]
   pull_request:
   workflow_dispatch:
   # Used by release.yml to build the tagged commit.
@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
 
-# A new push to a pull request replaces its running build. Builds of main and
+# A new push to a pull request replaces its running build. Builds of dev and
 # releases always finish.
 concurrency:
   group: build-${{ github.event.pull_request.number || github.run_id }}
