@@ -5,15 +5,15 @@ description: Create a pull request for this project, with before/after screensho
 
 # Create a pull request
 
-A PR that changes what the player sees carries a **before/after preview**: screenshots of the same screen from `origin/main` and from the branch, side by side in the body. The reviewer judges a UI change from the preview, without running the branch.
+A PR that changes what the player sees carries a **before/after preview**: screenshots of the same screen from `origin/dev` and from the branch, side by side in the body. The reviewer judges a UI change from the preview, without running the branch.
 
 ## Steps
 
-1. **Classify the change.** `git diff --name-only origin/main...` touching `web/` (layout, styles, text, icons, fonts), or `src/` code whose output the UI shows, is a **UI change**. Everything else (CI, build, scripts, skills, payload-only behaviour) skips steps 3 to 5. Done when the change is classified.
+1. **Classify the change.** `git diff --name-only origin/dev...` touching `web/` (layout, styles, text, icons, fonts), or `src/` code whose output the UI shows, is a **UI change**. Everything else (CI, build, scripts, skills, payload-only behaviour) skips steps 3 to 5. Done when the change is classified.
 
-2. **Open the PR.** Push the branch and run `gh pr create --base main`. Write the body the way recent PRs do (`gh pr list --state merged -L 5 --json body`): a short summary of what the player now sees, then `## Changes` (per file), `## Before / after`, `## Testing`. Before/after with screenshots comes in steps 4 and 5; meanwhile, a table of states (as in #29 or #32) fills that section. Done when `gh pr view` shows the PR and its number `<N>`.
+2. **Open the PR.** Push the branch and run `gh pr create --base dev`. Write the body the way recent PRs do (`gh pr list --state merged -L 5 --json body`): a short summary of what the player now sees, then `## Changes` (per file), `## Before / after`, `## Testing`. Before/after with screenshots comes in steps 4 and 5; meanwhile, a table of states (as in #29 or #32) fills that section. Done when `gh pr view` shows the PR and its number `<N>`.
 
-3. **Take the screenshots** of `origin/main` (**before**) and the branch (**after**), with the steps in [Screenshots](#screenshots) below. Done when each pair shows the change: Read every PNG, and the before image shows the old look while the after image shows the new one. An identical pair means the steps never reached the changed screen; fix the steps and take them again.
+3. **Take the screenshots** of `origin/dev` (**before**) and the branch (**after**), with the steps in [Screenshots](#screenshots) below. Done when each pair shows the change: Read every PNG, and the before image shows the old look while the after image shows the new one. An identical pair means the steps never reached the changed screen; fix the steps and take them again.
 
 4. **Write the preview** into the body under `## Before / after`. Save the whole PR body (`gh pr view <N> --json body --jq .body`) as `.context/pr-shots/out/body.md`, next to the `before/` and `after/` folders, and point each image at its local file with a Markdown reference:
 
@@ -55,7 +55,7 @@ The desktop build serves the same UI as the PS5 from `web/`, scanning a fake `/u
 
    The app prints the scanned path in its header, and the PR is public: serve the tree from `/tmp/fake-ps5-<workspace>/user` so the screenshots carry no home folder. Link the parent folder, as above: a link straight to the tree (`/tmp/user`) hides the **Games** tab.
 
-2. **Check out `origin/main`** for the before side: `git worktree add --detach .context/before origin/main`. When the diff touches `src/`, build it too (`make -C .context/before desktop`) and use `.context/before/build-desktop/disk-space-analyzer` as the before server; a `web/`-only change runs both sides on the branch's binary.
+2. **Check out `origin/dev`** for the before side: `git worktree add --detach .context/before origin/dev`. When the diff touches `src/`, build it too (`make -C .context/before desktop`) and use `.context/before/build-desktop/disk-space-analyzer` as the before server; a `web/`-only change runs both sides on the branch's binary.
 
 3. **Start both servers.**
 

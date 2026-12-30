@@ -10,7 +10,7 @@ Follow **iw:create-release**. This project's specifics:
 - **Workflow**: [.github/workflows/release.yml](../../../.github/workflows/release.yml), inputs `bump`, `draft`, `notes`. Jobs: Bump version, Build, Create release.
 - **Version file**: `CMakeLists.txt`, line `project(disk-space-analyzer VERSION X.Y.Z)`. A version without a release is released as is; the `bump` input is ignored. A version behind the latest tag stops the workflow with `already exists`.
 - **Artifact**: `disk-space-analyzer-vX.Y.Z.elf`.
-- **CI on `main`**: the **Build** workflow (`gh run list --workflow build.yml --branch main -L 1`). PRs merge only after the **Build PS5 payload** check passes: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
+- **CI on `dev`**: the **Build** workflow (`gh run list --workflow build.yml --branch dev -L 1`). PRs merge only after the **Build PS5 payload** check passes: `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`.
 - **Translations gate**: `node scripts/i18n.mjs check` (exit 0 = complete), `node scripts/i18n.mjs prune` to drop unused texts, `node scripts/i18n.mjs keys` for where each text is used. Text rules are at the top of [web/i18n.js](../../../web/i18n.js): button names (Cross, Circle, Square, Triangle) stay unchanged, plural entries are objects keyed by plural category.
 - **Translated names**: write names (settings, options, buttons, menu entries, hints-bar actions, tabs, headings) the way the PS5 system software does in that language: title case where its UI uses it, its own convention otherwise (German capitalizes nouns only; French, Spanish and Polish keep sentence case), one style per language.
 - **Breaking changes** (`major`): settings reset, dropped firmware, a different way to install.

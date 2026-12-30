@@ -1,6 +1,6 @@
 name: Release
 
-# Sentinel prepares the version through main's checks and promotes the verified draft.
+# Sentinel prepares the version through dev's checks and promotes the verified draft.
 on:
   repository_dispatch:
     types: [stage-stable]
@@ -15,14 +15,14 @@ concurrency:
 jobs:
   bump:
     name: Verify release request
-    if: github.event_name == 'repository_dispatch' && github.event.sender.id == 375636482 && github.ref == 'refs/heads/main'
+    if: github.event_name == 'repository_dispatch' && github.event.sender.id == 375636482 && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.request.outputs.version }}
       sha: ${{ github.sha }}
     steps:
-      - name: Require the reviewed main commit
+      - name: Require the reviewed dev commit
         id: request
         env:
           SHA: ${{ github.event.client_payload.sha }}
