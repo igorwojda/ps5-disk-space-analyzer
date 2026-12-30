@@ -378,7 +378,6 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
   if (!d) return;
   std::vector<std::string> subdirs;
   while (struct dirent* e = readdir(d)) {
-    if (cancel_) break;
     const char* nm = e->d_name;
     if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
     if (e->d_type == DT_DIR || e->d_type == DT_UNKNOWN || e->d_type == DT_REG) subdirs.push_back(nm);
