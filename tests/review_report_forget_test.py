@@ -180,6 +180,9 @@ def cancel_after_forget(app):
 
 def report_without_forget(app):
     app.pending_report(app.first)
+    for route in ('/api/move', '/api/delete'):
+        status, _ = app.b.request('POST', route)
+        assert status == 409, (route, status)
     html = app.finished_report()
     assert 'scanned.bin' in html, 'the drive is missing from the report'
     assert app.b.get('/api/status')['phase'] == 'ready', 'the report took the scan from the app'
