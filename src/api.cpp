@@ -954,6 +954,7 @@ void FinishScanLocked() {
   g.scanned = time(nullptr);
   QuerySpace(g.storage.path, &g.storage.total, &g.storage.free);
   Log("scan done: %llu items, %llu bytes", (unsigned long long)items, (unsigned long long)r->size);
+  ClearGameCache();
   StartGamesLocked();
 }
 
@@ -1586,6 +1587,9 @@ void ApiHandle(const Request& req, Response& res) {
   }
 
   std::lock_guard<std::mutex> lock(g.mu);
+  // A finished walk is still pending until PollLocked publishes it. Honour a
+  // cancellation first so it cannot start another walk or replace the old tree.
+  if (p == "/api/cancel" && req.method == "POST" && g.scanner) g.scanner->Cancel();
   PollLocked();
 
   if (p == "/api/status") {
@@ -1634,10 +1638,9 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "not a storage");
       return;
     }
-    // Join any previous count before touching its cache or walking the drive.
+    // Join any previous count before walking the drive.
     StopCountLocked();
     g.scan_storage = s;
-    ClearGameCache();
     // Before the walk starts, so a crash during it still has this line.
     Log("scan start: %s (%s, %s)", s.path.c_str(), s.kind.c_str(),
         s.name.c_str());
@@ -1646,7 +1649,6 @@ void ApiHandle(const Request& req, Response& res) {
     g.phase = Phase::Scanning;
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/cancel" && req.method == "POST") {
-    if (g.scanner) g.scanner->Cancel();
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/move/cancel" && req.method == "POST") {
     if (g.mover) {

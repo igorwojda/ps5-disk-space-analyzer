@@ -18,6 +18,11 @@ for report in (False, True):
                 app.wait(lambda: app.get('/api/report/status')['state'] == 'ready', 'report')
             else:
                 app.scan()
+                previous = app.get('/api/status')['scan']
+                app.post('/api/scan?path=' + path)
+                app.post('/api/cancel')
+                app.wait(lambda: app.get('/api/status')['phase'] == 'ready', 'cancel')
+                assert app.get('/api/status')['scan'] == previous
         finally:
             app.stop()
         log = Path(root, 'app.log').read_text()
