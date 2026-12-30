@@ -14,6 +14,7 @@
 #include <map>
 #include <utility>
 
+#include "game_dump/game_dump.h"
 #include "platform.h"
 #include "system.h"
 #include "uninstall.h"
@@ -507,16 +508,18 @@ class Finder {
   }
 
  private:
-  // What an entry directly in homebrew is: 'b' a game, 'p' an update, 'd' an
-  // add-on, 'l' a license, 0 a package of unknown kind; by a package's header,
-  // else by its name.
+  // What an entry directly in homebrew is: 'b' a game (a folder, a package or a
+  // disk image), 'p' an update, 'd' an add-on, 'l' a license, 0 anything else;
+  // a package by its header, the others by name. 0 is also a part of a split
+  // package (x.pkg.part1, or x_1.pkg, which has no header) and a file kept
+  // beside a game (x.txt): neither is a copy of the game.
   char HomebrewKind(const Node* n, const std::string& path) {
     std::string low = Lower(n->name);
+    if (!n->isDir && !IsDumpName(n->name)) return 0;
     if (!n->isDir && EndsWith(low, ".pkg")) {
       Reads(path);
       struct stat st;
-      PkgInfo pi = stat(path.c_str(), &st) == 0 ? ReadPkgInfo(path, (uint64_t)st.st_size) : PkgInfo{};
-      if (!pi.title.empty()) return pi.kind;
+      return stat(path.c_str(), &st) == 0 ? ReadPkgInfo(path, (uint64_t)st.st_size).kind : 0;
     }
     if (NamedLikeUpdate(low)) return 'p';
     if (Has(low, "dlc") || Has(low, "addon") || Has(low, "add-on") || Has(low, "addcont")) return 'd';
