@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -376,7 +377,15 @@ void GameScanner::Find(const std::string& dir, const GameRoot& root, int depth, 
   DIR* d = opendir(dir.c_str());
   if (!d) return;
   std::vector<std::string> subdirs;
-  while (struct dirent* e = readdir(d)) {
+  while (!cancel_) {
+    errno = 0;
+    struct dirent* e = readdir(d);
+    if (!e) {
+      if (errno) {
+        if (++read_errors_ <= 20) Log("games: cannot read directory %s: %s", dir.c_str(), strerror(errno));
+      }
+      break;
+    }
     const char* nm = e->d_name;
     if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
     if (e->d_type == DT_DIR || e->d_type == DT_UNKNOWN || e->d_type == DT_REG) subdirs.push_back(nm);
@@ -436,8 +445,16 @@ void GameScanner::Measure(const std::string& path, uint64_t dev, const std::stri
     part->error = true;
     return;
   }
-  while (struct dirent* e = readdir(d)) {
-    if (cancel_) break;
+  while (!cancel_) {
+    errno = 0;
+    struct dirent* e = readdir(d);
+    if (!e) {
+      if (errno) {
+        part->error = true;
+        if (++read_errors_ <= 20) Log("games: cannot read directory %s: %s", path.c_str(), strerror(errno));
+      }
+      break;
+    }
     const char* nm = e->d_name;
     if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
     std::string child = path + "/" + nm;

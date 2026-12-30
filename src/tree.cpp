@@ -260,9 +260,16 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
     LogWalkError("open", path);
     return;
   }
-  uint64_t local = 0;
-  while (struct dirent* e = readdir(d)) {
-    if (cancel_) break;
+  while (!cancel_) {
+    errno = 0;
+    struct dirent* e = readdir(d);
+    if (!e) {
+      if (errno) {
+        dir->error = true;
+        LogWalkError("read directory", path);
+      }
+      break;
+    }
     const char* nm = e->d_name;
     if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
 
@@ -273,13 +280,13 @@ void Scanner::Walk(Node* dir, const std::string& path, uint64_t dev) {
       LogWalkError("stat", child_path);
       continue;
     }
-    items_++;
-    if ((++local & 255) == 0) {
+    const uint64_t count = ++items_;
+    if ((count & 255) == 0) {
       std::lock_guard<std::mutex> lock(mutex_);
       current_ = child_path;
     }
-    if ((local & 63) == 0 && LogDue(&logged_, 2000))
-      Log("walk %s: %llu items, at %s", root_path_.c_str(), (unsigned long long)items_.load(), child_path.c_str());
+    if ((count & 63) == 0 && LogDue(&logged_, 2000))
+      Log("walk %s: %llu items, at %s", root_path_.c_str(), (unsigned long long)count, child_path.c_str());
 
     auto* n = new Node();
     n->name = nm;
