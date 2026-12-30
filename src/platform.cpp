@@ -21,6 +21,7 @@
 #include <map>
 #include <mutex>
 
+#include "exfat.h"
 #include "games.h"
 #include "launcher.h"
 #include "scan_io.h"
@@ -71,10 +72,11 @@ std::string Trim(std::string s) {
 
 // exFAT: the label is a 0x83 entry in the root directory, UTF-16LE.
 std::string ExfatLabel(int fd, const uint8_t* boot) {
+  if (!ValidExfatShifts(boot[108], boot[109])) return "";
   uint32_t sector = 1u << boot[108], cluster = sector << boot[109];
   uint64_t heap = (uint64_t)Le32(boot + 88) * sector;
   uint32_t root = Le32(boot + 96);
-  if (root < 2 || boot[108] < 9 || boot[108] > 12) return "";
+  if (root < 2) return "";
   uint8_t dir[kBlock];
   if (!ReadAt(fd, heap + (uint64_t)(root - 2) * cluster, dir)) return "";
   for (size_t i = 0; i + 32 <= sizeof dir; i += 32) {
