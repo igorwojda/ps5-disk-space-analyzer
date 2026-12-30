@@ -2956,12 +2956,16 @@ document.addEventListener('click', (e) => {
 
 // The PS5 browser turns Cross into a mouse press wherever its pointer rests,
 // so with the pointer unused a press anywhere holds the focused button.
-const pointerDown = (e) => dialogs.pointerDown(e.target);
+const pointerDown = (e) => {
+  if (e.type === 'mousedown' && e.button !== 0) return;
+  dialogs.pointerDown(e.target);
+};
 const pointerUp = () => dialogs.crossUp('ptr');
 document.addEventListener('mousedown', pointerDown);
 document.addEventListener('mouseup', pointerUp);
 document.addEventListener('touchstart', pointerDown, { passive: true });
 document.addEventListener('touchend', pointerUp);
+document.addEventListener('touchcancel', pointerUp);
 
 let wheelAcc = 0;
 document.addEventListener('wheel', (e) => {
