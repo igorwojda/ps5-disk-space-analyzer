@@ -84,6 +84,7 @@ struct State {
   PlaydenTitles playden;
   // Report export: scans the chosen drives one by one, then builds the page.
   struct ReportJob {
+    bool started_count = false;  // Cancel only a count started for this report.
     std::vector<Storage> scope;       // the drives, in report order
     std::vector<std::string> drives;  // each drive's part once scanned
     std::vector<size_t> todo;         // drives still to scan
@@ -562,7 +563,7 @@ std::string BiggestJson(const std::vector<Node*>& biggest) {
 // games are counted first: a PS4 copy of a PS5 game is found from them.
 std::string CleanupJson() {
   std::ostringstream o;
-  o << "{\"state\":\"" << (g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
+  o << "{\"state\":\"" << (g.scanner || g.game_scanner || !g.games_ready ? "counting" : "ready") << "\",\"items\":[";
   // A copy: the saves setting changes without the lock, and the notes looked up
   // below would then work the list out again.
   std::vector<CleanItem> items;
@@ -810,7 +811,7 @@ bool MoveDestinationOk(const std::string& dest) {
 
 std::string GamesJson() {
   std::ostringstream o;
-  o << "{\"state\":\"" << (g.game_scanner ? "counting" : g.games_ready ? "ready" : "idle") << "\",\"games\":[";
+  o << "{\"state\":\"" << (g.scanner || g.game_scanner ? "counting" : g.games_ready ? "ready" : "idle") << "\",\"games\":[";
   for (size_t i = 0; i < g.games.size(); i++) {
     const GameTotal& gt = g.games[i];
     GameInfo gi = LookupGame(gt.id, gt.parts.empty() ? "" : gt.parts[0].path);
@@ -891,6 +892,13 @@ bool HasSavesInside(const PathTarget& t) {
 
 // ---------------------------------------------------------------- transitions (locked)
 
+// A scan, move or delete can walk the same folders as the count.
+void StopCountLocked() {
+  if (!g.game_scanner) return;
+  g.game_scanner.reset();  // cancels and joins
+  g.games_ready = false;
+}
+
 // Count every game's data again, on all volumes (not just the scanned one).
 void StartGamesLocked() {
   g.game_scanner.reset();  // cancels and waits for a running one
@@ -930,6 +938,8 @@ void FinishScanLocked() {
   if (cancelled) {
     delete r;
     g.phase = g.root ? Phase::Ready : Phase::Idle;
+    // A cancelled refresh restores the previous tree and any interrupted count.
+    if (g.root && !g.games_ready) StartGamesLocked();
     Log("scan cancelled");
     return;
   }
@@ -944,6 +954,8 @@ void FinishScanLocked() {
   g.scanned = time(nullptr);
   QuerySpace(g.storage.path, &g.storage.total, &g.storage.free);
   Log("scan done: %llu items, %llu bytes", (unsigned long long)items, (unsigned long long)r->size);
+  ClearGameCache();
+  StartGamesLocked();
 }
 
 // Put `fresh`, a new scan of `n`'s path made after files in it changed, in
@@ -1266,7 +1278,9 @@ void KeepRootForReportLocked() {
 // build the page once every drive is in and the games are counted.
 void PollReportLocked() {
   auto* j = g.report.get();
-  if (!j || !j->html.empty()) return;
+  // Reports need the game totals before serializing each drive. Let the
+  // count finish before starting a second walk on the same filesystem.
+  if (!j || !j->html.empty() || g.game_scanner) return;
   if (j->scanner && j->scanner->Done()) {
     Node* r = j->scanner->TakeRoot();
     j->scanner.reset();
@@ -1573,6 +1587,9 @@ void ApiHandle(const Request& req, Response& res) {
   }
 
   std::lock_guard<std::mutex> lock(g.mu);
+  // A finished walk is still pending until PollLocked publishes it. Honour a
+  // cancellation first so it cannot start another walk or replace the old tree.
+  if (p == "/api/cancel" && req.method == "POST" && g.scanner) g.scanner->Cancel();
   PollLocked();
 
   if (p == "/api/status") {
@@ -1621,18 +1638,17 @@ void ApiHandle(const Request& req, Response& res) {
       Error(res, 400, "not a storage");
       return;
     }
+    // Join any previous count before walking the drive.
+    StopCountLocked();
     g.scan_storage = s;
-    ClearGameCache();
     // Before the walk starts, so a crash during it still has this line.
-    Log("scan start: %s (%s, %s), games counted alongside on every drive", s.path.c_str(), s.kind.c_str(),
+    Log("scan start: %s (%s, %s)", s.path.c_str(), s.kind.c_str(),
         s.name.c_str());
     g.scanner = std::make_unique<Scanner>();
     g.scanner->Start(s.path, SkipList());
     g.phase = Phase::Scanning;
-    StartGamesLocked();
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/cancel" && req.method == "POST") {
-    if (g.scanner) g.scanner->Cancel();
     Json(res, 200, "{\"ok\":true}");
   } else if (p == "/api/move/cancel" && req.method == "POST") {
     if (g.mover) {
@@ -1675,7 +1691,7 @@ void ApiHandle(const Request& req, Response& res) {
   } else if (p == "/api/cleanup") {
     Json(res, 200, CleanupJson());
   } else if (p == "/api/delete" && req.method == "POST") {
-    if (g.phase != Phase::Ready) {
+    if (g.phase != Phase::Ready || ReportBusy()) {
       Error(res, 409, "busy");
       return;
     }
@@ -1786,12 +1802,13 @@ void ApiHandle(const Request& req, Response& res) {
         how += " (uninstall add-on " + tp.second.addon_title + " " + label + ")";
       Log("delete: %s%s", tp.first.path.c_str(), how.c_str());
     }
+    StopCountLocked();
     g.deleter = std::make_unique<Deleter>();
     g.deleter->Start(top, plans);
     g.phase = Phase::Deleting;
     Json(res, 200, "{\"ok\":true,\"count\":" + Num(top.size()) + "}");
   } else if (p == "/api/move" && req.method == "POST") {
-    if (g.phase != Phase::Ready) {
+    if (g.phase != Phase::Ready || ReportBusy()) {
       Error(res, 409, "busy");
       return;
     }
@@ -1854,6 +1871,7 @@ void ApiHandle(const Request& req, Response& res) {
       Log("move: %s -> %s", t.path.c_str(), dest.c_str());
     }
     g.move_dest = dest;
+    StopCountLocked();
     g.mover = std::make_unique<Mover>();
     g.mover->Start(top, dest, MoveDestNodeLocked(dest) != nullptr);
     g.phase = Phase::Moving;
@@ -1907,7 +1925,10 @@ void ApiHandle(const Request& req, Response& res) {
         job->todo.push_back(i);
       }
     }
-    if (!g.games_ready && !g.game_scanner) StartGamesLocked();
+    if (!g.games_ready && !g.game_scanner) {
+      job->started_count = true;
+      StartGamesLocked();
+    }
     g.report = std::move(job);
     Log("report start: %zu drives, %zu to scan", g.report->scope.size(), g.report->todo.size());
     PollReportLocked();
@@ -1916,6 +1937,7 @@ void ApiHandle(const Request& req, Response& res) {
     Json(res, 200, ReportStatusJson());
   } else if (p == "/api/report/cancel" && req.method == "POST") {
     if (ReportBusy()) {
+      if (g.report->started_count) g.game_scanner.reset();
       g.report.reset();  // stops and waits for its scan
       Log("report cancelled");
     }

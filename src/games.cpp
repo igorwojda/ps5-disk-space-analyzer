@@ -342,6 +342,7 @@ void* GameScanner::ThreadMain(void* p) {
   LogThread("games");
   auto* self = static_cast<GameScanner*>(p);
   for (const GameRoot& r : self->roots_) {
+    if (self->cancel_) break;
     struct stat st;
     if (lstat(r.path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
       Log("games: counting %s", r.path.c_str());
