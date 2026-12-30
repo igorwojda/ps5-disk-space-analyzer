@@ -23,6 +23,7 @@
 
 #include "games.h"
 #include "launcher.h"
+#include "scan_io.h"
 #include "system.h"
 #include "uninstall.h"
 
@@ -133,6 +134,8 @@ static std::string VolumeLabel(const std::string& mount, const struct statfs& sf
   std::lock_guard<std::mutex> lock(mu);
   auto it = cache.find(key);
   if (it != cache.end()) return it->second;
+  auto read = TryLabelRead();
+  if (!read) return "";  // Leave the cache empty for the next listing.
   Log("label: reading %s (%s on %s)", sf.f_mntfromname, sf.f_fstypename, mount.c_str());
   std::string label;
   int fd = open(sf.f_mntfromname, O_RDONLY);

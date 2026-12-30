@@ -17,6 +17,7 @@
 #include <set>
 
 #include "platform.h"
+#include "scan_io.h"
 #include "system.h"
 
 // ---------------------------------------------------------------- Node
@@ -203,6 +204,7 @@ std::string Scanner::CurrentPath() {
 }
 
 void* Scanner::ThreadMain(void* p) {
+  std::shared_lock walk(ScanIO());
   auto* self = static_cast<Scanner*>(p);
   auto* root = new Node();
   root->name = self->root_path_;

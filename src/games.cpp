@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "game_names.h"
+#include "scan_io.h"
 #include "system.h"
 #include "game_dump/game_dump.h"
 #include "game_dump/param.h"
@@ -337,6 +338,7 @@ void GameScanner::Start(const std::vector<GameRoot>& roots, const std::vector<st
 std::vector<GameTotal> GameScanner::Take() { return std::move(result_); }
 
 void* GameScanner::ThreadMain(void* p) {
+  std::shared_lock walk(ScanIO());
   LogThread("games");
   auto* self = static_cast<GameScanner*>(p);
   for (const GameRoot& r : self->roots_) {
