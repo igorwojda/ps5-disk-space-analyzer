@@ -7,8 +7,10 @@
 // A raw label read must finish before a filesystem walk begins. A listing
 // during a walk can use cached names and defer any misses to a later poll.
 inline std::shared_mutex& ScanIO() {
-  static std::shared_mutex gate;
-  return gate;
+  // State joins workers during static teardown, after local statics could
+  // have been destroyed. Keep the gate alive until process exit.
+  static auto* gate = new std::shared_mutex;
+  return *gate;
 }
 
 inline auto TryLabelRead() {
