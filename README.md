@@ -115,6 +115,10 @@ panic. A day's file stops at 16 MiB, and files older than 10 days are removed.
 Each line: `YYYY-MM-DD HH:MM:SS.mmm [thread] message`. Threads: `main`, `http`,
 `scan`, `games`, `names`, `delete`, `move`.
 
+- **Startup diagnostics:** the loader can show `entered main` before the daily log opens.
+  The daily log records startup stages before loading settings, checking older copies,
+  finding a port, initializing the API and opening the launcher. If no new lines appear,
+  include the loader output and launch time. The app cannot record failures before it runs.
 - **At start:** version and build ID, `appInstallId` (a random ID made on the
   first start and kept in `/data/disk-space-analyzer/settings.json`; deleting
   that file makes a new one) and `appLaunchId` (a new random ID every start),
