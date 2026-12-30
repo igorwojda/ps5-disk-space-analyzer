@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -163,6 +164,7 @@ def main():
         write(os.path.join(root, 'to', 'swap', 'old.bin'), 20000)
         write(os.path.join(second, 'cut', 'cut.bin'), 12288)
         write(os.path.join(second, 'cut.txt'))
+        write(os.path.join(second, 'protected', 'deep', 'savedata', 'slot.bin'))
         for d, _, _ in os.walk(tmp):
             os.utime(d, (OLD, OLD))
         folders = [root, second]
@@ -173,6 +175,18 @@ def main():
             folders.append(away)
         app = App(os.path.abspath(args[0]), tmp, folders)
         app.scan(root)
+
+        # A paste from a different storage can arrive during the game count.
+        try:
+            app.call('/api/move', {'dest': root, 'srcs': second + '/protected'})
+            check('a cut folder holding saves is refused', False)
+        except urllib.error.HTTPError as error:
+            body = json.load(error)
+            check('a cut folder holding saves is refused',
+                  error.code == 400 and 'Game saves are protected' in body['error'], body)
+        app.wait(lambda: app.call('/api/games')['state'] == 'ready', 'the count after a refused paste')
+        check('the protected folder stays in place',
+              os.path.isfile(second + '/protected/deep/savedata/slot.bin') and not os.path.exists(root + '/protected'))
 
         def same_as_rescan(what):
             shown = tree(app)

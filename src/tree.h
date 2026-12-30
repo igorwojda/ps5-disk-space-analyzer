@@ -185,6 +185,9 @@ class Deleter {
   bool keep_saves_ = true;
 };
 
+// Why save protection forbids the move, or empty when the check passed.
+std::string MoveSaveWarning(const PathTarget& t);
+
 // Moves a list of paths into a folder on its own thread. Only reads the tree,
 // which must not change until it is done.
 // Within a volume an item is renamed; to another volume it is copied with its
