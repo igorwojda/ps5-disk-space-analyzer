@@ -26,12 +26,16 @@
 #include "system.h"
 #include "uninstall.h"
 
-bool QuerySpace(const std::string& path, uint64_t* total, uint64_t* free) {
-  struct statfs sf;
+static bool ReadSpace(const std::string& path, uint64_t* total, uint64_t* free, struct statfs& sf) {
   if (statfs(path.c_str(), &sf) != 0) return false;
   *total = (uint64_t)sf.f_blocks * (uint64_t)sf.f_bsize;
   *free = (uint64_t)sf.f_bavail * (uint64_t)sf.f_bsize;
   return true;
+}
+
+bool QuerySpace(const std::string& path, uint64_t* total, uint64_t* free) {
+  struct statfs sf;
+  return ReadSpace(path, total, free, sf);
 }
 
 static bool IsDir(const std::string& p) {
@@ -182,7 +186,7 @@ static void LogStorages(const std::vector<std::pair<Storage, struct statfs>>& li
 }
 #endif
 
-std::vector<Storage> ListStorages(const std::vector<std::string>& extra) {
+std::vector<Storage> ListStorages(const std::vector<std::string>& extra, const std::string& only) {
   std::vector<Storage> cand;
 #if defined(__PROSPERO__)
   cand.push_back({"Internal storage", "/user", "internal"});
@@ -212,15 +216,15 @@ std::vector<Storage> ListStorages(const std::vector<std::string>& extra) {
   std::vector<std::pair<Storage, struct statfs>> logged;
 #endif
   for (auto& s : cand) {
+    if (!only.empty() && s.path != only) continue;
     if (!IsDir(s.path)) continue;
-    if (!QuerySpace(s.path, &s.total, &s.free)) continue;
-#if defined(__PROSPERO__)
     struct statfs sf;
-    if (statfs(s.path.c_str(), &sf) != 0) continue;
+    if (!ReadSpace(s.path, &s.total, &s.free, sf)) continue;
+#if defined(__PROSPERO__)
     // An empty mount point (e.g. /mnt/usb3 with nothing plugged in) reports
     // the parent file system; skip anything that is not a mount root.
     if ((s.kind == "usb" || s.kind == "ext") && s.path != sf.f_mntonname) continue;
-    if (s.kind == "usb") {
+    if (only.empty() && s.kind == "usb") {
       std::string label = VolumeLabel(s.path, sf);
       if (!label.empty()) s.name = label;
     }
@@ -229,6 +233,7 @@ std::vector<Storage> ListStorages(const std::vector<std::string>& extra) {
     out.push_back(s);
   }
 #if defined(__PROSPERO__)
+  if (!only.empty()) return out;  // A presence check cannot tell which other drives are gone.
   std::vector<std::string> usb;
   for (auto& s : out)
     if (s.kind == "usb") usb.push_back(s.path);

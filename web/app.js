@@ -1182,7 +1182,7 @@ async function pollScan() {
 // Whether the drive is still listed: false once a USB drive or M.2 SSD is
 // removed, null when the list cannot be read.
 async function driveListed(storage) {
-  try { return (await api('/api/storages')).some((s) => s.path === storage.path); } catch (e) { return null; }
+  try { return (await api('/api/storages?path=' + encodeURIComponent(storage.path))).some((s) => s.path === storage.path); } catch (e) { return null; }
 }
 
 // The drive is gone: its scan shows files that are not there, so drop it and
