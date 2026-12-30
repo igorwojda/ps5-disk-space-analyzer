@@ -899,5 +899,30 @@
   "D-pad": "Кнопки направлений",
   "Left stick": "Левый джойстик",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Сканировать: {drive}"
+  "Scan {drive}": "Сканировать: {drive}",
+  "This is the first page": "Это первая страница",
+  "This is the last page": "Это последняя страница",
+  "Selection cleared on this page": "Выделение на этой странице снято",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Выбрано только на этой странице: {n} из {total} в папке",
+    "few": "Выбрано только на этой странице: {n} из {total} в папке",
+    "many": "Выбрано только на этой странице: {n} из {total} в папке",
+    "other": "Выбрано только на этой странице: {n} из {total} в папке"
+  },
+  "Unselect Page": "Снять выделение на странице",
+  "Select Page": "Выбрать всю страницу",
+  "Previous Page": "Предыдущая страница",
+  "Next Page": "Следующая страница",
+  "Support": "Поддержать",
+  "{from}–{to} of {total} items": "{from}–{to} из {total}",
+  "This app is free. If you like it, scan to support it.": "Приложение бесплатное. Если оно вам нравится, отсканируйте код, чтобы поддержать его.",
+  "Wait for the update to finish, then try again": "Дождитесь окончания обновления и повторите попытку",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "Не удалось полностью проверить {name}. Элемент не удалён. Повторите сканирование.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "Не удалось полностью проверить {name}. Элемент не перемещён. Повторите сканирование.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "Во время копирования {name} изменился. Элемент не перемещён. Повторите сканирование.",
+  "{name} could not be copied completely, so it was not moved.": "Не удалось полностью скопировать {name}. Элемент не перемещён.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "Элемент {path} изменён или добавлен во время перемещения и остался на прежнем месте.",
+  "{path} was copied but could not be removed from its old place.": "Элемент {path} скопирован, но удалить его с прежнего места не удалось.",
+  "More items in {path} were kept in their old place.": "Другие элементы в {path} остались на прежнем месте.",
+  "Part of the unfinished copy was left at {path}.": "В {path} осталась часть незавершённой копии."
 }

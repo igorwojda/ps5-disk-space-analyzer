@@ -834,5 +834,29 @@
   "D-pad": "Botões direcionais",
   "Left stick": "Analógico esquerdo",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Analisar {drive}"
+  "Scan {drive}": "Analisar {drive}",
+  "This is the first page": "Esta é a primeira página",
+  "This is the last page": "Esta é a última página",
+  "Selection cleared on this page": "Seleção desfeita nesta página",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Seleção só nesta página: {n} de {total} na pasta",
+    "many": "Seleção só nesta página: {n} de {total} na pasta",
+    "other": "Seleção só nesta página: {n} de {total} na pasta"
+  },
+  "Unselect Page": "Desmarcar página",
+  "Select Page": "Selecionar página",
+  "Previous Page": "Página anterior",
+  "Next Page": "Próxima página",
+  "Support": "Apoiar",
+  "{from}–{to} of {total} items": "{from}–{to} de {total} itens",
+  "This app is free. If you like it, scan to support it.": "Este aplicativo é gratuito. Se gostar dele, escaneie o código para apoiá-lo.",
+  "Wait for the update to finish, then try again": "Aguarde a conclusão da atualização e tente novamente",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "Não foi possível verificar {name} por completo. O item não foi excluído. Faça outra análise.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "Não foi possível verificar {name} por completo. O item não foi movido. Faça outra análise.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} mudou durante a cópia e não foi movido. Faça outra análise.",
+  "{name} could not be copied completely, so it was not moved.": "Não foi possível copiar {name} por completo. O item não foi movido.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} foi alterado ou adicionado durante a movimentação e ficou no local original.",
+  "{path} was copied but could not be removed from its old place.": "{path} foi copiado, mas não foi possível removê-lo do local original.",
+  "More items in {path} were kept in their old place.": "Outros itens em {path} ficaram no local original.",
+  "Part of the unfinished copy was left at {path}.": "Parte da cópia incompleta ficou em {path}."
 }

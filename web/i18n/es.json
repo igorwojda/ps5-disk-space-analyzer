@@ -834,5 +834,29 @@
   "D-pad": "Botones de dirección",
   "Left stick": "Joystick izquierdo",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Analizar {drive}"
+  "Scan {drive}": "Analizar {drive}",
+  "This is the first page": "Esta es la primera página",
+  "This is the last page": "Esta es la última página",
+  "Selection cleared on this page": "Se borró la selección de esta página",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Selección solo en esta página: {n} de {total} en la carpeta",
+    "many": "Selección solo en esta página: {n} de {total} en la carpeta",
+    "other": "Selección solo en esta página: {n} de {total} en la carpeta"
+  },
+  "Unselect Page": "Deseleccionar página",
+  "Select Page": "Seleccionar página",
+  "Previous Page": "Página anterior",
+  "Next Page": "Página siguiente",
+  "Support": "Apoyar",
+  "{from}–{to} of {total} items": "{from}–{to} de {total} elementos",
+  "This app is free. If you like it, scan to support it.": "Esta aplicación es gratuita. Si te gusta, escanea el código para apoyarla.",
+  "Wait for the update to finish, then try again": "Espera a que termine la actualización y vuelve a intentarlo",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "No se pudo comprobar {name} por completo y no se eliminó. Vuelve a analizar.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "No se pudo comprobar {name} por completo y no se movió. Vuelve a analizar.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} cambió durante la copia y no se movió. Vuelve a analizar.",
+  "{name} could not be copied completely, so it was not moved.": "No se pudo copiar {name} por completo y no se movió.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} cambió o se añadió durante el traslado y quedó en su ubicación original.",
+  "{path} was copied but could not be removed from its old place.": "Se copió {path}, pero no se pudo eliminar de su ubicación original.",
+  "More items in {path} were kept in their old place.": "Otros elementos de {path} quedaron en su ubicación original.",
+  "Part of the unfinished copy was left at {path}.": "Quedó parte de la copia incompleta en {path}."
 }

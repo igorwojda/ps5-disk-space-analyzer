@@ -704,5 +704,27 @@
   "D-pad": "ปุ่มทิศทาง",
   "Left stick": "แท่งอนาล็อกซ้าย",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "สแกน {drive}"
+  "Scan {drive}": "สแกน {drive}",
+  "This is the first page": "นี่คือหน้าแรก",
+  "This is the last page": "นี่คือหน้าสุดท้าย",
+  "Selection cleared on this page": "ยกเลิกการเลือกในหน้านี้แล้ว",
+  "{n} items selected on this page only: the folder has {total}": {
+    "other": "เลือกเฉพาะหน้านี้ {n} รายการ จากทั้งหมด {total} รายการในโฟลเดอร์"
+  },
+  "Unselect Page": "ยกเลิกการเลือกทั้งหน้า",
+  "Select Page": "เลือกทั้งหน้า",
+  "Previous Page": "หน้าก่อนหน้า",
+  "Next Page": "หน้าถัดไป",
+  "Support": "สนับสนุน",
+  "{from}–{to} of {total} items": "{from}–{to} จาก {total} รายการ",
+  "This app is free. If you like it, scan to support it.": "แอปนี้ใช้ฟรี หากคุณชอบ ให้สแกนโค้ดเพื่อสนับสนุน",
+  "Wait for the update to finish, then try again": "รอให้อัปเดตเสร็จแล้วลองอีกครั้ง",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "ตรวจสอบ {name} ได้ไม่ครบจึงไม่ได้ลบ โปรดสแกนอีกครั้ง",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "ตรวจสอบ {name} ได้ไม่ครบจึงไม่ได้ย้าย โปรดสแกนอีกครั้ง",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} เปลี่ยนแปลงระหว่างคัดลอกจึงไม่ได้ย้าย โปรดสแกนอีกครั้ง",
+  "{name} could not be copied completely, so it was not moved.": "คัดลอก {name} ได้ไม่ครบจึงไม่ได้ย้าย",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} เปลี่ยนแปลงหรือถูกเพิ่มระหว่างย้ายจึงยังอยู่ที่เดิม",
+  "{path} was copied but could not be removed from its old place.": "คัดลอก {path} แล้วแต่ลบออกจากที่เดิมไม่ได้",
+  "More items in {path} were kept in their old place.": "รายการอื่นใน {path} ยังอยู่ที่เดิม",
+  "Part of the unfinished copy was left at {path}.": "สำเนาที่ไม่สมบูรณ์บางส่วนยังอยู่ที่ {path}"
 }

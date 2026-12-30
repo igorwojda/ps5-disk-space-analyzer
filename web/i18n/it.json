@@ -834,5 +834,29 @@
   "D-pad": "Tasti direzionali",
   "Left stick": "Levetta sinistra",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "Analizza {drive}"
+  "Scan {drive}": "Analizza {drive}",
+  "This is the first page": "Questa è la prima pagina",
+  "This is the last page": "Questa è l’ultima pagina",
+  "Selection cleared on this page": "Selezione annullata su questa pagina",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "Selezione solo su questa pagina: {n} su {total} nella cartella",
+    "many": "Selezione solo su questa pagina: {n} su {total} nella cartella",
+    "other": "Selezione solo su questa pagina: {n} su {total} nella cartella"
+  },
+  "Unselect Page": "Deseleziona pagina",
+  "Select Page": "Seleziona pagina",
+  "Previous Page": "Pagina precedente",
+  "Next Page": "Pagina successiva",
+  "Support": "Sostieni",
+  "{from}–{to} of {total} items": "{from}–{to} di {total} elementi",
+  "This app is free. If you like it, scan to support it.": "Questa app è gratuita. Se ti piace, scansiona il codice per sostenerla.",
+  "Wait for the update to finish, then try again": "Attendi la fine dell’aggiornamento e riprova",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "Verifica incompleta di {name}. L’elemento non è stato eliminato. Ripeti la scansione.",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "Verifica incompleta di {name}. L’elemento non è stato spostato. Ripeti la scansione.",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "{name} è cambiato durante la copia e non è stato spostato. Ripeti la scansione.",
+  "{name} could not be copied completely, so it was not moved.": "Copia incompleta di {name}. L’elemento non è stato spostato.",
+  "{path} changed or was added during the move, so it was kept in its old place.": "{path} è stato modificato o aggiunto durante lo spostamento ed è rimasto al suo posto.",
+  "{path} was copied but could not be removed from its old place.": "{path} è stato copiato ma non è stato possibile rimuoverlo dalla posizione originale.",
+  "More items in {path} were kept in their old place.": "Altri elementi in {path} sono rimasti nella posizione originale.",
+  "Part of the unfinished copy was left at {path}.": "Parte della copia incompleta è rimasta in {path}."
 }

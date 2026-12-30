@@ -704,5 +704,27 @@
   "D-pad": "方向キー",
   "Left stick": "左スティック",
   "{button}: {action}": "{button}：{action}",
-  "Scan {drive}": "{drive}をスキャン"
+  "Scan {drive}": "{drive}をスキャン",
+  "This is the first page": "最初のページです",
+  "This is the last page": "最後のページです",
+  "Selection cleared on this page": "このページの選択を解除しました",
+  "{n} items selected on this page only: the folder has {total}": {
+    "other": "このページのみで選択中：{n}件（フォルダー全体で{total}件）"
+  },
+  "Unselect Page": "ページの選択を解除",
+  "Select Page": "ページを選択",
+  "Previous Page": "前のページ",
+  "Next Page": "次のページ",
+  "Support": "支援する",
+  "{from}–{to} of {total} items": "全{total}件中{from}～{to}件",
+  "This app is free. If you like it, scan to support it.": "このアプリは無料です。気に入ったらコードを読み取ってご支援ください。",
+  "Wait for the update to finish, then try again": "アップデートが完了してから、もう一度お試しください",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name}を完全に確認できなかったため、削除しませんでした。もう一度スキャンしてください。",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name}を完全に確認できなかったため、移動しませんでした。もう一度スキャンしてください。",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "コピー中に{name}が変更されたため、移動しませんでした。もう一度スキャンしてください。",
+  "{name} could not be copied completely, so it was not moved.": "{name}をすべてコピーできなかったため、移動しませんでした。",
+  "{path} changed or was added during the move, so it was kept in its old place.": "移動中に{path}が変更または追加されたため、元の場所に残しました。",
+  "{path} was copied but could not be removed from its old place.": "{path}をコピーしましたが、元の場所から削除できませんでした。",
+  "More items in {path} were kept in their old place.": "{path}内の他の項目も元の場所に残しました。",
+  "Part of the unfinished copy was left at {path}.": "未完了のコピーの一部が{path}に残っています。"
 }

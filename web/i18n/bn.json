@@ -769,5 +769,28 @@
   "D-pad": "ডি-প্যাড",
   "Left stick": "বাম স্টিক",
   "{button}: {action}": "{button}: {action}",
-  "Scan {drive}": "{drive} স্ক্যান করুন"
+  "Scan {drive}": "{drive} স্ক্যান করুন",
+  "This is the first page": "এটি প্রথম পৃষ্ঠা",
+  "This is the last page": "এটি শেষ পৃষ্ঠা",
+  "Selection cleared on this page": "এই পৃষ্ঠার নির্বাচন বাতিল হয়েছে",
+  "{n} items selected on this page only: the folder has {total}": {
+    "one": "শুধু এই পৃষ্ঠায় নির্বাচিত: ফোল্ডারের মোট {total}টির মধ্যে {n}টি",
+    "other": "শুধু এই পৃষ্ঠায় নির্বাচিত: ফোল্ডারের মোট {total}টির মধ্যে {n}টি"
+  },
+  "Unselect Page": "পৃষ্ঠার নির্বাচন বাতিল করুন",
+  "Select Page": "পৃষ্ঠা নির্বাচন করুন",
+  "Previous Page": "আগের পৃষ্ঠা",
+  "Next Page": "পরের পৃষ্ঠা",
+  "Support": "সহায়তা করুন",
+  "{from}–{to} of {total} items": "মোট {total}টির মধ্যে {from}–{to}",
+  "This app is free. If you like it, scan to support it.": "এই অ্যাপটি বিনামূল্যে ব্যবহার করা যায়। ভালো লাগলে সহায়তা করতে কোডটি স্ক্যান করুন।",
+  "Wait for the update to finish, then try again": "আপডেট শেষ হওয়া পর্যন্ত অপেক্ষা করে আবার চেষ্টা করুন",
+  "{name} could not be checked completely, so it was not deleted. Scan again to check it.": "{name} পুরোপুরি যাচাই করা যায়নি, তাই মোছা হয়নি। আবার স্ক্যান করুন।",
+  "{name} could not be checked completely, so it was not moved. Scan again to check it.": "{name} পুরোপুরি যাচাই করা যায়নি, তাই সরানো হয়নি। আবার স্ক্যান করুন।",
+  "{name} changed while it was copied, so it was not moved. Scan again to check it.": "কপি করার সময় {name} বদলে গেছে, তাই সরানো হয়নি। আবার স্ক্যান করুন।",
+  "{name} could not be copied completely, so it was not moved.": "{name} পুরোপুরি কপি করা যায়নি, তাই সরানো হয়নি।",
+  "{path} changed or was added during the move, so it was kept in its old place.": "সরানোর সময় {path} বদলেছে বা যোগ হয়েছে, তাই আগের জায়গায় রাখা হয়েছে।",
+  "{path} was copied but could not be removed from its old place.": "{path} কপি করা হয়েছে, কিন্তু আগের জায়গা থেকে মোছা যায়নি।",
+  "More items in {path} were kept in their old place.": "{path} এর আরও কিছু আইটেম আগের জায়গায় রাখা হয়েছে।",
+  "Part of the unfinished copy was left at {path}.": "অসম্পূর্ণ কপির কিছু অংশ {path} এ রয়ে গেছে।"
 }
