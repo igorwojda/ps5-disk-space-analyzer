@@ -26,6 +26,7 @@
 #include <fstream>
 #include <functional>
 #include <string>
+#include <thread>
 
 #include "platform.h"
 #include "system.h"
@@ -200,6 +201,28 @@ int main(int argc, char** argv) {
   Node* partial = Scanner::ScanSync((g_src / "item").string());
   CheckMove("a directory read failure marks the scan incomplete", partial && partial->error);
   delete partial;
+
+  // A cut folder outside the current scan needs one save check on disk.
+  PathTarget cut{(g_src / "item").string(), nullptr, 0};
+  int visits = 0;
+  bool blocked = false;
+  on_readdir = [&](const char* n) {
+    if (!std::strcmp(n, "b.bin")) {
+      ++visits;
+      std::thread probe([&] {
+        bool can_read = TryLabelRead().owns_lock();
+        std::shared_lock count(ScanIO(), std::try_to_lock);
+        blocked = !can_read && !count;
+      });
+      probe.join();
+    }
+    return false;
+  };
+  CheckMove("a cut folder is checked once without a concurrent count or raw label read",
+            MoveSaveWarning(cut).empty() && visits == 1 && blocked && TryLabelRead());
+  on_readdir = [](const char* n) { return !std::strcmp(n, "b.bin"); };
+  CheckMove("a partial directory listing blocks the move",
+            MoveSaveWarning(cut).find("could not be checked completely") != std::string::npos);
 
   Reset();
   fs::create_symlink("c.txt", g_src / "item/sub/link");

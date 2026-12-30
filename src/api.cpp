@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "api.h"
 
-#include <dirent.h>
-
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -854,40 +852,6 @@ void SetSystemSizes(DeletePlan& plan) {
     plan.system_sizes.push_back(bytes);
     plan.system_bytes += bytes;
   }
-}
-
-// Whether a folder holds game saves somewhere inside: from the scanned tree
-// when it is in it, else from the disk (an item cut in an earlier scan).
-bool NodeHasSaves(const Node* n, const std::string& path) {
-  for (const Node* c : n->children) {
-    if (!c->isDir) continue;
-    std::string cp = path + "/" + c->name;
-    if (IsSavePath(cp) || NodeHasSaves(c, cp)) return true;
-  }
-  return false;
-}
-bool DiskHasSaves(const std::string& path, uint64_t dev) {
-  struct stat st;
-  if (lstat(path.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || (uint64_t)st.st_dev != dev) return false;
-  DIR* d = opendir(path.c_str());
-  if (!d) return true;  // could not be checked: taken to hold some
-  std::vector<std::string> names;
-  while (struct dirent* e = readdir(d)) {
-    const char* nm = e->d_name;
-    if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
-    names.push_back(nm);
-  }
-  closedir(d);
-  for (const std::string& nm : names) {
-    std::string cp = path + "/" + nm;
-    if (IsSavePath(cp) || DiskHasSaves(cp, dev)) return true;
-  }
-  return false;
-}
-bool HasSavesInside(const PathTarget& t) {
-  if (t.node) return NodeHasSaves(t.node, t.path);
-  struct stat st;
-  return lstat(t.path.c_str(), &st) == 0 && DiskHasSaves(t.path, (uint64_t)st.st_dev);
 }
 
 // ---------------------------------------------------------------- transitions (locked)
@@ -1838,11 +1802,6 @@ void ApiHandle(const Request& req, Response& res) {
         Error(res, 400, "A folder cannot be moved into itself");
         return;
       }
-      if (!SavesDeletable() && HasSavesInside(t)) {
-        Error(res, 400, "Game saves are protected, and this folder holds some. To move it, turn off Protect Game "
-                        "Saves in Settings");
-        return;
-      }
       size_t slash = t.path.find_last_of('/');
       std::string parent = slash == 0 ? "/" : t.path.substr(0, slash);
       if (parent != dest) top.push_back(t);
@@ -1866,13 +1825,25 @@ void ApiHandle(const Request& req, Response& res) {
       Json(res, 400, "{\"error\":\"not enough space\",\"need\":" + Num(need) + ",\"free\":" + Num(free) + "}");
       return;
     }
+    // A cut folder on another drive needs a walk even before the move.
+    // Stop the count first, and restore it if save protection refuses the move.
+    const bool counting = g.game_scanner != nullptr;
+    StopCountLocked();
+    if (!SavesDeletable()) {
+      for (const PathTarget& t : top) {
+        std::string warning = MoveSaveWarning(t);
+        if (warning.empty()) continue;
+        if (counting) StartGamesLocked();
+        Error(res, 400, warning);
+        return;
+      }
+    }
     g.move_bytes = 0;
     for (const PathTarget& t : top) {
       g.move_bytes += t.size;
       Log("move: %s -> %s", t.path.c_str(), dest.c_str());
     }
     g.move_dest = dest;
-    StopCountLocked();
     g.mover = std::make_unique<Mover>();
     g.mover->Start(top, dest, MoveDestNodeLocked(dest) != nullptr);
     g.phase = Phase::Moving;

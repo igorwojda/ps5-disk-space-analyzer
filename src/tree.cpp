@@ -687,9 +687,51 @@ bool ListNames(const std::string& path, std::vector<std::string>* names) {
   return error == 0;
 }
 
+bool NodeHasSaves(const Node* n, const std::string& path) {
+  for (const Node* c : n->children) {
+    if (!c->isDir) continue;
+    std::string cp = path + "/" + c->name;
+    if (IsSavePath(cp) || NodeHasSaves(c, cp)) return true;
+  }
+  return false;
+}
+
+enum class SaveCheck { Clear, Protected, Unreadable };
+
+SaveCheck CheckDiskSaves(const std::string& path, const struct stat& st) {
+  if (!S_ISDIR(st.st_mode)) return SaveCheck::Clear;
+  std::vector<std::string> names;
+  if (!ListNames(path, &names)) return SaveCheck::Unreadable;
+  for (const std::string& nm : names) {
+    std::string cp = Join(path, nm.c_str());
+    if (IsSavePath(cp)) return SaveCheck::Protected;
+    struct stat child;
+    if (lstat(cp.c_str(), &child) != 0) return SaveCheck::Unreadable;
+    if (child.st_dev != st.st_dev || !S_ISDIR(child.st_mode)) continue;
+    SaveCheck result = CheckDiskSaves(cp, child);
+    if (result != SaveCheck::Clear) return result;
+  }
+  return SaveCheck::Clear;
+}
+
 int64_t Nanoseconds(const struct timespec& t) { return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
 
 }  // namespace
+
+std::string MoveSaveWarning(const PathTarget& t) {
+  if (t.node) {
+    if (!NodeHasSaves(t.node, t.path)) return "";
+  } else {
+    // A cut item outside the scan needs its own walk, with no count or raw label read.
+    std::unique_lock walk(ScanIO());
+    struct stat st;
+    SaveCheck result = lstat(t.path.c_str(), &st) == 0 ? CheckDiskSaves(t.path, st) : SaveCheck::Unreadable;
+    if (result == SaveCheck::Clear) return "";
+    if (result == SaveCheck::Unreadable)
+      return KeptNote(t.path.substr(t.path.find_last_of('/') + 1), Check::kUnverified, "moved");
+  }
+  return "Game saves are protected, and this folder holds some. To move it, turn off Protect Game Saves in Settings";
+}
 
 Mover::Stamp::Stamp(const struct stat& st)
     : dev((uint64_t)st.st_dev), ino((uint64_t)st.st_ino), size((uint64_t)st.st_size), mode((uint32_t)st.st_mode),
