@@ -18,8 +18,9 @@
 #   make test       check the Clean Up rules on a fake console (tests/cleanup_test.py),
 #                   the version (tests/version_test.py), the install and launch IDs
 #                   (tests/app_identity_test.cpp), the styles against the oldest supported
-#                   PS5 browser (tests/css_compat_test.mjs) and the web UI in Chrome
-#                   (tests/web_test.mjs; needs Node.js and Google Chrome)
+#                   PS5 browser (tests/css_compat_test.mjs), the web UI in Chrome
+#                   (tests/web_test.mjs; needs Node.js and Google Chrome) and every
+#                   regression suite, tests/review_*_test.* (one: make test-review_asset)
 #   make clean
 #
 # RELEASE=1 builds a release (version X.Y.Z): only the Release workflow passes it.
@@ -41,7 +42,7 @@ BUILD_ID_ARGS := $(if $(RELEASE),--release)
 ELF := build-ps5/disk-space-analyzer.elf
 DEBUG_ELF := build-ps5/disk-space-analyzer.debug.elf
 
-.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version test-identity test-web clean
+.PHONY: toolchain ps5 package deploy send build-id version desktop-deps desktop run test test-cleanup test-version test-identity test-css test-npm test-web test-browser clean
 
 # Installs the pinned SDK and LLVM unless they are there already.
 toolchain:
@@ -93,23 +94,61 @@ desktop: desktop-deps
 run: desktop
 	./build-desktop/disk-space-analyzer --web web
 
-# The test files share nothing (each has its own temp dir and port), so they run at once.
+APP := build-desktop/disk-space-analyzer
+# Every tests/review_*_test.* file: a new one runs without a change here.
+REVIEW_PY := $(patsubst tests/%_test.py,test-%,$(sort $(wildcard tests/review_*_test.py)))
+REVIEW_WEB := $(patsubst tests/%_test.mjs,test-%,$(sort $(wildcard tests/review_*_test.mjs)))
+REVIEW_CPP := $(patsubst tests/%_test.cpp,test-%,$(sort $(wildcard tests/review_*_test.cpp)))
+.PHONY: $(REVIEW_PY) $(REVIEW_WEB) $(REVIEW_CPP)
+
+# $(call suite,command): runs one suite and prints its output in one piece when it
+# ends, so suites running at once do not mix their lines. Fails when the suite does.
+# Python writes no __pycache__ into tests/.
+suite = @mkdir -p build-desktop/test-logs; log=build-desktop/test-logs/$@.log; echo "==== $@: running"; \
+	PYTHONDONTWRITEBYTECODE=1 $(1) >$$log 2>&1; rc=$$?; \
+	{ cat $$log; if [ $$rc = 0 ]; then echo "==== $@: passed"; else echo "==== $@: FAILED (exit $$rc)"; fi; echo; }; exit $$rc
+
+# The suites share nothing (each has its own temp dir and port), so they run at once,
+# but for those in Chrome (test-browser). -k: a failed suite does not stop the others.
 test: desktop
-	$(MAKE) -j4 test-cleanup test-version test-identity test-web
+	$(MAKE) -k -j4 test-browser test-cleanup test-version test-identity test-css $(REVIEW_PY) $(REVIEW_CPP)
 
 test-cleanup:
-	python3 tests/cleanup_test.py build-desktop/disk-space-analyzer
+	$(call suite,python3 tests/cleanup_test.py $(APP))
 
 test-version:
-	python3 tests/version_test.py build-desktop/disk-space-analyzer
+	$(call suite,python3 tests/version_test.py $(APP))
 
 test-identity:
-	build-desktop/app_identity_test
+	$(call suite,build-desktop/app_identity_test)
 
-test-web:
-	node tests/css_compat_test.mjs
+test-css:
+	$(call suite,node tests/css_compat_test.mjs)
+
+$(REVIEW_PY): test-%:
+	$(call suite,python3 tests/$*_test.py $(APP))
+
+# Playwright, installed once for all the suites in Chrome.
+test-npm:
 	cd tests && npm ci --no-audit --no-fund --silent
-	node tests/web_test.mjs build-desktop/disk-space-analyzer
+
+test-web: test-npm
+	$(call suite,node tests/web_test.mjs $(APP))
+
+$(REVIEW_WEB): test-%: test-npm
+	$(call suite,node tests/$*_test.mjs $(APP))
+
+# One Chrome at a time: their checks have time limits. The empty MAKEFLAGS drops -j4.
+test-browser:
+	MAKEFLAGS= $(MAKE) -k test-web $(REVIEW_WEB)
+
+# These include the source they test, so they are compiled on their own.
+$(REVIEW_CPP): test-%: build-desktop/%_test
+	$(call suite,$<)
+
+build-desktop/review_%_test: tests/review_%_test.cpp $(wildcard src/*.cpp src/*.h)
+	@mkdir -p $(@D)
+	$(CXX) -std=c++23 -Wall -Wextra -Isrc $< -o $@ -pthread
 
 clean:
 	rm -rf build-ps5 build-desktop dist

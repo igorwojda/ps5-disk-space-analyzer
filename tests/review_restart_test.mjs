@@ -79,10 +79,11 @@ function makeDrive() {
   writeFileSync(d.picked, Buffer.alloc(16384, 1));
   return d;
 }
-// Smaller than the picked file, in its place in the new list: takes over its id.
+// Smaller than the picked file but bigger than the folder (4096 bytes on ext4), so in its
+// place in the new list: takes over its id.
 function swap(d) {
   rmSync(d.picked);
-  writeFileSync(d.other, Buffer.alloc(4096, 2));
+  writeFileSync(d.other, Buffer.alloc(8192, 2));
 }
 const change = { restart: launch, rescan: async () => {} };
 const request = { delete: () => ({}), move: (d) => ({ dest: d.dest }) };
