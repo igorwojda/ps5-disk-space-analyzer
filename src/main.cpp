@@ -94,6 +94,8 @@ static std::string Payloads() {
 static const unsigned short kDefaultPort = 8833;
 
 int main(int argc, char* argv[]) {
+  signal(SIGPIPE, SIG_IGN);
+  std::fprintf(stderr, "[disk-space-analyzer] entered main, pid %ld\n", (long)getpid());
   unsigned short port = kDefaultPort;
   std::string web_dir;
   std::vector<std::string> extra;
@@ -113,13 +115,14 @@ int main(int argc, char* argv[]) {
     }
   }
 
-  signal(SIGPIPE, SIG_IGN);
-  // Both IDs before the first log line, so every line of the run has them.
-  LogOpen(std::string("version ") + AppVersion() + ", build " + AppBuildId() + ", " + AppIdentityLine() +
-          (AppInstallIdIsNew() ? " (new install)" : ""));
+  LogOpen(std::string("version ") + AppVersion() + ", build " + AppBuildId());
+  Log("startup: loading settings and IDs");
+  const auto identity = AppIdentityLine();
+  Log("%s%s", identity.c_str(), AppInstallIdIsNew() ? " (new install)" : "");
 
 #if defined(__PROSPERO__)
   // One instance: replace an older copy so re-sending the ELF updates it.
+  Log("startup: checking older instances");
   syscall(SYS_thr_set_name, -1, PROCESS_NAME);
   // Every older copy, not just one: a copy the system holds stopped (after a
   // crash) cannot be killed, and must not keep the others alive.
@@ -143,11 +146,15 @@ int main(int argc, char* argv[]) {
   }
 #endif
 
+  Log("startup: finding a free port from %u", port);
   port = FindFreePort(port);
   if (!port) {
+    Log("startup failed: no free network port");
+    LogClose();
     Notify("Disk Space Analyzer: no free network port");
     return 1;
   }
+  Log("startup: initializing API on port %u", port);
   ApiInit(web_dir, extra, port);
   std::string ip = LanAddress();
   std::string url = "http://" + (ip.empty() ? std::string("<PS5 IP>") : ip) + ":" + std::to_string(port);
@@ -165,6 +172,7 @@ int main(int argc, char* argv[]) {
   // "Running" is for whoever sends a development or test build: a release
   // starts without a toast, as an app does. A tile that failed is told in every
   // build: without it the user cannot open the app.
+  Log("startup: checking launcher");
   const bool tile = InstallLauncher(port) == 0;
   if (!AppIsRelease())
     Notify(tile ? "Disk Space Analyzer %s is running" : "Disk Space Analyzer %s is running\nNo Media tile",
