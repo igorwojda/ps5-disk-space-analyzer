@@ -145,18 +145,19 @@ try {
   const beat = await heart.evaluate((el) => {
     const animation = el.getAnimations()[0];
     if (!animation) return null;
-    animation.pause();
-    animation.currentTime = -animation.effect.getTiming().delay;
     return [animation.effect.getTiming().duration, ...animation.effect.getKeyframes().map(k => k.transform)];
   });
   check('the second heartbeat is stronger and the cycle takes four seconds',
     beat && beat[0] === 4000 && beat[2] === 'scale(1.16)' && beat[4] === 'scale(1.29)', JSON.stringify(beat));
+  // Measure the resting icon, independent of the current phase of its transform.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const centered = await page.locator('.home-btn').evaluateAll(buttons => buttons.every(button => {
     const box = button.getBoundingClientRect();
     const [icon, label] = Array.from(button.children, el => el.getBoundingClientRect());
     return Math.abs(icon.left + label.right - box.left - box.right) < 1 &&
       Math.abs(icon.top + icon.bottom - label.top - label.bottom) < 1;
   }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   check('home button icons and labels are centered together', centered, 'uneven spacing');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
