@@ -153,7 +153,9 @@ Needs `cmake` (and libcurl for `make run`; macOS has it). The LLVM and SDK
 versions are pinned in `ps5-payload-dev-toolchain.properties`. `ps5toolchainw`
 ([ps5-payload-dev-toolchain](https://github.com/igorwojda/ps5-payload-dev-toolchain))
 installs them once per machine into `~/.ps5-payload-sdk`, shared by every clone,
-worktree and PS5 payload project.
+worktree and PS5 payload project. The SDK's startup code, which decides the
+firmwares the payload starts on, is built from a newer SDK commit pinned in
+`CMakeLists.txt` (`CRT_COMMIT`), downloaded on the first build.
 
 ```sh
 make toolchain              # install the pinned PS5 payload SDK (~700 MB) and LLVM (Homebrew, or

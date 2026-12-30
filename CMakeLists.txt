@@ -169,6 +169,29 @@ if(PS5)
   target_link_libraries(disk-space-analyzer PRIVATE
     SceIpmi SceAppInstUtil SceUserService SceSystemService kernel_sys)
 
+  # ---- the SDK's startup code (crt1.o), built from a pinned commit instead of the one in
+  # the SDK package. It holds the kernel offsets of each firmware and stops the payload
+  # before main() on one it does not know: the pinned package (ps5PayloadDev=v0.41.1) ends
+  # at 13.60, this commit has 14.00 to 14.42. Remove this block once ps5PayloadDev is a
+  # release that has them.
+  set(CRT_COMMIT ca939c8d983adfce23df9d58d803695452424e3b)
+  set(CRT_SRC ${CMAKE_CURRENT_BINARY_DIR}/ps5-sdk-${CRT_COMMIT})
+  set(CRT1 ${CRT_SRC}/crt/crt1.o)
+  add_custom_command(OUTPUT ${CRT1}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${CRT_SRC}
+    COMMAND git init -q ${CRT_SRC}
+    COMMAND git -C ${CRT_SRC} fetch -q --depth 1 https://github.com/ps5-payload-dev/sdk.git ${CRT_COMMIT}
+    COMMAND git -C ${CRT_SRC} -c advice.detachedHead=false checkout -q FETCH_HEAD
+    COMMAND make -C ${CRT_SRC}/crt crt1.o
+    VERBATIM
+    COMMENT "Building the PS5 SDK's startup code")
+  add_custom_target(sdk_crt DEPENDS ${CRT1})
+  add_dependencies(disk-space-analyzer sdk_crt)
+  # -nostartfiles leaves out the package's crt1.o; link options come before the objects,
+  # so _start stays first in the payload.
+  target_link_options(disk-space-analyzer PRIVATE -nostartfiles ${CRT1})
+  set_property(TARGET disk-space-analyzer APPEND PROPERTY LINK_DEPENDS ${CRT1})
+
   # ---- HTTPS for the update check and game names: the toolchain's libcurl and OpenSSL,
   # with its CA list built in (the console has none a payload can use).
   set(HB ${PS5_PAYLOAD_SDK}/target/user/homebrew)
