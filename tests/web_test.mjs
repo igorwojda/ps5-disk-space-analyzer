@@ -63,6 +63,21 @@ try {
   check('the status bar shows the version and when a development build was made',
     new RegExp(`^v\\d+\\.\\d+\\.\\d+-${process.env.CI ? 'dev' : 'local'}\\+[0-9a-f]{7} · Built \\S`).test(bar), bar);
 
+  // A report may count games before scanning any drives, or after reusing one.
+  const subtitles = await page.evaluate(() => {
+    const previous = S.scan;
+    const labels = [0, 1, 2].map((index) => {
+      S.scan = { state: 'games', index, total: 2 };
+      const box = document.createElement('div');
+      box.innerHTML = renderProgress('report')[0];
+      return box.querySelector('.mid-label')?.textContent || '';
+    });
+    S.scan = previous;
+    return labels;
+  });
+  check('a report says almost done only after all drives have been scanned',
+    !subtitles[0] && !subtitles[1] && subtitles[2] === 'Almost done: then the report is ready', JSON.stringify(subtitles));
+
   // The dialog and its bottom hint both offer the same hold action.
   const target = join(root, 'delete-me.bin');
   writeFileSync(target, Buffer.alloc(1024 * 1024));
